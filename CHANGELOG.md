@@ -4,6 +4,18 @@ What changed in each version, newest first. Downloads: the GitHub releases of th
 
 ## Dungeon Settlers Modded (kit)
 
+### 0.1.33 (2026-12-07)
+
+- Crash reports and in-game bug reports now send to `crashrep.dungeonsettlers.wiki` (the old Vercel address had stopped accepting reports). Privacy scrubbing now also strips JSON-escaped Windows user paths and dash-separated MAC addresses.
+- Windows: auto-updates, mod installs, mod pack imports and Hell difficulty now handle Windows user names with accented letters properly. Raised the kit auto-update file limit so larger updates never roll back mid-install.
+- Long play sessions with more than 64 saves no longer split a normal game world between the normal and modded save folders.
+- Fixed Steam Cloud backup skipping saves after clock changes or uploading a file while the game is still writing it, and blocked unsafe remote file names.
+- Fixed multi-mod update rollbacks so every failed mod is skipped instead of retrying in a loop, and fixed Mod Pack import naming when re-importing an existing group.
+- Mac: BepInEx and MelonLoader installers now upgrade to their newest bundled versions instead of staying pinned on 0.1.0, and a single failed hook no longer blocks later mods from loading.
+- Bundled mods: fixed compatibility checks in Global cooldown fix and Hell difficulty, fixed negative cooldown reduction handling, and reduced memory pinned across scene loads.
+- Multiplayer 0.1.32: synced shared code with Units Laboratory, fixed connection memory leaks and chat truncation, and hardened Windows web requests and router discovery.
+- Units Laboratory 0.1.51: synced the Foreign Expedition ground-loot recovery fix, fixed Windows web requests, and hardened JSON and save handling.
+
 ### 0.1.32 (2026-11-02)
 
 - Share your mods with friends. In the Mods window, "Share" (next to Groups) copies a short code of the game mods that are on, with their exact versions and settings. Paste it in a chat. Your friend clicks "Import", pastes the code and sees what will change. One click downloads the missing mods from the official releases and saves them as a group; if anything fails, nothing changes. Then pick the group and click Apply to play with the same mods. To share a group, pick it first, then click Share. <!-- roadmap: mod-packs -->
