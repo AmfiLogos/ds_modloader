@@ -71,4 +71,4 @@ finally:
     subprocess.run([sys.executable, os.path.expanduser("~/ds_multiplayer/rig/rig.py"), "release", PAIR, "notch"], capture_output=True)
 check("owner's game prefs file unchanged", prefs_before and lrig.check_prefs(restore=False))
 print(f"{sum(res)} PASS {len(res) - sum(res)} FAIL; out {OUT}")
-sys.exit(0 if all(res) else 1)
+sys.exit(0 if res and all(res) else 1)

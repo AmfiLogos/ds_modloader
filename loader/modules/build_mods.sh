@@ -15,7 +15,7 @@
 #      MP_WIN_TREE = a ds_multiplayer checkout to build the Windows multiplayer from instead of the pin
 #      (development); SKIP_MAC=1 = reuse ../build/mods (no ../build.sh run).
 #      Game files for the Hell delta: HELL_STOCK_WIN / HELL_STOCK_MAC (stock table bundles; read only).
-set -e; cd "${0:A:h}"; MD=$PWD; L=${MD:h}
+set -e; set -o pipefail; cd "${0:A:h}"; MD=$PWD; L=${MD:h}
 OUT=$L/build/mods_all
 
 check() {

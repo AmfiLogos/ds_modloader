@@ -7,7 +7,7 @@
 #      $HOME/ds_multiplayer/ext/bepinex_bridge/lib); DOTNET (default ~/.dotnet/dotnet).
 # Scope gameplay: the bridge itself adds no game state, but every peer must run the same version (a peer without it, or
 # with an older one, does not run the managed actions and draws a different random), so the join check compares it.
-set -e; cd "${0:A:h}"; MD=$PWD; L=${MD:h}
+set -e; set -o pipefail; cd "${0:A:h}"; MD=$PWD; L=${MD:h}
 OUT=${1:-$L/build/mods_all}; DN=${DOTNET:-$HOME/.dotnet/dotnet}
 MP_REPO=${MP_REPO:-$HOME/ds_multiplayer}; PIN=${MP_PIN:-$(head -1 $L/mp_pin.txt)}
 SHA=$(git -C $MP_REPO rev-parse --verify "$PIN^{commit}") || { echo "mp pin $PIN not found" >&2; exit 1; }
@@ -21,8 +21,13 @@ if [[ ! -f $T/$P/DsmpBridge/DsmpBridge.csproj ]]; then
   mkdir -p $T.tmp; git -C $MP_REPO archive $SHA $P | tar -x -C $T.tmp; mkdir -p ${T:h}; mv $T.tmp $T
 fi
 B=$T/out; mkdir -p $B
-(cd $T/$P/DsmpBridge && nice -n 19 $DN build -c Release -o $B 2>&1 | grep -E "rror CS|error MSB" | sort -u) || true
-[[ -f $B/DsmpBridge.dll ]] || { echo "dsmp-bridge: build failed" >&2; exit 1; }
+if [[ -f $B/DsmpBridge.dll ]]; then mkdir -p $T/old; mv $B/DsmpBridge.dll $T/old/DsmpBridge-$(date +%Y%m%d-%H%M%S).dll; fi
+BL=$T/build.log
+if ! (cd $T/$P/DsmpBridge && nice -n 19 $DN build -c Release -o $B > $BL 2>&1); then
+  grep -E "rror CS|error MSB" $BL | sort -u >&2 || tail -20 $BL >&2
+  echo "dsmp-bridge: build failed" >&2; exit 1
+fi
+[[ -f $B/DsmpBridge.dll ]] || { echo "dsmp-bridge: build failed (no DsmpBridge.dll)" >&2; exit 1; }
 VER=$(sed -n 's:.*<Version>\(.*\)</Version>.*:\1:p' $T/$P/DsmpBridge/DsmpBridge.csproj | head -1)
 for s in mac win; do
   [[ -d $OUT/$s/dsmp-bridge ]] && { mkdir -p $OUT/old; mv $OUT/$s/dsmp-bridge $OUT/old/dsmp-bridge-$s-$(date +%Y%m%d-%H%M%S); }

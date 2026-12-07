@@ -89,7 +89,15 @@ static int ready_kind;                                     /* set by the downloa
 
 /* ------------------------------------------------------------------ small helpers */
 static void upath(char *out, size_t n, const char *f) { snprintf(out, n, "%s/%s", udir, f); }
-static void stamp(char *out, size_t n) { time_t t = time(NULL); strftime(out, n, "%Y%m%d-%H%M%S", localtime(&t)); }
+static void stamp(char *out, size_t n) {
+    time_t t = time(NULL); struct tm tm;
+#ifdef _WIN32
+    localtime_s(&tm, &t);
+#else
+    localtime_r(&t, &tm);
+#endif
+    strftime(out, n, "%Y%m%d-%H%M%S", &tm);
+}
 static char *slurp_(const char *p, size_t max) {
     FILE *f = fopen(p, "rb"); if (!f) return NULL;
     char *b = malloc(max + 1); size_t n = b ? fread(b, 1, max, f) : 0; fclose(f);
@@ -98,7 +106,9 @@ static char *slurp_(const char *p, size_t max) {
 static int write_file(const char *p, const char *s) {
     char t[1200]; snprintf(t, sizeof t, "%s.tmp", p);
     FILE *f = fopen(t, "wb"); if (!f) return -1;
-    fputs(s, f); fclose(f); remove(p);
+    int bad = fputs(s, f) == EOF;
+    if (fclose(f)) bad = 1;
+    if (bad) { remove(t); return -1; }
     return dsl_uos_move(t, p);
 }
 /* "v0.1.7", "0.1.10", "0.1.3-test" -> numbers; compare */
@@ -120,7 +130,8 @@ static void vclean(const char *s, char *out, size_t n) {         /* "v0.1.7" -> 
 }
 static int is_bad(const char *key) {                             /* key "kit 0.1.7" / "custom-modes 0.1.4" */
     char p[1200]; upath(p, sizeof p, "bad.txt"); char *b = slurp_(p, 1 << 16); if (!b) return 0;
-    int hit = 0; for (char *l = strtok(b, "\n"); l && !hit; l = strtok(NULL, "\n")) hit = !strcmp(l, key);
+    int hit = 0; char *sv = NULL;
+    for (char *l = strtok_r(b, "\r\n", &sv); l && !hit; l = strtok_r(NULL, "\r\n", &sv)) hit = !strcmp(l, key);
     free(b); return hit;
 }
 static void settings_load(void) {
@@ -336,8 +347,12 @@ const char *dsl_update_dir(void) { return udir; }
 int dsl_update_vcmp(const char *a, const char *b) { return vcmp(a, b); }
 /* what the starter installs at the next start (start/dsl_update_start.c reads it) */
 static void ready_write(void) {
-    char b[8192]; size_t k = 0; int c = consent || S.dl_wanted;
-    if (S.kit_ver[0]) {
+    char b[8192]; size_t k = 0; int c = 0, is_kit = 0; char kv[32] = "";
+    pthread_mutex_lock(&mu);
+    c = consent || S.dl_wanted;
+    is_kit = S.kit_ver[0] != 0;
+    snprintf(kv, sizeof kv, "%s", S.kit_ver);
+    if (is_kit) {
         k += (size_t)snprintf(b + k, sizeof b - k, "KIND\tkit\nLABEL\tv%s\nKEY\tkit %s\n%sKIT\t%s\t%s\t%s\n", S.kit_ver, S.kit_ver,
                               c ? "CONSENT\t1\n" : "", S.kit_ver, S.kit_file, S.kit_sha);
     } else {
@@ -351,47 +366,67 @@ static void ready_write(void) {
         for (int i = 0; i < S.nmods && k < sizeof b; i++) if (S.mods[i].ver[0] && S.mods[i].file[0])
             k += (size_t)snprintf(b + k, sizeof b - k, "MOD\t%s\t%s\t%s\t%s\n", S.mods[i].id, S.mods[i].ver, S.mods[i].file, S.mods[i].sha);
     }
+    pthread_mutex_unlock(&mu);
     char p[1200]; upath(p, sizeof p, "ready.txt");
     if (write_file(p, b)) { dsl_log("update: cannot write %s", p); return; }
     pthread_mutex_lock(&mu);
-    ready_kind = S.kit_ver[0] ? 1 : 2;
+    ready_kind = is_kit ? 1 : 2;
     pthread_mutex_unlock(&mu);
-    dsl_log("update: ready.txt written (%s%s): installed at the next start", S.kit_ver[0] ? S.kit_ver : "mods", c ? ", Update clicked" : "");
+    dsl_log("update: ready.txt written (%s%s): installed at the next start", is_kit ? kv : "mods", c ? ", Update clicked" : "");
 }
 /* the update's key ("kit 0.1.5" / "multiplayer 0.1.5,custom-modes 0.1.3"): the "Update to" click is kept in want.txt */
 static void update_key(char *out, size_t n) {
     out[0] = 0;
-    if (S.kit_ver[0]) { snprintf(out, n, "kit %s", S.kit_ver); return; }
+    pthread_mutex_lock(&mu);
+    if (S.kit_ver[0]) { snprintf(out, n, "kit %s", S.kit_ver); pthread_mutex_unlock(&mu); return; }
     for (int i = 0; i < S.nmods; i++) if (S.mods[i].ver[0]) { size_t k = strlen(out); snprintf(out + k, n - k, "%s%s %s", k ? "," : "", S.mods[i].id, S.mods[i].ver); }
+    pthread_mutex_unlock(&mu);
 }
 static void download_all(void) {
-    pthread_mutex_lock(&mu); S.dl = 1; pthread_mutex_unlock(&mu);
-    int bad = 0, any = 0;
-    if (S.kit_ver[0]) { any = 1; bad |= download(S.kit_url, S.kit_asset, S.kit_sha, S.kit_file, sizeof S.kit_file) != 0; }
-    else for (int i = 0; i < S.nmods; i++) if (S.mods[i].ver[0]) {
-        any = 1;
-        if (download(S.mods[i].url, S.mods[i].asset, S.mods[i].sha, S.mods[i].file, sizeof S.mods[i].file)) { bad = 1; S.mods[i].file[0] = 0; }
+    pthread_mutex_lock(&mu);
+    S.dl = 1;
+    int is_kit = S.kit_ver[0] != 0, nm = S.nmods;
+    char kurl[1024], kasset[160], ksha[65];
+    snprintf(kurl, sizeof kurl, "%s", S.kit_url); snprintf(kasset, sizeof kasset, "%s", S.kit_asset); snprintf(ksha, sizeof ksha, "%s", S.kit_sha);
+    pthread_mutex_unlock(&mu);
+    int bad = 0, any = 0, got = 0;
+    if (is_kit) {
+        any = 1; char kfile[1100] = "";
+        int r = download(kurl, kasset, ksha, kfile, sizeof kfile);
+        bad |= r != 0;
+        pthread_mutex_lock(&mu); snprintf(S.kit_file, sizeof S.kit_file, "%s", r ? "" : kfile); pthread_mutex_unlock(&mu);
+    } else for (int i = 0; i < nm; i++) {
+        char mver[32], murl[1024], masset[160], msha[65];
+        pthread_mutex_lock(&mu);
+        snprintf(mver, sizeof mver, "%s", S.mods[i].ver); snprintf(murl, sizeof murl, "%s", S.mods[i].url);
+        snprintf(masset, sizeof masset, "%s", S.mods[i].asset); snprintf(msha, sizeof msha, "%s", S.mods[i].sha);
+        pthread_mutex_unlock(&mu);
+        if (!mver[0]) continue;
+        any = 1; char mfile[1100] = "";
+        int r = download(murl, masset, msha, mfile, sizeof mfile);
+        if (r) { bad = 1; mfile[0] = 0; } else got++;
+        pthread_mutex_lock(&mu); snprintf(S.mods[i].file, sizeof S.mods[i].file, "%s", mfile); pthread_mutex_unlock(&mu);
     }
-    int got = 0; if (!S.kit_ver[0]) for (int i = 0; i < S.nmods; i++) got += S.mods[i].ver[0] && S.mods[i].file[0];   /* mods: the good ones go on */
-    int st = !any ? 0 : S.kit_ver[0] ? (bad ? -1 : 2) : (got ? 2 : -1);
+    int st = !any ? 0 : is_kit ? (bad ? -1 : 2) : (got ? 2 : -1);
     if (st == 2) ready_write();
     pthread_mutex_lock(&mu); S.dl = st; pthread_mutex_unlock(&mu);
 }
 static void *check_thread(void *arg) {
     (void)arg;
     check_kit();
-    if (!S.kit_ver[0] && !kit_only) check_mods();
+    pthread_mutex_lock(&mu); int has_kit = S.kit_ver[0] != 0; pthread_mutex_unlock(&mu);
+    if (!has_kit && !kit_only) check_mods();
     char key[400], p[1200]; update_key(key, sizeof key); upath(p, sizeof p, "want.txt");
     char *w = slurp_(p, 4096); int wanted = w && key[0] && !strncmp(w, key, strlen(key)) && (w[strlen(key)] == '\n' || !w[strlen(key)]); free(w);
     pthread_mutex_lock(&mu); S.checked = 1; if (wanted) { S.dl_wanted = 1; consent = 1; } int want = S.dl_wanted || auto_on; pthread_mutex_unlock(&mu);
     if (wanted) dsl_log("update: %s: Update was clicked before: downloading", key);
     if (want && key[0]) download_all();
-    thread_on = 0;
+    pthread_mutex_lock(&mu); thread_on = 0; pthread_mutex_unlock(&mu);
     return NULL;
 }
-static void *dl_thread(void *arg) { (void)arg; download_all(); thread_on = 0; return NULL; }
-static int any_update(void) { if (S.kit_ver[0]) return 1; for (int i = 0; i < S.nmods; i++) if (S.mods[i].ver[0]) return 1; return 0; }
-static void start_dl(void) { pthread_t t; thread_on = 1; if (pthread_create(&t, NULL, dl_thread, NULL)) thread_on = 0; else pthread_detach(t); }
+static void *dl_thread(void *arg) { (void)arg; download_all(); pthread_mutex_lock(&mu); thread_on = 0; pthread_mutex_unlock(&mu); return NULL; }
+static int any_update_locked(void) { if (S.kit_ver[0]) return 1; for (int i = 0; i < S.nmods; i++) if (S.mods[i].ver[0]) return 1; return 0; }
+static void spawn_dl(void) { pthread_t t; if (pthread_create(&t, NULL, dl_thread, NULL)) { pthread_mutex_lock(&mu); thread_on = 0; pthread_mutex_unlock(&mu); } else pthread_detach(t); }
 
 /* ------------------------------------------------------------------ the starter's results (title) */
 static void moved_old(const char *file, const char *why) {
@@ -433,18 +468,28 @@ static int restarting, restart_failed;                     /* "Restart and updat
 static time_t restart_t0;
 static void toggle_change(void *ud, DSLObj w) {
     (void)ud; const DSLUi *u = dsl_ui_kit(); if (!u) return;
-    auto_on = u->toggle_get(w) != 0; settings_save();
-    dsl_log("update: auto-update %s", auto_on ? "ON" : "OFF");
-    if (auto_on && S.checked && any_update() && S.dl == 0 && !thread_on) start_dl();
+    int on_ = u->toggle_get(w) != 0;
+    pthread_mutex_lock(&mu);
+    auto_on = on_;
+    int go = auto_on && S.checked && any_update_locked() && S.dl == 0 && !thread_on;
+    if (go) thread_on = 1;
+    pthread_mutex_unlock(&mu);
+    settings_save();
+    dsl_log("update: auto-update %s", on_ ? "ON" : "OFF");
+    if (go) spawn_dl();
 }
 static void button_click(void *ud, DSLObj w) {             /* "Download update" */
     (void)ud; (void)w;
     char key[400], p[1200], t[500]; update_key(key, sizeof key); upath(p, sizeof p, "want.txt"); snprintf(t, sizeof t, "%s\n", key);
     if (write_file(p, t)) dsl_log("update: cannot write %s", p);
-    pthread_mutex_lock(&mu); int st = S.dl; S.dl_wanted = 1; consent = 1; pthread_mutex_unlock(&mu);
+    pthread_mutex_lock(&mu);
+    int st = S.dl; S.dl_wanted = 1; consent = 1;
+    int go = (st == 0 || st == -1) && !thread_on;
+    if (go) thread_on = 1;
+    pthread_mutex_unlock(&mu);
     dsl_log("update: \"%s\" clicked (%s)", c_btn_label, st == 2 ? "downloaded already: marked" : "download now");
     if (st == 2) ready_write();                               /* downloaded while it was on: mark it */
-    else if ((st == 0 || st == -1) && !thread_on) start_dl();
+    else if (go) spawn_dl();
 }
 static int restart_ok(void) {                               /* the restart button may show (and act) now */
     return !restarting && !restart_failed && !kit_only && dsl_reg_scene() == 1 && !dsl_soft_busy() && !dsl_busy_reason()
@@ -454,7 +499,8 @@ static void restart_click(void *ud, DSLObj w) {            /* "Restart and updat
     (void)ud; (void)w;
     pthread_mutex_lock(&mu); int st = S.dl; pthread_mutex_unlock(&mu);
     if (st != 2 || !restart_ok()) { dsl_log("update: \"Restart and update now\" refused (download %d, scene %d, busy %s)", st, dsl_reg_scene(), dsl_busy_reason() ? dsl_busy_reason() : "no"); return; }
-    if (!auto_on && !(consent || S.dl_wanted)) { consent = 1; ready_write(); }   /* the click is the consent */
+    pthread_mutex_lock(&mu); int need_c = !auto_on && !(consent || S.dl_wanted); if (need_c) consent = 1; pthread_mutex_unlock(&mu);
+    if (need_c) ready_write();                                 /* the click is the consent */
     dsl_log("update: \"Restart and update now\" clicked: the starter installs the update, then starts the game");
     char p[1200]; upath(p, sizeof p, "restart_ack");
     if (dsl_uos_exists(p)) { char ts[32], q[1400]; stamp(ts, sizeof ts); snprintf(q, sizeof q, "%s/old/restart_ack-%s", udir, ts); dsl_uos_move(p, q); }
@@ -523,13 +569,13 @@ static void corner_frame(void) {
     }
     u->set_active(grp, 1); u->set_active(tog, 1); if (ver) u->set_active(ver, 1);
     pthread_mutex_lock(&mu);
-    int st = S.dl, avail = S.checked && any_update(), clicked = consent || S.dl_wanted, rk = ready_kind; char kv[32];
+    int st = S.dl, avail = S.checked && any_update_locked(), clicked = consent || S.dl_wanted, rk = ready_kind, ton = thread_on, aon = auto_on; char kv[32];
     snprintf(kv, sizeof kv, "%s", S.kit_ver);
     pthread_mutex_unlock(&mu);
-    int ready = st == 2 && (auto_on || clicked);              /* the next start installs it */
+    int ready = st == 2 && (aon || clicked);                  /* the next start installs it */
     /* "Download update": found and not downloaded yet (or downloaded while Auto-update was on, then turned off), or the
        download failed; never while it runs */
-    int want_btn = avail && line_kind == LN_NONE && !thread_on && (st == 0 || st == -1 || (st == 2 && !ready));
+    int want_btn = avail && line_kind == LN_NONE && !ton && (st == 0 || st == -1 || (st == 2 && !ready));
     int want_r = avail && line_kind == LN_NONE && ready && restart_ok();
     char l[600] = "";
     if (line_kind == LN_NOTICE) snprintf(l, sizeof l, "%s", line_arg);
@@ -598,8 +644,9 @@ void dsl_update_start(void) {
         snprintf(u->id, sizeof u->id, "%s", m->id); snprintf(u->name, sizeof u->name, "%s", m->name ? m->name : m->id);
         snprintf(u->have, sizeof u->have, "%s", m->version); snprintf(u->repo, sizeof u->repo, "%s", repo);
     }
-    pthread_t t; thread_on = 1;
-    if (pthread_create(&t, NULL, check_thread, NULL)) { thread_on = 0; dsl_log("update: no thread"); return; }
+    pthread_t t;
+    pthread_mutex_lock(&mu); thread_on = 1; pthread_mutex_unlock(&mu);
+    if (pthread_create(&t, NULL, check_thread, NULL)) { pthread_mutex_lock(&mu); thread_on = 0; pthread_mutex_unlock(&mu); dsl_log("update: no thread"); return; }
     pthread_detach(t);
 }
 /* the game build is unknown / not pinned (dsl_main.c): mods are off, but a newer kit may support this build */

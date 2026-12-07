@@ -235,13 +235,28 @@ static void my_mf_awake(Obj self, const void *mi) { mf = self; SLOG("MainFlow.Aw
 /* the live ScreenFadeEffectView: Awake runs for every copy (a scene may bring a duplicate that the singleton destroys);
    the one whose native object still exists (UnityEngine.Object.m_CachedPtr at 0x10) is used */
 static uintptr_t fades[8]; static int nfades;                            /* strong GC handles (pointer size in this il2cpp): a destroyed copy stays readable */
-static uintptr_t (*gc_new)(Obj, int); static Obj (*gc_get)(uintptr_t);
+static uintptr_t (*gc_new)(Obj, int); static Obj (*gc_get)(uintptr_t); static void (*gc_free)(uintptr_t);
 static void my_fade_awake(Obj self, const void *mi) {
-    if (nfades < 8 && gc_new) fades[nfades++] = gc_new(self, 0);
+    if (gc_get) {
+        int k = 0;
+        for (int i = 0; i < nfades; i++) {
+            Obj o = gc_get(fades[i]);
+            if (o && AT(o, 0x10, void *) && o != self) fades[k++] = fades[i];
+            else if (gc_free) gc_free(fades[i]);
+        }
+        nfades = k;
+    }
+    if (nfades == 8) {
+        if (gc_free) gc_free(fades[0]);
+        memmove(fades, fades + 1, 7 * sizeof fades[0]);
+        nfades = 7;
+    }
+    if (gc_new) fades[nfades++] = gc_new(self, 0);
     SLOG("ScreenFadeEffectView.Awake %p (#%d)", self, nfades);
     o_fade_awake(self, mi);
 }
 static Obj live_fade(void) {
+    if (!gc_get) return NULL;
     for (int i = nfades - 1; i >= 0; i--) { Obj o = gc_get(fades[i]); if (o && AT(o, 0x10, void *)) return o; }
     return NULL;
 }
@@ -298,8 +313,8 @@ static void boot_log_install(void *kmf, void *(*icall)(const char *)) {
     int h = a && boot_log ? dsl_hook(DSL_OWNER_LOADER, a, (void *)my_start_mn, (void **)&o_start_mn, "loader soft boot log MainFlow.Start") : -1;
     SLOG("boot log: MainFlow.Start iterator %s, hook %d, frame count %s", ks ? class_name(ks) : "NOT FOUND", h, frame_count ? "ok" : "MISSING");
     void *ka = dsl_find_class("Refactor.Addressable", "AddressableInitializer"); int n = 0; it = NULL;
-    while (ka && n < NIT && (k = nested_types(ka, &it))) {
-        const char *cn = class_name(k); if (cn[0] != '<') continue;
+    while (ka && nested_types && class_name && n < NIT && (k = nested_types(ka, &it))) {
+        const char *cn = class_name(k); if (!cn || cn[0] != '<') continue;
         void *mm = dsl_find_method(k, "MoveNext", 0), *aa = mm ? dsl_method_address(mm) : NULL; if (!aa) continue;
         it_name[n] = cn; it_state[n] = dsl_field_offset(k, "<>1__state"); it_cur[n] = dsl_field_offset(k, "<>2__current");
         if (!dsl_hook(DSL_OWNER_LOADER, aa, (void *)it_fn[n], (void **)&o_it[n], "loader soft boot log AddressableInitializer")) n++;
@@ -1012,7 +1027,7 @@ void dsl_soft_snapshot(const char *logdir) {
 /* after il2cpp_init: names -> addresses; hooks on MainFlow.Awake and ScreenFadeEffectView.Awake (object capture only) */
 void dsl_soft_install(void) {
     obj_new = dsl_ga_sym("il2cpp_object_new"); str_new = dsl_ga_sym("il2cpp_string_new");
-    gc_new = dsl_ga_sym("il2cpp_gchandle_new"); gc_get = dsl_ga_sym("il2cpp_gchandle_get_target");
+    gc_new = dsl_ga_sym("il2cpp_gchandle_new"); gc_get = dsl_ga_sym("il2cpp_gchandle_get_target"); gc_free = dsl_ga_sym("il2cpp_gchandle_free");
     void *kmf = klass("Refactor.Main", "MainFlow");
     if (kmf) {
         off_scene = foff(kmf, "_currentScene"); off_boot = foff(kmf, "_bootReady"); off_eq = foff(kmf, "_eventQueue");

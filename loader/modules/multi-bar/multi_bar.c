@@ -184,7 +184,12 @@ static int isa(Obj o, void *k) { return o && k && (IL.class_is_assignable_from(k
 static Obj type_of(void *k) { return k ? IL.type_get_object(IL.class_get_type(k)) : NULL; }
 static Obj str(const char *s) { return IL.string_new(s); }
 static int list_n(Obj l) { return l ? AT(l, 0x18, int32_t) : 0; }                  /* List<T>._size */
-static Obj list_at(Obj l, int i) { return AT(AT(l, 0x10, char *), 0x20 + 8 * i, Obj); }   /* List<T>._items[i] */
+static Obj list_at(Obj l, int i) {
+    if (!l || i < 0 || i >= AT(l, 0x18, int32_t)) return NULL;
+    char *a = AT(l, 0x10, char *);
+    if (!a || (uintptr_t)i >= AT(a, 0x18, uintptr_t)) return NULL;
+    return AT(a, 0x20 + 8 * i, Obj);
+}   /* List<T>._items[i] */
 static Guid guid_at(Obj o, int32_t off) { Guid g; memcpy(&g, (char *)o + off, sizeof g); return g; }
 static Guid unit_guid(Obj u) { return guid_at(u, O.unit_guid); }
 static int unit_dead(Obj u) { return MC(M.unit_isdead, uint8_t, Obj, void *)(u, M.unit_isdead) & 1; }
@@ -595,7 +600,8 @@ static void hud_shift(float h) {                               /* h = 0 puts the
 }
 static float ui_scale(void) {
     Obj m = MC(M.uiscale_inst, Obj, void *)(M.uiscale_inst);
-    return u_alive(m) ? MC(M.uiscale_get, float, Obj, void *)(m, M.uiscale_get) : 1.0f;
+    float u = u_alive(m) ? MC(M.uiscale_get, float, Obj, void *)(m, M.uiscale_get) : 1.0f;
+    return (u > 0.01f) ? u : 1.0f;
 }
 
 /* ---------------- the summary panel in multi mode: body off, its tab row at the screen's left edge (v4 spec/fixes.c.txt 1) */
@@ -647,7 +653,8 @@ static void layout(void) {
     Obj real = real_view(gc_get(h_presenter));
     if (!real) return;
     Rect r = rt_rect(tr_parent(tr_of(real)));
-    float u = ui_scale(), W = r.w / u;                          /* bar copies live in the root scaled by u */
+    float u = ui_scale(); if (!(u > 0.01f)) u = 1.0f;
+    float W = r.w / u;                                          /* bar copies live in the root scaled by u */
     lay_w = r.w; lay_u = u;
     float s = (W - 2 * MARGIN) / row_w(MAXB); if (s > 1) s = 1;
     float x0 = -s * row_w(n_active) / 2;

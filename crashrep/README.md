@@ -2,7 +2,7 @@
 
 A small private receiver for "Dungeon Settlers Modded" crash reports and player bug reports. Plain Vercel functions (Node runtime), no framework.
 
-Production: https://ds-crashrep.vercel.app
+Production: https://crashrep.dungeonsettlers.wiki
 
 ## Endpoints
 
@@ -49,7 +49,7 @@ Each stored bug report pings Discord (see below), except uploads with `X-DSCR-Ad
 
 ## Admin web page
 
-`https://ds-crashrep.vercel.app/admin`. Type the `ADMIN_TOKEN` once (Keychain `ds-crashrep-admin`). The cookie `__Host-dscr_admin` is HttpOnly, Secure, SameSite=Strict, 30 days, and holds an HMAC of the token, never the token. Changing `ADMIN_TOKEN` signs everyone out. Login tries: 10 per hour per IP. Every POST checks the Origin header. "Mark handled" writes `state/handled/<report>.json`; the cron deletes markers older than 90 days.
+`https://crashrep.dungeonsettlers.wiki/admin`. Type the `ADMIN_TOKEN` once (Keychain `ds-crashrep-admin`). The cookie `__Host-dscr_admin` is HttpOnly, Secure, SameSite=Strict, 30 days, and holds an HMAC of the token, never the token. Changing `ADMIN_TOKEN` signs everyone out. Login tries: 10 per hour per IP. Every POST checks the Origin header. "Mark handled" writes `state/handled/<report>.json`; the cron deletes markers older than 90 days.
 
 ## Discord ping
 

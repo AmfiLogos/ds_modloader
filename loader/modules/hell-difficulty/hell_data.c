@@ -11,11 +11,43 @@
 #include <string.h>
 #include <sys/stat.h>
 #ifdef _WIN32
+#include <windows.h>
 #include <direct.h>
-#define MKDIR(p) _mkdir(p)
+#include <process.h>
+static int utf8_to_w(const char *s, wchar_t *w, int cap) {
+    return s && MultiByteToWideChar(CP_UTF8, 0, s, -1, w, cap) > 0;
+}
+static FILE *fopen_u8(const char *p, const char *mode) {
+    wchar_t wp[1500], wm[16];
+    if (!utf8_to_w(p, wp, 1500) || !utf8_to_w(mode, wm, 16)) return NULL;
+    return _wfopen(wp, wm);
+}
+static int mkdir_u8(const char *p) {
+    wchar_t wp[1500];
+    return utf8_to_w(p, wp, 1500) ? _wmkdir(wp) : -1;
+}
+static int replace_u8(const char *src, const char *dst) {
+    wchar_t ws[1500], wd[1500];
+    if (!utf8_to_w(src, ws, 1500) || !utf8_to_w(dst, wd, 1500)) return -1;
+    return MoveFileExW(ws, wd, MOVEFILE_REPLACE_EXISTING) ? 0 : -1;
+}
+static const char *getenv_u8(const char *name, char *buf, int cap) {
+    wchar_t wn[64];
+    if (!utf8_to_w(name, wn, 64)) return NULL;
+    const wchar_t *wv = _wgetenv(wn);
+    if (!wv || !*wv) return NULL;
+    return WideCharToMultiByte(CP_UTF8, 0, wv, -1, buf, cap, NULL, NULL) > 0 ? buf : NULL;
+}
+#define GETPID() _getpid()
+#define MKDIR(p) mkdir_u8(p)
 #define DELTA_OS "win"
 #define AA_SUB "StandaloneWindows64"
 #else
+#include <unistd.h>
+#define fopen_u8 fopen
+#define replace_u8 rename
+#define getenv_u8(n, b, c) ((void)(b), (void)(c), getenv(n))
+#define GETPID() getpid()
 #define MKDIR(p) mkdir(p, 0755)
 #define DELTA_OS "mac"
 #define AA_SUB "StandaloneOSX"
@@ -119,7 +151,7 @@ bad:
 }
 
 static uint8_t *slurp(const char *p, size_t *n) {
-    FILE *f = fopen(p, "rb"); if (!f) return NULL;
+    FILE *f = fopen_u8(p, "rb"); if (!f) return NULL;
     fseek(f, 0, SEEK_END); long L = ftell(f); fseek(f, 0, SEEK_SET);
     uint8_t *b = L >= 0 ? malloc((size_t)L + 1) : NULL;
     if (b && fread(b, 1, (size_t)L, f) != (size_t)L) { free(b); b = NULL; }
@@ -169,7 +201,10 @@ int hell_tables_init(const DSLHost *host, DSLPlugin *self) {
     memcpy(bundle_name, p, nl); bundle_name[nl] = 0; p += nl;
     char dsha[65]; hex(dst_sha, 32, dsha);
     /* cache */
-    const char *base = getenv("DSRIG_DIR"); if (!base || !*base) base = getenv("DSL_LOG_DIR"); if (!base || !*base) base = host->module_dir(self);
+    char envb[1024];
+    const char *base = getenv_u8("DSRIG_DIR", envb, sizeof envb);
+    if (!base || !*base) base = getenv_u8("DSL_LOG_DIR", envb, sizeof envb);
+    if (!base || !*base) base = host->module_dir(self);
     char cd[1100]; snprintf(cd, sizeof cd, "%s/hell-difficulty", base); MKDIR(cd);
     snprintf(hell_path, sizeof hell_path, "%s/%.16s.bundle", cd, dsha);
     size_t on = 0; out = slurp(hell_path, &on);
@@ -214,10 +249,11 @@ int hell_tables_init(const DSLHost *host, DSLPlugin *self) {
     }
     sha256(out, o, h);
     if (o != dst_size || memcmp(h, dst_sha, 32)) { host->log(self, "Hell tables: rebuilt bundle does not match (size %zu of %llu)", o, (unsigned long long)dst_size); goto done; }
-    { char tp[1300]; snprintf(tp, sizeof tp, "%s.tmp", hell_path);
-      FILE *f = fopen(tp, "wb"); int ok = f && fwrite(out, 1, o, f) == o; if (f) fclose(f);
-      remove(hell_path);                                  /* Windows rename does not replace */
-      if (!ok || rename(tp, hell_path)) { host->log(self, "Hell tables: cannot write %s", hell_path); goto done; } }
+    { char tp[1300]; snprintf(tp, sizeof tp, "%s.tmp-%d", hell_path, (int)GETPID());
+      FILE *f = fopen_u8(tp, "wb");
+      int ok = f && fwrite(out, 1, o, f) == o;
+      if (f && fclose(f) != 0) ok = 0;
+      if (!ok || replace_u8(tp, hell_path)) { host->log(self, "Hell tables: cannot write %s", hell_path); goto done; } }
     host->log(self, "Hell tables: built %s from the stock bundle (%zu bytes)", hell_path, o);
     rc = 0;
 hook:

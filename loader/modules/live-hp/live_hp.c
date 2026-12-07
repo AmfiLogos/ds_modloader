@@ -258,7 +258,8 @@ DSL_EXPORT int dsl_plugin_init(const DSLHost *host, DSLPlugin *self) {
                        f_farm_guid, f_bld_data, f_farm_key, f_quality, f_ip_view, f_iv_status, f_cached };
     for (size_t i = 0; i < sizeof offs / sizeof *offs; i++) if (offs[i] < 0) return 4;
     if (!f_ec_inst || !mi_getvalue || !mi_getreader || !mi_update || !mi_setbs || !mi_go || !mi_act_h || !mi_act_s
-        || st_dur < 0 || st_max < 0 || ct_status < 0 || ui_inspect < 0 || sum_types[0] < 0 || sum_farm < 0) return 5;
+        || st_dur < 0 || st_max < 0 || ct_status < 0 || ui_inspect < 0
+        || sum_types[0] < 0 || sum_types[1] < 0 || sum_types[2] < 0 || sum_types[3] < 0 || sum_farm < 0) return 5;
     if (!mi_getbd || !f_dsm_inst) H->log(ME, "DataSheetManager.GetBuildingData not found: a farm's Inspect window gets quality 0");
     I.runtime_class_init(k_ec);
     int r = H->hook_method(ME, "Refactor.UI", "EntitySummaryUIPresenter", "RefreshOnFrame", 1, (void *)h_frame, (void **)&o_frame);

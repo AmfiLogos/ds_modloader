@@ -31,7 +31,9 @@ static void my_set_gcd(void *self, const void *mi) {
         void *reader = get_component(owner, *mi_slot);
         if (reader) cdr = get_value(reader, STAT_COOLDOWN_REDUCTION, NULL);
     }
-    float div = 1.0f + cdr * 0.01f, out = div > 0 ? gcd / div : gcd;
+    if (cdr != cdr) cdr = 0.0f;
+    else if (cdr < -99.0f) cdr = -99.0f;
+    float div = 1.0f + cdr * 0.01f, out = gcd / div;
     set_gcd_f(self, out, NULL);
     int n = ++calls;
     if (n <= 10 || n % 500 == 0) H->log(ME, "global cooldown #%d: %.3f s, cooldown reduction %.1f -> %.3f s", n, gcd, cdr, out);
@@ -39,7 +41,7 @@ static void my_set_gcd(void *self, const void *mi) {
 
 DSL_EXPORT int dsl_plugin_init(const DSLHost *host, DSLPlugin *self) {
     H = host; ME = self;
-    if (host->size < sizeof(DSLHost)) { host->log(self, "loader too old (needs API 2)"); return 1; }
+    if (!DSL_HAS(host, table)) { host->log(self, "loader too old (needs API 2)"); return 1; }
     const char *ns = "Refactor.Component", *cls = "SkillComponent";
     void *k = H->find_class(ns, cls);
     if (!k) { H->log(ME, "class %s.%s not found", ns, cls); return 2; }

@@ -146,8 +146,11 @@ def main():
         hp.stop_guard.set(); hp.stop(H)
         hp.realrig.release(pair, 'numfield')
         json.dump(checks_out(), open(os.path.join(hp.OUT, 'results.json'), 'w'), indent=1)
-        log('RESULT', 'ALL PASS' if hp.checks and all(k['ok'] for k in hp.checks) else 'FAIL', hp.OUT)
-        log('prefs identical:', lrig.check_prefs())
+        prefs_ok = lrig.check_prefs()
+        ok = bool(hp.checks) and all(k['ok'] for k in hp.checks) and prefs_ok
+        log('RESULT', 'ALL PASS' if ok else 'FAIL', hp.OUT)
+        log('prefs identical:', prefs_ok)
+    sys.exit(0 if ok else 1)
 
 
 def checks_out():

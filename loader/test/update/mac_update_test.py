@@ -419,3 +419,4 @@ if 'xvol' in TESTS:
 log(subprocess.run([sys.executable, os.path.join(HERE, '../../../app/test/ls_forget.py'), W, APPS], capture_output=True, text=True).stdout.strip())
 np = sum(ok for _, ok in results)
 print(f'RESULT {np}/{len(results)} pass')
+sys.exit(0 if results and np == len(results) else 1)

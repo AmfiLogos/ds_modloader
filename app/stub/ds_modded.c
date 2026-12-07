@@ -122,7 +122,7 @@ static void setup_lang(const char *app, const char *root, const char *data) {
 }
 
 static int write_atomic(const char *p, const char *text) {
-    char t[PATH_MAX]; snprintf(t, sizeof t, "%s.tmp-write", p);
+    char t[PATH_MAX]; snprintf(t, sizeof t, "%s.tmp-%d", p, (int)getpid());
     FILE *f = fopen(t, "w"); if (!f) return -1;
     fputs(text, f);
     if (fclose(f) != 0) return -1;
@@ -650,7 +650,9 @@ static int ensure_steam(const char *app) {
 /* 6. BepInEx (kind "bepinex" mods, lane bepinexmac): when an enabled mod is a BepInEx plugin, install BepInEx at first
    use (app Resources/dsml/install_bepinex.sh -> ROOT/bepinex/mac-arm64/<ver>) and start the game through Doorstop.
    The loader gets the same paths for its soft restarts (DSML_BEPINEX_DIR / _SCRIPT, DSML_DSLOAD). */
-#define BIE_VER "0.1.0"
+#ifndef BIE_VER
+#define BIE_VER "0.1.3"
+#endif
 static void bg_notification(const char *text) {             /* non-blocking banner; the game start goes on */
     if (getenv("DSMP_NO_DIALOG")) { logf_("notification (not shown): %s", text); return; }
     /* the text goes inside an AppleScript string: \ and " escaped; cut at a whole character to fit the 600-byte script */
@@ -666,13 +668,24 @@ static void bg_notification(const char *text) {             /* non-blocking bann
         cap -= n - room + 1;                                   /* escapes made it longer: cut the text more */
     }
     snprintf(sc, sizeof sc, "%s%s%s", head, esc, tail);
-    char *av[] = { "/usr/bin/osascript", "-e", sc, NULL }; pid_t pid;
-    if (posix_spawn(&pid, av[0], NULL, NULL, av, environ) == 0) logf_("notification: %s", text);
+    char *av[] = { "/usr/bin/osascript", "-e", sc, NULL };
+    pid_t pid = fork();
+    if (pid == 0) {
+        pid_t g = fork();
+        if (g == 0) { execv(av[0], av); _exit(127); }
+        _exit(0);
+    }
+    if (pid > 0) {
+        int st; waitpid(pid, &st, 0);                          /* reap outer child immediately; grandchild reaped by PID 1 */
+        logf_("notification: %s", text);
+    }
 }
 /* MelonLoader (kind "melon" mods, lane melon v13): the same way, our arm64 MelonLoader build (app Resources/dsml/
    install_melon.sh -> ROOT/melonloader/mac-arm64/<ver>), Bootstrap after dsload in DYLD_INSERT_LIBRARIES. One .NET host
    per start: a profile with both kinds starts the BepInEx ones (the loader's Mods window refuses such a set). */
-#define ML_VER "0.1.0"
+#ifndef ML_VER
+#define ML_VER "0.1.1"
+#endif
 /* the enabled mods of one kind ("bepinex" / "melon") in profile order, as "<mods>/<id>:..." folders; an id that is not
    a plain mod id (a-z 0-9 . _ -, as the starters accept) is skipped, never put into a path. A mod whose mod.json
    requires / optional / conflicts fail (loader/src/dsl_deps.h, the loader decides the same way) is not run. */

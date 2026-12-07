@@ -27,6 +27,7 @@
 int bie_unzip_file(const char *zip, const char *dest);   /* start/win/bie_win.c (in baselib.dll) */
 #else
 #include <copyfile.h>
+#include <errno.h>
 #include <spawn.h>
 #include <sys/wait.h>
 #include <unistd.h>
@@ -84,10 +85,10 @@ static int retire(const char *path, const char *label) {
 }
 #ifndef _WIN32
 static int run(char *const av[]) {
-    pid_t pid; int st = 0;
+    pid_t pid, wr; int st = 0;
     if (posix_spawn(&pid, av[0], NULL, NULL, av, environ)) return -1;
-    while (waitpid(pid, &st, 0) < 0) {}
-    return WIFEXITED(st) ? WEXITSTATUS(st) : -1;
+    while ((wr = waitpid(pid, &st, 0)) < 0 && errno == EINTR) {}
+    return wr == pid && WIFEXITED(st) ? WEXITSTATUS(st) : -1;
 }
 #endif
 static int unzip(const char *zip, const char *dest) {

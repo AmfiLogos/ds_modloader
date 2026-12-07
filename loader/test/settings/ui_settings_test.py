@@ -241,9 +241,10 @@ def main():
         stop_guard.set(); stop_all()
         subprocess.run([sys.executable, os.path.expanduser('~/ds_multiplayer/rig/rig.py'), 'release', pair], capture_output=True)
         log('lease released', pair)
-    ok = all(c['ok'] for c in checks) and not violations
+    ok = bool(checks) and all(c['ok'] for c in checks) and not violations
     json.dump({'checks': checks, 'violations': violations, 'ok': ok}, open(os.path.join(OUT, 'summary.json'), 'w'), indent=1)
     log('ALL PASS' if ok else 'SOME FAILED', f'{sum(c["ok"] for c in checks)}/{len(checks)}; guard violations {len(violations)}')
+    sys.exit(0 if ok else 1)
 
 
 if __name__ == '__main__':

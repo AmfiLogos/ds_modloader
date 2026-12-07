@@ -217,7 +217,9 @@ static void h_deactivate(Obj self, const void *mi) { o_deactivate(self, mi); on_
 void dsl_events_install(void) {
     static int done; if (done) return; done = 1;
 #define X(var, name) *(void **)&I.var = dsl_il2cpp_fn(name)
-    X(gc_new, "il2cpp_gchandle_new"); X(gc_get, "il2cpp_gchandle_get_target"); X(gc_free, "il2cpp_gchandle_free");
+    X(gc_new, "il2cpp_gchandle_new_weakref");
+    if (!I.gc_new) X(gc_new, "il2cpp_gchandle_new");
+    X(gc_get, "il2cpp_gchandle_get_target"); X(gc_free, "il2cpp_gchandle_free");
     X(obj_class, "il2cpp_object_get_class"); X(assignable, "il2cpp_class_is_assignable_from"); X(cname, "il2cpp_class_get_name");
     X(vmethod, "il2cpp_object_get_virtual_method");
 #undef X

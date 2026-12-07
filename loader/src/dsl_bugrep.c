@@ -370,7 +370,13 @@ static void *send_thread(void *arg) {
 }
 static char *header_text(void) {                                      /* main thread: the crash report's header lines */
     char os[160] = "", cpu[160] = "", plat[80] = ""; dsl_uos_sysinfo(os, sizeof os, cpu, sizeof cpu, plat, sizeof plat);
-    time_t now = time(NULL); char ts[40]; strftime(ts, sizeof ts, "%Y-%m-%dT%H:%M:%SZ", gmtime(&now));
+    time_t now = time(NULL); struct tm tm;
+#ifdef _WIN32
+    gmtime_s(&tm, &now);
+#else
+    gmtime_r(&now, &tm);
+#endif
+    char ts[40]; strftime(ts, sizeof ts, "%Y-%m-%dT%H:%M:%SZ", &tm);
     size_t cap = 16384, o = 0; char *h = malloc(cap); if (!h) return NULL;
     const char *inst = dsl_crash_install();
     o += (size_t)snprintf(h + o, cap - o, "DSCRASH 1\ninstall: %s\nloader: %s\ngame_build: %s\nplatform: %s\nos: %s\ncpu: %s\nsent: %s\nmods:",
@@ -406,7 +412,13 @@ static void send_click(void *ud, DSLObj w) {
     j->text = t; j->contact = strdup(c1); j->header = header_text();
     j->shot = shot_ok && w_tshot && U->toggle_get(w_tshot); j->logs = !w_tlogs || U->toggle_get(w_tlogs);
     base_dir();
-    char ts[40]; time_t now = time(NULL); strftime(ts, sizeof ts, "%Y%m%d-%H%M%S", localtime(&now));
+    char ts[40]; time_t now = time(NULL); struct tm ltm;
+#ifdef _WIN32
+    localtime_s(&ltm, &now);
+#else
+    localtime_r(&now, &ltm);
+#endif
+    strftime(ts, sizeof ts, "%Y%m%d-%H%M%S", &ltm);
     static int seq; snprintf(j->folder, sizeof j->folder, "%s/%s-%d", bdir, ts, seq++);
     pthread_mutex_lock(&mu); sending = 1; done_code = 0; done_msg[0] = 0; pthread_mutex_unlock(&mu);
     pthread_t th;
@@ -564,7 +576,8 @@ static void test_frame(void) {
                                      "\"status\":\"%s\",\"id\":\"%s\",\"dir\":\"%s\"}\n",
                                      seq ? seq : "", ok, is_open, want_src, shot_ok, shot_w, shot_h, shot_bytes, shot_path, w_tshot ? U->toggle_get(w_tshot) : -1,
                                      w_tlogs ? U->toggle_get(w_tlogs) : -1, strlen(text), te, ce, sn, un, se, ie, bdir);
-    snprintf(p, sizeof p, "%s/result.json", test_dir); write_file(p, out, (size_t)on);
+    size_t olen = on < 0 ? 0 : (size_t)on >= sizeof out ? sizeof out - 1 : (size_t)on;
+    snprintf(p, sizeof p, "%s/result.json", test_dir); write_file(p, out, olen);
     json_free(j);
 }
 

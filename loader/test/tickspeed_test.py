@@ -122,9 +122,10 @@ def main():
         if os.path.exists(mj): os.replace(mj, os.path.join(OUT, 'mp.json.used'))
         for f in ('dsload.log', 'rig.log', 'player.log'):
             if os.path.exists(os.path.join(I, f)): shutil.copy2(os.path.join(I, f), os.path.join(OUT, f))
-    ok = checks and all(x['ok'] for x in checks)
-    json.dump({'checks': checks, 'ok': bool(ok)}, open(os.path.join(OUT, 'summary.json'), 'w'), indent=1)
+    ok = bool(checks) and all(x['ok'] for x in checks)
+    json.dump({'checks': checks, 'ok': ok}, open(os.path.join(OUT, 'summary.json'), 'w'), indent=1)
     log('ALL PASS' if ok else 'SOME FAILED', f'{sum(x["ok"] for x in checks)}/{len(checks)}')
+    sys.exit(0 if ok else 1)
 
 
 if __name__ == '__main__':

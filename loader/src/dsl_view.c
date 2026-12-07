@@ -382,7 +382,9 @@ void dsl_view_frame(void) {
 void dsl_view_install(void) {
     static int done; if (done) return; done = 1;
 #define X(var, name) *(void **)&I.var = dsl_il2cpp_fn(name)
-    X(gc_new, "il2cpp_gchandle_new"); X(gc_get, "il2cpp_gchandle_get_target"); X(gc_free, "il2cpp_gchandle_free");
+    X(gc_new, "il2cpp_gchandle_new_weakref");
+    if (!I.gc_new) X(gc_new, "il2cpp_gchandle_new");
+    X(gc_get, "il2cpp_gchandle_get_target"); X(gc_free, "il2cpp_gchandle_free");
     X(obj_class, "il2cpp_object_get_class"); X(assignable, "il2cpp_class_is_assignable_from"); X(class_type, "il2cpp_class_get_type");
     X(type_obj, "il2cpp_type_get_object"); X(methods, "il2cpp_class_get_methods"); X(mname, "il2cpp_method_get_name");
     X(pcount, "il2cpp_method_get_param_count"); X(param, "il2cpp_method_get_param"); X(tname, "il2cpp_type_get_name");

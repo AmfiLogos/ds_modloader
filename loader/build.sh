@@ -5,9 +5,9 @@
 #   build/mods/gcd-cdr/                   GCD-uses-cooldown-reduction module
 #   build/mods/floor-logger/              the owner's API 1 example plugin, binary copied unchanged from ~/DungeonSettlersMods/mods
 # Nothing outside this folder is written. Never overwrites a mapped dylib (mv of a new file).
-set -e; cd "${0:A:h}"; L="$PWD"
+set -e; set -o pipefail; cd "${0:A:h}"; L="$PWD"
 mkdir -p build/mods
-CF=(-O2 -Wall -Wno-unused-function -mmacosx-version-min=12.0 -DDSL_RELEASE=\"$(head -1 ../RELEASE)\")   # release number players see
+CF=(-O2 -Wall -Wno-unused-function -mmacosx-version-min=12.0 -ffile-prefix-map=$HOME=/src -DDSL_RELEASE=\"$(head -1 ../RELEASE)\")   # release number players see
 put() { codesign -f -s - "$1.tmp" 2>/dev/null; mv -f "$1.tmp" "$1"; }
 
 # the kit entry of this release from CHANGELOG.md, built into the loader (the What's new window, src/dsl_whatsnew.c)

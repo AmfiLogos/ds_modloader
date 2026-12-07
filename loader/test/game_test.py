@@ -25,10 +25,13 @@ try:
             raise RuntimeError(f'process died after {time.time() - t0:.0f} s of soak')
         st = lrig.send(X, {'cmd': 'status'}, timeout=60)
         ticks.append(st.get('tick')); print(f'soak {time.time() - t0:5.0f} s: tick {st.get("tick")} scene {st.get("scene")} busy {st.get("busy")}', flush=True)
-    res['soak'] = dict(seconds=round(time.time() - t0), ticks=ticks, advancing=all(b > a for a, b in zip(ticks, ticks[1:])))
+    res['soak'] = dict(seconds=round(time.time() - t0), ticks=ticks, advancing=len(ticks) >= 2 and all(b > a for a, b in zip(ticks, ticks[1:])))
     res['alive_at_end'] = lrig.alive(lrig.read_pid(X))
 finally:
     lrig.stop(X)
-print('owner prefs identical after:', lrig.check_prefs(restore=False))
+prefs_ok = lrig.check_prefs(restore=False)
+print('owner prefs identical after:', prefs_ok)
 json.dump(res, open(os.path.join(out, 'results.json'), 'w'), indent=1)
 print('RESULT', json.dumps(res))
+ok = bool(res.get('alive_at_end')) and bool(res.get('soak', {}).get('advancing')) and prefs_ok
+sys.exit(0 if ok else 1)

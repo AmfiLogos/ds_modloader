@@ -355,9 +355,12 @@ int dsl_settings_parse(const char *mod, int i, const char *text, int *out) {
     Mod *m = mod_of(mod); if (!m || i < 0 || i >= m->n || !text) return -1;
     Set *s = &m->s[i]; if (s->type != DSL_SET_INT) return -1;
     while (*text == ' ') text++;
+    int neg = 0;
+    if (*text == '-') { neg = 1; text++; }
     long v = 0; int nd = 0;
     for (; *text >= '0' && *text <= '9'; text++) { if (++nd > 9) return -1; v = v * 10 + (*text - '0'); }
     while (*text == ' ') text++;
+    if (neg) v = -v;
     if (!nd || *text || v < s->min || v > s->max) return -1;
     *out = fit_int(s, (int)v);
     return 0;

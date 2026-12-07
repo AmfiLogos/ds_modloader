@@ -174,14 +174,8 @@ fn ident(app: &Path, starter: Option<&Path>) -> Result<()> {
 
 /// Folders with verified stock copies of resource files (a file is used only when it equals Steam's seal).
 fn extra_stock_dirs() -> Vec<PathBuf> {
-    let mut v: Vec<PathBuf> = std::env::var_os("DSML_STOCK_DIRS")
-        .map(|s| std::env::split_paths(&s).collect()).unwrap_or_default();
-    if let Some(h) = std::env::var_os("HOME") {
-        // the owner's Mac: his live install carries mod-changed assets (same folder as make_mp_app.sh)
-        let d = PathBuf::from(h).join("ds_weaponslot/b25846389/assets/work/stock_aa");
-        if d.is_dir() { v.push(d) }
-    }
-    v
+    std::env::var_os("DSML_STOCK_DIRS")
+        .map(|s| std::env::split_paths(&s).collect()).unwrap_or_default()
 }
 
 fn default_icon() -> Option<PathBuf> {

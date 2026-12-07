@@ -38,3 +38,4 @@ while time.time() - t0 < 60 and p.poll() is None:
     time.sleep(0.3)
 if p.poll() is None: os.kill(p.pid, signal.SIGKILL)
 print('types over time:', types, 'violations:', bad)
+sys.exit(0 if types and not bad else 1)

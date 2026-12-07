@@ -77,7 +77,7 @@ At the first start, the game asks: "Send crash reports to help fix bugs?". Nothi
 - Reports are kept 90 days, then deleted automatically. The server does not keep your IP address with a report.
 - To change your answer: title screen, Mods, the switch "Send crash reports".
 
-Privacy note: [crashrep/PRIVACY.md](crashrep/PRIVACY.md), also at https://ds-crashrep.vercel.app/privacy.
+Privacy note: [crashrep/PRIVACY.md](crashrep/PRIVACY.md), also at https://crashrep.dungeonsettlers.wiki/privacy.
 
 ## Add a mod
 

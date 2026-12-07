@@ -360,7 +360,8 @@ static int worlds_migrated;
 static void strip_mp(JNode *c) {
     if (!c || c->t != JN_STR || !c->str) return;
     char out[512] = ""; char b[512]; snprintf(b, sizeof b, "%s", c->str);
-    for (char *t = strtok(b, "+"); t; t = strtok(NULL, "+")) if (!dsl_mod_is_feature(t)) { if (out[0]) strlcat(out, "+", sizeof out); strlcat(out, t, sizeof out); }
+    char *sv = NULL;
+    for (char *t = strtok_r(b, "+", &sv); t; t = strtok_r(NULL, "+", &sv)) if (!dsl_mod_is_feature(t)) { if (out[0]) strlcat(out, "+", sizeof out); strlcat(out, t, sizeof out); }
     if (!out[0]) snprintf(out, sizeof out, "vanilla");
     if (strcmp(out, c->str)) { free(c->str); c->str = strdup(out); worlds_migrated = 1; }
 }

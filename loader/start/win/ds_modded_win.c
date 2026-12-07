@@ -610,7 +610,7 @@ static void lang_heal(void) {
         if (ok && MoveFileExW(t, p, MOVEFILE_REPLACE_EXISTING)) {
             put++;
             char a[MAX_PATH * 3];
-            if (!had && WideCharToMultiByte(CP_ACP, 0, p, -1, a, sizeof a, NULL, NULL)) { added++; dsl_uos_log_installed(a); }
+            if (!had && WideCharToMultiByte(CP_UTF8, 0, p, -1, a, sizeof a, NULL, NULL)) { added++; dsl_uos_log_installed(a); }
         } else {
             bad++; logf_("texts: %ls not written (error %lu)", p, GetLastError());
             if (f) DeleteFileW(t);                               /* our own temp file */
@@ -622,8 +622,8 @@ static void lang_heal(void) {
 
 static int update_step(int dry, int *code) {
     char r8[MAX_PATH * 3], label[200];
-    WideCharToMultiByte(CP_ACP, 0, root, -1, r8, sizeof r8, NULL, NULL);
-    _putenv_s("DSML_ROOT", r8);                            /* dsl_uos_root() reads the CRT copy */
+    WideCharToMultiByte(CP_UTF8, 0, root, -1, r8, sizeof r8, NULL, NULL);
+    dsl_u8_setenv("DSML_ROOT", r8);                        /* dsl_uos_root() reads the UTF-8 env */
     wchar_t gexe[MAX_PATH]; _snwprintf(gexe, MAX_PATH, L"%ls\\game\\DungeonSettlers.exe", root);
     /* "Restart and update now" (loader/src/dsl_update.c): the game started this starter and quits; DSML_RESTART_WAIT=<its
        pid>. Wait up to 60 s until it ended, then install as at any start. Still running then: no second game. */

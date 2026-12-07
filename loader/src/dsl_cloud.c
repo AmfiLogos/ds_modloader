@@ -115,6 +115,19 @@ void dsl_cloud_status(char *out, size_t cap) {
 
 /* ------------------------------------------------------------------ files */
 static int is_json(const char *n) { size_t l = strlen(n); return l > 5 && !strcmp(n + l - 5, ".json"); }
+static int safe_remote_name(const char *s) {
+    if (!s || !*s || s[0] == '.' || strstr(s, "..")) return 0;
+    for (const unsigned char *p = (const unsigned char *)s; *p; p++)
+        if (*p < 0x20 || *p == '/' || *p == '\\') return 0;
+    return 1;
+}
+static void local_tm(time_t t, struct tm *out) {
+#ifdef _WIN32
+    localtime_s(out, &t);
+#else
+    localtime_r(&t, out);
+#endif
+}
 static char *read_all(const char *p, long *n) {
     FILE *f = fopen(p, "rb"); if (!f) return NULL;
     fseek(f, 0, SEEK_END); long k = ftell(f); fseek(f, 0, SEEK_SET);
@@ -138,7 +151,7 @@ static int copy_file(const char *s, const char *d) {
     struct stat st; int64_t mt = stat(s, &st) ? 0 : (int64_t)st.st_mtime;
     int r = write_all(d, b, n, mt); free(b); return r;
 }
-static void stamp(char *o, size_t n) { time_t t = time(NULL); strftime(o, n, "%Y%m%d-%H%M%S", localtime(&t)); }
+static void stamp(char *o, size_t n) { time_t t = time(NULL); struct tm tm; local_tm(t, &tm); strftime(o, n, "%Y%m%d-%H%M%S", &tm); }
 /* keep a copy of `src` (a file) or of `data` in cloud_backups/<stem>-<why>-<tag>.json. tag NULL = the time now; a tag
    (the version's time) makes it one file per version: already there = kept before, nothing written. 0 = the copy exists. */
 static int backup(const char *name, const char *why, const char *tag, const char *src, const void *data, long n) {
@@ -263,13 +276,24 @@ static int room(void *rs, int64_t size, int ours_n, uint64_t ours_bytes) {
 }
 static int upload(void *rs, Ent *e, int *ours_n, uint64_t *ours_bytes) {
     char rn[300], p[1400]; snprintf(rn, sizeof rn, PFX "%s", e->name); snprintf(p, sizeof p, "%s/%s", saves_d, e->name);
-    if (!room(rs, e->size, *ours_n + !e->there, *ours_bytes)) { dsl_cloud_skipped_space++; return 1; }
+    struct stat s1, s2;
+    if (stat(p, &s1) || !S_ISREG(s1.st_mode)) return -1;
+    if ((int64_t)s1.st_mtime != e->mtime || (int64_t)s1.st_size != e->size) {
+        dsl_log("cloud: %s changed before upload: skipped (next pass)", e->name);
+        return 0;
+    }
+    if (!room(rs, (int64_t)s1.st_size, *ours_n + !e->there, *ours_bytes)) { dsl_cloud_skipped_space++; return 1; }
     long n; char *b = read_all(p, &n); if (!b) return -1;
+    if (stat(p, &s2) || s2.st_mtime != s1.st_mtime || s2.st_size != s1.st_size || (int64_t)n != (int64_t)s1.st_size) {
+        free(b);
+        dsl_log("cloud: %s changed during read: upload skipped (next pass)", e->name);
+        return 0;
+    }
     bool ok = A.write(rs, rn, b, (int32_t)n); free(b);
     if (!ok) { dsl_log("cloud: upload %s FAILED", e->name); return -1; }
     if (!e->there) { (*ours_n)++; *ours_bytes += (uint64_t)n; }
     e->rts = A.ts(rs, rn); e->there = 1;
-    state_set(e->name, e->mtime, e->size, e->rts);
+    state_set(e->name, (int64_t)s1.st_mtime, (int64_t)s1.st_size, e->rts);
     dsl_cloud_up++; dsl_log("cloud: uploaded %s (%ld bytes)", e->name, n);
     return 0;
 }
@@ -325,9 +349,11 @@ static int pass_locked(void) {
     static char mpdel[64][256]; int nmp = 0;                              /* deleted after the listing (indexes move) */
     for (int i = 0; i < cnt; i++) {
         int32_t sz = 0; const char *rn = A.name(rs, i, &sz);
-        if (!rn || strncmp(rn, PFX, strlen(PFX)) || !is_json(rn + strlen(PFX))) continue;
-        if (dsl_save_is_mp_temp(rn + strlen(PFX))) { if (nmp < 64) snprintf(mpdel[nmp++], 256, "%s", rn); continue; }
-        Ent *e = ent(rn + strlen(PFX)); if (!e) break;
+        if (!rn || strncmp(rn, PFX, strlen(PFX))) continue;
+        const char *base = rn + strlen(PFX);
+        if (!is_json(base) || !safe_remote_name(base)) continue;
+        if (dsl_save_is_mp_temp(base)) { if (nmp < 64) snprintf(mpdel[nmp++], 256, "%s", rn); continue; }
+        Ent *e = ent(base); if (!e) break;
         e->there = 1; e->rsize = sz; e->rts = A.ts(rs, rn); ours_n++; ours_bytes += (uint64_t)sz;
     }
     /* a multiplayer temporary save an earlier loader uploaded: ours (prefix "dsmodded_mp_"), never a player's save */
@@ -346,7 +372,7 @@ static int pass_locked(void) {
             Ent *e = ent(de->d_name); if (!e) break;
             e->here = 1; e->mtime = (int64_t)s.st_mtime; e->size = (int64_t)s.st_size;
             St *k = state_get(de->d_name);                                   /* being written (not our own last sync): next pass */
-            if (now - s.st_mtime < 5 && !(k && k->lm == e->mtime && k->ls == e->size)) { e->here = 2; busy++; }
+            if (now >= s.st_mtime && now - s.st_mtime < 5 && !(k && k->lm == e->mtime && k->ls == e->size)) { e->here = 2; busy++; }
         }
         closedir(d);
     }
@@ -416,7 +442,7 @@ static int pass_locked(void) {
         if (!e) st[i].name[0] = 0;
     }
     state_save();
-    char tm[16]; time_t t = time(NULL); strftime(tm, sizeof tm, "%H:%M", localtime(&t));
+    char tm[16]; time_t t = time(NULL); struct tm ltm; local_tm(t, &ltm); strftime(tm, sizeof tm, "%H:%M", &ltm);
     if (space) set_status(CS_PAUSED, space, NULL);
     else if (fails) set_status(CS_FAILED, fails, tm);
     else set_status(CS_OK, ours_n - mt, tm);                              /* the player's saves: not the mod worlds' copies */

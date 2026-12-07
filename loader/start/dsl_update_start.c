@@ -24,10 +24,24 @@
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
+#ifdef _WIN32
+#include "win/compat/dsl_u8_names_win.h"
+#if !defined(__MINGW32__) && !defined(strtok_r)
+#define strtok_r strtok_s
+#endif
+#endif
 
 static char us_dir[1100];
 static void us_path(char *out, size_t n, const char *f) { snprintf(out, n, "%s/%s", us_dir, f); }
-static void us_stamp(char *out, size_t n) { time_t t = time(NULL); strftime(out, n, "%Y%m%d-%H%M%S", localtime(&t)); }
+static void us_stamp(char *out, size_t n) {
+    time_t t = time(NULL); struct tm tm;
+#ifdef _WIN32
+    localtime_s(&tm, &t);
+#else
+    localtime_r(&t, &tm);
+#endif
+    strftime(out, n, "%Y%m%d-%H%M%S", &tm);
+}
 static char *us_slurp(const char *p) {
     FILE *f = fopen(p, "rb"); if (!f) return NULL;
     char *b = malloc((1 << 20) + 1); size_t n = b ? fread(b, 1, 1 << 20, f) : 0; fclose(f);
@@ -38,7 +52,8 @@ static void us_append(const char *file, const char *line) {
 }
 static int us_count(const char *file, const char *line) {               /* lines equal to line */
     char p[1200]; us_path(p, sizeof p, file); char *b = us_slurp(p); if (!b) return 0;
-    int n = 0; for (char *l = strtok(b, "\r\n"); l; l = strtok(NULL, "\r\n")) n += !strcmp(l, line);
+    int n = 0; char *sv = NULL;
+    for (char *l = strtok_r(b, "\r\n", &sv); l; l = strtok_r(NULL, "\r\n", &sv)) n += !strcmp(l, line);
     free(b); return n;
 }
 static void us_old(const char *file, const char *why) {                 /* update/<file> -> update/old/<file>-<why>-<time> */
@@ -87,7 +102,8 @@ static int us_pending_read(UsPending *pd) {
     char p[1200]; us_path(p, sizeof p, "pending.txt"); char *b = us_slurp(p); if (!b) return -1;
     memset(pd, 0, sizeof *pd); pd->mv = calloc(1, sizeof *pd->mv);
     if (!pd->mv) { free(b); return -1; }
-    for (char *l = strtok(b, "\r\n"); l; l = strtok(NULL, "\r\n")) {
+    char *sv = NULL;
+    for (char *l = strtok_r(b, "\r\n", &sv); l; l = strtok_r(NULL, "\r\n", &sv)) {
         if (!strcmp(l, "DONE")) { pd->done = 1; continue; }
         if (!strcmp(l, "STARTED")) { pd->started++; continue; }
         char *t1 = strchr(l, '\t'); if (!t1) continue; *t1++ = 0;
@@ -100,7 +116,8 @@ static int us_pending_read(UsPending *pd) {
 }
 static void us_bad_keys(const char *key) {
     char k[400]; snprintf(k, sizeof k, "%s", key);
-    for (char *t = strtok(k, ","); t; t = strtok(NULL, ",")) if (!us_count("bad.txt", t)) us_append("bad.txt", t);
+    char *sv = NULL;
+    for (char *t = strtok_r(k, ",", &sv); t; t = strtok_r(NULL, ",", &sv)) if (!us_count("bad.txt", t)) us_append("bad.txt", t);
 }
 /* "v0.1.5" -> "0.1.5" / "mods:Multiplayer 0.1.5" -> "Multiplayer 0.1.5" (the player's lines are whole sentences per
    kind, so a translation never splices "the update to ..." into another sentence) */
@@ -137,7 +154,8 @@ typedef struct { char id[64], ver[32], file[1100], sha[65]; } UsItem;
 static int us_ready(const char *root, int auto_on, const DslUpdWin *w) {
     char p[1200]; us_path(p, sizeof p, "ready.txt"); char *b = us_slurp(p); if (!b) return 0;
     static UsItem it[24]; int n = 0, kit = 0, consent = 0; char label[200] = "", key[400] = "";
-    for (char *l = strtok(b, "\r\n"); l; l = strtok(NULL, "\r\n")) {
+    char *sv = NULL;
+    for (char *l = strtok_r(b, "\r\n", &sv); l; l = strtok_r(NULL, "\r\n", &sv)) {
         char *f[5] = { l }; int nf = 1;
         for (char *c = l; *c && nf < 5; c++) if (*c == '\t') { *c = 0; f[nf++] = c + 1; }
         if (nf >= 2 && !strcmp(f[0], "LABEL")) snprintf(label, sizeof label, "%s", f[1]);

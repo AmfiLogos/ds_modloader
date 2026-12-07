@@ -70,4 +70,4 @@ finally:
     os.makedirs(f"{H}/ds_multiplayer/rig/old", exist_ok=True)
     os.replace(f"{LOCK}/owner", f"{H}/ds_multiplayer/rig/old/wine.lock.owner.crossmods-audit.{int(time.time())}"); os.rmdir(LOCK)
 print(f"{sum(res)} PASS {len(res) - sum(res)} FAIL")
-sys.exit(0 if all(res) else 1)
+sys.exit(0 if res and all(res) else 1)

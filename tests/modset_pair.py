@@ -115,9 +115,10 @@ def main():
     cases.append(lambda: run_case('same mods', 'mods', ['hell-difficulty@1.0.0:aa'], 'mods', ['hell-difficulty@1.0.0:aa'], False, []))
     pick = [int(x) for x in sys.argv[sys.argv.index('--case') + 1].split(',')] if '--case' in sys.argv else [1, 2, 3]
     out = [cases[i - 1]() for i in pick]                  # one case per call keeps a run under the tool timeout
-    res = {'pair': pair, 'cases': out, 'all_pass': all(c['pass'] for c in out), 'owner_prefs_unchanged': rig.check_prefs()}
+    res = {'pair': pair, 'cases': out, 'all_pass': bool(out) and all(c['pass'] for c in out), 'owner_prefs_unchanged': rig.check_prefs()}
     json.dump(res, open(os.path.join(PAIRDIR, f'modset_result_{"_".join(map(str, pick))}.json'), 'w'), indent=1)
     log('RESULT', json.dumps(res))
+    sys.exit(0 if res['all_pass'] and res['owner_prefs_unchanged'] else 1)
 
 
 if __name__ == '__main__':

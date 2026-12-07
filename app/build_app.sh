@@ -9,18 +9,26 @@
 #                                   (mods from loader/build/mods_all/mac: run loader/modules/build_mods.sh first)
 set -e
 HERE="${0:A:h}"; REPO="${HERE:h}"
-OUTDIR="$HERE/build"; NAME="Dungeon Settlers Modded"; APP="$OUTDIR/$NAME.app"
+if [[ -n ${OUTDIR:-} ]]; then OLDDIR="$OUTDIR/old"; else OUTDIR="$HERE/build"; OLDDIR="$HERE/old"; fi
+NAME="Dungeon Settlers Modded"; APP="$OUTDIR/$NAME.app"
+BIE_VER=$(sed -n 's/^VER=//p' "$HERE/bepinex/install_bepinex.sh" | head -1)
+ML_VER=$(sed -n 's/^VER=//p' "$HERE/melon/install_melon.sh" | head -1)
 MODS=(multiplayer custom-modes gcd-cdr hell-difficulty zetu-suite sound-fix live-hp multi-bar weapon-slot locked-slots)
 die() { echo "ERROR: $*" >&2; exit 1; }
+[[ -n $BIE_VER ]] || die "cannot read VER from app/bepinex/install_bepinex.sh"
+[[ -n $ML_VER ]] || die "cannot read VER from app/melon/install_melon.sh"
 [[ -f $REPO/loader/build/dsload.dylib ]] || die "no loader/build/dsload.dylib (build the loader first)"
 [[ -f $HERE/icon/AppIcon.icns ]] || die "no app/icon/AppIcon.icns (run app/icon/make_icon.py)"
 mkdir -p "$OUTDIR"
 
 # 1. binaries
-clang -arch arm64 -O2 -Wall -mmacosx-version-min=11.0 -framework CoreFoundation -I"$REPO/loader/src" \
+clang -arch arm64 -O2 -Wall -mmacosx-version-min=11.0 -ffile-prefix-map="$HOME=/src" \
+  -DBIE_VER=\"$BIE_VER\" -DML_VER=\"$ML_VER\" \
+  -framework CoreFoundation -I"$REPO/loader/src" \
   -o "$OUTDIR/ds_modded" "$HERE/stub/ds_modded.c"
 # __RESTRICT segment: dyld injects nothing into it and drops its DYLD_ variables (they come as DSML_KEEP_DYLD_*)
-clang -arch arm64 -O2 -Wall -mmacosx-version-min=11.0 -framework CoreFoundation -framework CoreServices -I"$REPO/loader/src" \
+clang -arch arm64 -O2 -Wall -mmacosx-version-min=11.0 -ffile-prefix-map="$HOME=/src" \
+  -framework CoreFoundation -framework CoreServices -I"$REPO/loader/src" \
   -Wl,-sectcreate,__RESTRICT,__restrict,/dev/null -o "$OUTDIR/dsml-start" "$HERE/stub/ds_play_start.c"
 # no build-machine paths in the shipped binary (panic locations hold the cargo registry and source paths)
 (cd "$REPO" && RUSTFLAGS="--remap-path-prefix=$HOME=/src --remap-path-prefix=$HOME/.cargo=/cargo --remap-path-prefix=$HOME/.cargo/registry/src=crates --remap-path-prefix=$HOME/.rustup=rustup --remap-path-prefix=$REPO=dsml" \
@@ -31,9 +39,9 @@ strip -S -x "$HELPER"                                              # no debug in
 python3 -c "import sys; d=open(sys.argv[1],'rb').read().lower(); sys.exit(sys.argv[2].lower().encode() in d or sys.argv[3].lower().encode() in d)" "$HELPER" "$HOME" "$USER" || die "dsml-helper holds $HOME paths or the user name"
 [[ $(lipo -archs "$HELPER") == arm64 ]] || die "dsml-helper is not arm64 (build on an Apple silicon Mac)"
 
-# 2. bundle in a temp folder, then moved into place (old build -> app/old/)
+# 2. bundle in a temp folder, then moved into place (old build -> $OLDDIR)
 TMP="$OUTDIR/$NAME.app.building"
-[[ -e $TMP ]] && { mkdir -p "$HERE/old"; mv "$TMP" "$HERE/old/$NAME.app.building-$(date +%Y%m%d-%H%M%S)"; }
+[[ -e $TMP ]] && { mkdir -p "$OLDDIR"; mv "$TMP" "$OLDDIR/$NAME.app.building-$(date +%Y%m%d-%H%M%S)"; }
 C="$TMP/Contents"
 mkdir -p "$C/MacOS" "$C/Resources/dsml/mods"
 cp "$OUTDIR/ds_modded" "$C/MacOS/DS Modded"
@@ -48,7 +56,8 @@ cp "$HERE/melon/install_melon.sh" "$C/Resources/dsml/install_melon.sh"          
 # the loader's texts (lang/<code>.json; the stub copies dsml/ to ROOT/loader/, so they end in ROOT/loader/lang/)
 LJ=("$REPO"/loader/lang/*.json(N)); if (( ${#LJ} )); then mkdir -p "$C/Resources/dsml/lang"; cp "${LJ[@]}" "$C/Resources/dsml/lang/"; fi
 # the loader release (repo file RELEASE, 0.1.N): auto-update compares it with ds_modloader's v0.1.N releases (DSM_RELEASE overrides)
-print -r -- "${DSM_RELEASE:-$(head -1 "$REPO/RELEASE")}" > "$C/Resources/dsml/RELEASE"
+REL="${DSM_RELEASE:-$(head -1 "$REPO/RELEASE")}"
+print -r -- "$REL" > "$C/Resources/dsml/RELEASE"
 for m in $MODS; do   # every shipped mod is required (one mod.json per module, mac-arm64 + win-x64 sha256s)
   [[ -d $REPO/loader/build/mods_all/mac/$m ]] || die "no loader/build/mods_all/mac/$m (run loader/modules/build_mods.sh)"
   cp -R "$REPO/loader/build/mods_all/mac/$m" "$C/Resources/dsml/mods/$m"
@@ -82,8 +91,8 @@ cat > "$C/Info.plist" <<PLIST
   <key>CFBundleIconFile</key><string>AppIcon</string>
   <key>CFBundlePackageType</key><string>APPL</string>
   <key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
-  <key>CFBundleShortVersionString</key><string>$(head -1 "$REPO/RELEASE")</string>
-  <key>CFBundleVersion</key><string>$(head -1 "$REPO/RELEASE")</string>
+  <key>CFBundleShortVersionString</key><string>$REL</string>
+  <key>CFBundleVersion</key><string>$REL</string>
   <key>LSMinimumSystemVersion</key><string>11.0</string>
   <key>NSHighResolutionCapable</key><true/>
 </dict>
@@ -116,15 +125,15 @@ for m in $MODS; do
    done) || exit 1
 done
 
-if [[ -e $APP ]]; then mkdir -p "$HERE/old"; mv "$APP" "$HERE/old/$NAME-$(date +%Y%m%d-%H%M%S).app"; fi
+if [[ -e $APP ]]; then mkdir -p "$OLDDIR"; mv "$APP" "$OLDDIR/$NAME-$(date +%Y%m%d-%H%M%S).app"; fi
 mv "$TMP" "$APP"
 codesign -v "$APP" && echo "signature ok"
 Z="$OUTDIR/$NAME.zip"
-[[ -e $Z ]] && { mkdir -p "$HERE/old"; mv "$Z" "$HERE/old/$NAME-$(date +%Y%m%d-%H%M%S).zip"; }
+[[ -e $Z ]] && { mkdir -p "$OLDDIR"; mv "$Z" "$OLDDIR/$NAME-$(date +%Y%m%d-%H%M%S).zip"; }
 (cd "$OUTDIR" && nice -n 10 ditto -c -k --keepParent "$NAME.app" "$Z")
-# old builds (app/old) and this one are not apps the player starts: unregistered from LaunchServices, so Spotlight and
+# old builds and this one are not apps the player starts: unregistered from LaunchServices, so Spotlight and
 # Launchpad show one "Dungeon Settlers Modded" (owner 2026-10-24)
-python3 "$HERE/test/ls_forget.py" "$HERE/old" "$OUTDIR" > /dev/null
+python3 "$HERE/test/ls_forget.py" "$OLDDIR" "$OUTDIR" > /dev/null
 echo "built: $APP"
 echo "zip:   $Z ($(du -h "$Z" | cut -f1))"
 echo "dsml VERSION $(cat "$APP/Contents/Resources/dsml/VERSION")"

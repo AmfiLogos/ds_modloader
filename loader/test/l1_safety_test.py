@@ -84,6 +84,7 @@ def main():
             if os.path.exists(os.path.join(T.I, f)): shutil.copy2(os.path.join(T.I, f), os.path.join(OUT, f))
         json.dump(S, open(os.path.join(OUT, 'summary.json'), 'w'), indent=1, default=str)
         log(f"{sum(c['ok'] for c in T.checks)}/{len(T.checks)} checks, violations {len(T.violations)}, summary {OUT}/summary.json")
+    sys.exit(0 if T.checks and all(c['ok'] for c in T.checks) and not T.violations else 1)
 
 
 if __name__ == '__main__':

@@ -127,10 +127,12 @@ static int file_header(const char *path, char *guid, char *clan) { return file_h
 
 /* ------------------------------------------------------------------ the game folder (kept per scan) */
 #define MAXG 512
+#define MAXEXTRA 256
+#define MAXGWORLD 256
 typedef struct { char name[256], guid[40]; long long size, mtime; } GSave;
 static GSave G[MAXG]; static int ng;
-static char extra[64][256]; static int nextra;          /* new save names of game worlds (SaveFile), routed to the game */
-static char gworld[64][40]; static int ngworld;         /* game worlds seen loaded (manual save names have no guid) */
+static char extra[MAXEXTRA][256]; static int nextra;    /* new save names of game worlds (SaveFile), routed to the game */
+static char gworld[MAXGWORLD][40]; static int ngworld;  /* game worlds seen loaded (manual save names have no guid) */
 
 /* mp_* temporary saves (dsl_save_is_mp_temp): never routed to the game folder, even when its world is a game world (bug
    2026-10-18: a guest's full check with the guid of one of its game saves went to the game folder, Steam Cloud synced,
@@ -156,6 +158,13 @@ static void scan_game_locked(void) {
         ng++;
     }
     closedir(d);
+    /* prune extra[] entries that now exist in G[] on disk so long sessions never fill extra[] */
+    int ke = 0;
+    for (int i = 0; i < nextra; i++) if (!g_find(extra[i])) {
+        if (ke != i) memcpy(extra[ke], extra[i], sizeof extra[0]);
+        ke++;
+    }
+    nextra = ke;
 }
 static int is_game_locked(const char *name) {
     if (g_find(name)) return 1;
@@ -183,7 +192,7 @@ static int game_guid(const char *name, char g[40]) {
 void dsl_saves_loading(const char *name, const char *guid) {
     if (!on || !name || !guid || !*guid) return;
     pthread_mutex_lock(&mu);
-    if (is_game_locked(name) && !guid_is_game_locked(guid) && ngworld < 64) snprintf(gworld[ngworld++], 40, "%s", guid);
+    if (is_game_locked(name) && !guid_is_game_locked(guid) && ngworld < MAXGWORLD) snprintf(gworld[ngworld++], 40, "%s", guid);
     pthread_mutex_unlock(&mu);
 }
 
@@ -366,18 +375,20 @@ static Obj my_all(const void *mi) {
     size_t na = a && arr_len ? arr_len(a) : 0;
     pthread_mutex_lock(&mu);
     scan_game_locked();
-    int keep[1024]; int nk = 0, out = 0;
-    for (size_t i = 0; i < na && nk < 1024; i++) {
+    int *keep = na ? malloc(na * sizeof *keep) : NULL;
+    int nk = 0, out = 0;
+    for (size_t i = 0; keep && i < na; i++) {
         Obj s = AT(a, 0x20 + 8 * i, Obj); char p[1200], st[300]; utf8_of(s, p, sizeof p); stem_of(p, st, sizeof st);
         if (g_find(st)) { out++; continue; }                               /* the game's save of that name wins */
         keep[nk++] = (int)i;
     }
-    Obj r = arr_new(k_string, (size_t)(nk + ng));
+    Obj r = (!na || keep) ? arr_new(k_string, (size_t)(nk + ng)) : NULL;
     if (r) {
         int k = 0;
         for (int i = 0; i < nk; i++, k++) wbarrier(r, (void **)((char *)r + 0x20 + 8 * k), AT(a, 0x20 + 8 * keep[i], Obj));
         for (int i = 0; i < ng; i++, k++) wbarrier(r, (void **)((char *)r + 0x20 + 8 * k), game_path(G[i].name));
     }
+    free(keep);
     int n_game = ng;
     pthread_mutex_unlock(&mu);
     static int last = -1, last_out = -1;
@@ -408,7 +419,7 @@ static uint8_t my_savefile(void *data, const void *mi) {
         utf8_of(AT(data, off_name, Obj), nm, sizeof nm);
         pthread_mutex_lock(&mu);
         int game = guid_is_game_locked(g) && !mp_temp(nm), known = is_game_locked(nm);
-        if (game && !known && nm[0] && nextra < 64) snprintf(extra[nextra++], 256, "%s", nm);
+        if (game && !known && nm[0] && nextra < MAXEXTRA) snprintf(extra[nextra++], 256, "%s", nm);
         pthread_mutex_unlock(&mu);
         dsl_log("saves: saving %s (world %s) to the %s folder", nm, g, game ? "game's" : "modded");
     }
@@ -460,7 +471,13 @@ static void move_old_copies(void) {
         struct stat ms; int newer = !stat(mp, &ms) && ms.st_mtime > st.st_mtime;   /* the copy last saved after the game save */
         int same = same_bytes(gp, mp);
         mkdir(copies_d, 0755);
-        char ts[32], cp[1600]; time_t t = time(NULL); strftime(ts, sizeof ts, "%Y%m%d-%H%M%S", localtime(&t));
+        char ts[32], cp[1600]; time_t t = time(NULL); struct tm tm;
+#ifdef _WIN32
+        localtime_s(&tm, &t);
+#else
+        localtime_r(&t, &tm);
+#endif
+        strftime(ts, sizeof ts, "%Y%m%d-%H%M%S", &tm);
         snprintf(cp, sizeof cp, "%s" SEP "%.*s-modded-copy-%s.json", copies_d, (int)(strlen(names[i]) - 5), names[i], ts);
         if (rename(mp, cp)) { dsl_log("saves: %s is in both folders; moving the modded copy aside FAILED: the game's save is listed", names[i]); continue; }
         dsl_log("saves: %s is in both folders (%s%s): the game's save is listed, the modded copy is kept as %s", names[i], same ? "same bytes" : "DIFFERENT",
@@ -515,7 +532,8 @@ static int hold(const char *name, const char *guid, const char *key, int frames)
     return 1;
 }
 static void requeue(void) {
-    Obj mf = dsl_soft_mainflow(), q = h_queue ? gc_get(h_queue) : NULL;
+    Obj mf = dsl_soft_mainflow(), q = h_queue && gc_get ? gc_get(h_queue) : NULL;
+    if (h_queue && gc_free) { gc_free(h_queue); h_queue = 0; }
     if (!q && mf) { void *k = dsl_find_class("Refactor.Main", "MainFlow"); int32_t o = k ? dsl_field_offset(k, "_eventQueue") : -1; if (o >= 0) q = AT(mf, o, Obj); }
     if (!q || !obj_new || !ctor_load || !k_loadreq) { dsl_log("saves: cannot load %s again (no event queue)", w_name); return; }
     Obj e = obj_new(k_loadreq); ctor_load(e, str_new(w_name), NULL);
@@ -537,7 +555,13 @@ static void backup_dir_for(const char *name, char *out, size_t cap) {
     while (k && safe[k - 1] == '_') k--;
     safe[k] = 0; dsi_utf8_fix_end(safe);
     if (!safe[0]) snprintf(safe, sizeof safe, "world");
-    char ts[32]; time_t t = time(NULL); strftime(ts, sizeof ts, "%Y-%m-%d_%H%M", localtime(&t));
+    char ts[32]; time_t t = time(NULL); struct tm tm;
+#ifdef _WIN32
+    localtime_s(&tm, &t);
+#else
+    localtime_r(&t, &tm);
+#endif
+    strftime(ts, sizeof ts, "%Y-%m-%d_%H%M", &tm);
     snprintf(out, cap, "%s" SEP "%s_%s", backups_d, ts, safe);
 }
 /* 1 = path is dir or inside it (either separator, any case) */
@@ -611,7 +635,11 @@ static void on_load(void *ud, DSLObj w) {
     dsl_log("saves: warning answered Load for %s (world %s, mods %s)", w_name, w_guid, w_key);
     requeue();
 }
-static void on_cancel(void *ud, DSLObj w) { (void)ud; (void)w; w_open = 0; dsl_log("saves: warning answered Cancel for %s: not loaded", w_name); }
+static void on_cancel(void *ud, DSLObj w) {
+    (void)ud; (void)w; w_open = 0;
+    if (h_queue && gc_free) { gc_free(h_queue); h_queue = 0; }
+    dsl_log("saves: warning answered Cancel for %s: not loaded", w_name);
+}
 static void ask(void) {
     w_pending = 0;
     const DSLUi *u = dsl_ui_kit(); if (!u) { w_open = 0; dsl_log("saves: no kit: %s not loaded", w_name); return; }
@@ -654,7 +682,7 @@ static void my_add(Obj self, Obj ev, const void *mi) {
     if (on && !w_pass && ev && k_loadreq && obj_class(ev) == k_loadreq && off_campaign >= 0) {
         char nm[300], g[40], key[512]; utf8_of(AT(ev, off_campaign, Obj), nm, sizeof nm);
         if (needs_warning(nm, g, key, sizeof key)) {
-            if (gc_new) { if (h_queue) gc_free(h_queue); h_queue = gc_new(self, 0); }
+            if (gc_new) { if (h_queue && gc_free) { gc_free(h_queue); h_queue = 0; } h_queue = gc_new(self, 0); }
             hold(nm, g, key, 0);
             return;                                                            /* the stock load never starts: no loading screen */
         }
@@ -690,9 +718,9 @@ static void *a_complete, *a_remove;                       /* the game's methods:
 static void *k_rmreq; static int32_t off_rmname = -1; static int rm_pass;
 static struct { int open, kind, frames; uintptr_t h_view, h_ev, h_q; DGuid g; int32_t version; char name[300], what[300]; } D;   /* kind 1 world, 2 save */
 static void del_free(void) {
-    if (D.h_view) { gc_free(D.h_view); D.h_view = 0; }
-    if (D.h_ev) { gc_free(D.h_ev); D.h_ev = 0; }
-    if (D.h_q) { gc_free(D.h_q); D.h_q = 0; }
+    if (D.h_view && gc_free) { gc_free(D.h_view); D.h_view = 0; }
+    if (D.h_ev && gc_free) { gc_free(D.h_ev); D.h_ev = 0; }
+    if (D.h_q && gc_free) { gc_free(D.h_q); D.h_q = 0; }
 }
 static void del_yes(void *ud, DSLObj w) {
     (void)ud; (void)w; if (!D.open || D.frames) return; D.open = 0;
@@ -719,6 +747,7 @@ static void del_show(void) {                              /* the frame tick, D.f
 /* 1 = asked (the question shows from the frame tick); 0 = cannot ask */
 static int del_ask(Obj view, Obj ev, Obj queue, int kind, const char *what) {
     if (!dsl_ui_kit() || !gc_new) { dsl_log("saves: no kit: delete of %s not asked, NOT deleted", what); return 0; }
+    del_free();
     D.open = 1; D.kind = kind; D.frames = 3; snprintf(D.what, sizeof D.what, "%s", what);
     D.h_view = view ? gc_new(view, 0) : 0; D.h_ev = ev ? gc_new(ev, 0) : 0; D.h_q = queue ? gc_new(queue, 0) : 0;
     return 1;

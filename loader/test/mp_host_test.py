@@ -159,6 +159,9 @@ try:
 finally:
     lrig.stop(X)
     mj = os.path.join(lrig.idir(X), 'mp.json'); os.replace(mj, mj + '.done')
-log('owner prefs identical after:', lrig.check_prefs(restore=False))
+prefs_ok = lrig.check_prefs(restore=False)
+log('owner prefs identical after:', prefs_ok)
 json.dump(res, open(os.path.join(out, 'mp_host_results.json'), 'w'), indent=1)
 print('RESULT', json.dumps(res))
+bool_checks = [v for v in res.values() if isinstance(v, bool)]
+sys.exit(0 if bool_checks and all(bool_checks) and prefs_ok else 1)

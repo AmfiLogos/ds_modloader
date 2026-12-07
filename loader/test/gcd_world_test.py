@@ -119,9 +119,23 @@ if mode in ('mod', 'both'):
 if os.path.exists(mj + '.aside'):
     os.replace(mj + '.aside', mj)
 subprocess.run([sys.executable, RIG, 'release', PAIR])
-print('owner prefs identical after:', lrig.check_prefs(restore=False))
+prefs_ok = lrig.check_prefs(restore=False)
+print('owner prefs identical after:', prefs_ok)
 json.dump(results, open(os.path.join(out, 'results.json'), 'w'), indent=1)
+all_ok = bool(results) and prefs_ok
 for r in results:
     print('RESULT', r['run'], json.dumps({k: r[k] for k in ('measured', 'loaded_line') if k in r}))
     if 'world_refused' in r: print('WORLD', json.dumps(r['world_refused']))
+    run_ok = bool(r.get('alive_at_end'))
+    if 'world_refused' in r:
+        wr = r['world_refused']
+        run_ok = run_ok and wr.get('scene') == 1 and any('REFUSED' in l for l in wr.get('log', []))
+    gcds = [m for m in r.get('measured', []) if m.get('kind', '').startswith('global cooldown') and m.get('cdr', 0) > 0]
+    if r['run'] == 'stock':
+        run_ok = run_ok and bool(gcds) and all(abs(m['start'] - m['stock']) < 0.05 and abs(m['lasted'] - m['stock']) < 0.25 for m in gcds)
+    elif r['run'] == 'mod':
+        run_ok = run_ok and bool(gcds) and all(abs(m['start'] - m['rule']) < 0.05 and abs(m['lasted'] - m['rule']) < 0.25 for m in gcds)
+    print('PASS' if run_ok else 'FAIL', r['run'], f'({len(gcds)} measured)')
+    all_ok = all_ok and run_ok
 print('out', out)
+sys.exit(0 if all_ok else 1)

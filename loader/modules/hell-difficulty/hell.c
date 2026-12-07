@@ -84,7 +84,9 @@ static void *my_parse(void *self, void *items, const void *mi) {
 
 DSL_EXPORT int dsl_module_early(const DSLHost *host, DSLPlugin *self) {
     H = host; ME = self;
-    if (host->size < sizeof(DSLHost)) { host->log(self, "loader too old (needs patch_rva)"); return 1; }
+    if (!DSL_HAS(host, patch_rva) || !DSL_HAS(host, table) || !DSL_HAS(host, module_dir) || !DSL_HAS(host, ga_path)) {
+        host->log(self, "loader too old (needs API 2)"); return 1;
+    }
     char path[1200]; snprintf(path, sizeof path, "%s/rva/%s_" PATCH_TABLE ".tsv", host->module_dir(self), host->game_build);
     FILE *f = fopen(path, "r");
     if (!f) { host->log(self, "no patch table %s", path); return 2; }

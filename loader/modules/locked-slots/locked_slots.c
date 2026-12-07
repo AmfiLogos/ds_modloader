@@ -360,6 +360,7 @@ static size_t jp_size(void) {                               /* host: the block o
     int n = 0; for (int i = 0; i < nT; i++) if (T[i].m) n++;
     if (!have_world || !n) return 0;
     jpn = 1 + 16 + 4 + (size_t)n * 24; jpb = malloc(jpn);
+    if (!jpb) { jpn = 0; return 0; }
     uint8_t *p = jpb; *p++ = 1; memcpy(p, &cur_world, 16); p += 16; uint32_t c = (uint32_t)n; memcpy(p, &c, 4); p += 4;
     for (int i = 0; i < nT; i++) if (T[i].m) { memcpy(p, &T[i].u, 16); memcpy(p + 16, &T[i].m, 8); p += 24; }
     return jpn;
@@ -376,6 +377,7 @@ static void jp_read(const uint8_t *p, size_t n) {          /* guest, before the 
     if ((size_t)c > MAXU || 21 + (size_t)c * 24 > n) { H->log(ME, "join point: damaged block (%zu bytes): no locks", n); return; }
     memcpy(&jp_world, p + 1, 16);
     JP = calloc(c ? c : 1, sizeof *JP);
+    if (!JP) { H->log(ME, "join point: out of memory for %u unit(s)", c); return; }
     for (uint32_t i = 0; i < c; i++) { memcpy(&JP[i].u, p + 21 + i * 24, 16); memcpy(&JP[i].m, p + 21 + i * 24 + 16, 8); }
     njp = (int)c;
     char g[40]; guid_s(&jp_world, g); H->log(ME, "join point: the host's locks of world %s for %d unit(s)", g, njp);
@@ -708,7 +710,7 @@ static void my_setitem(Obj self, Obj key, NGuid g, const void *mi) {   /* ItemSl
 
 /* ======================================================================================== test commands (rig socket only) */
 /* Reachable only through the multiplayer mod's test control channel (DSRIG_CTL=1 copies, T7); a player never has it. */
-static char *jdup(const char *s) { size_t n = strlen(s) + 1; char *r = malloc(n); memcpy(r, s, n); return r; }
+static char *jdup(const char *s) { size_t n = strlen(s) + 1; char *r = malloc(n); if (r) memcpy(r, s, n); return r; }
 static int jstr(const char *line, const char *key, char *out, size_t n) {
     char pat[64]; snprintf(pat, sizeof pat, "\"%s\"", key);
     const char *p = strstr(line, pat); if (!p) return 0;
@@ -1042,7 +1044,8 @@ DSL_EXPORT int dsl_plugin_init(const DSLHost *host, DSLPlugin *self) {
         bad = 0;
         if (MP_HAS(register_joinpoint)) bad |= mp->register_joinpoint(&jp) != 0; else bad = 1;
         if (MP_HAS(register_fingerprint)) bad |= mp->register_fingerprint(fp_mix) != 0; else bad = 1;
-        if (MP_HAS(register_rig_cmd)) mp->register_rig_cmd("lks_", t_exec);
+        { const char *ctl = getenv("DSRIG_CTL");
+          if (ctl && !strcmp(ctl, "1") && MP_HAS(register_rig_cmd)) mp->register_rig_cmd("lks_", t_exec); }
         if (bad) { H->log(ME, "multiplayer found but its join point / fingerprint could not be registered: the module stays off"); return 5; }
     }
     H->log(ME, "locked slots on (7 hooks; data %s; multiplayer %s)", data_dir, mp ? "join point + fingerprint" : "not loaded");

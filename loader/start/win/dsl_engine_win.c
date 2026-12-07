@@ -262,9 +262,10 @@ int dsl_unhook(int owner, void *target, const char *who) {
     if (h) ch_check(&h->cs);                            /* skip guard before the counts restart */
     int ok = h && ch_remove(&h->cs, owner);
     if (h) site_sync(h);
+    int active = h ? h->active : 0;
     ReleaseSRWLockExclusive(&lock);
     if (!ok) { dsl_log("%s: unhook %p: not hooked by this module", who, target); return -1; }
-    dsl_log("%s: unhooked %#llx (%s)", who, (unsigned long long)((uintptr_t)target - dsl_ga_base), h->active ? "the other hooks on it still run" : "original code runs again");
+    dsl_log("%s: unhooked %#llx (%s)", who, (unsigned long long)((uintptr_t)target - dsl_ga_base), active ? "the other hooks on it still run" : "original code runs again");
     return 0;
 }
 

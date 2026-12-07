@@ -22,9 +22,11 @@ static char *pstr(P *s) {
     if (*s->p != '"') return NULL;
     s->p++;
     size_t cap = 32, n = 0; char *o = malloc(cap);
+    if (!o) return NULL;
     while (*s->p && *s->p != '"') {
         char c = *s->p++;
         if (c == '\\') {
+            if (!*s->p) { free(o); return NULL; }
             c = *s->p++;
             if (c == 'n') c = '\n'; else if (c == 't') c = '\t'; else if (c == 'r') c = '\r'; else if (c == 'b') c = '\b'; else if (c == 'f') c = '\f';
             else if (c == 'u') {                                         /* \uXXXX -> UTF-8 (Python's json.dumps writes these) */
@@ -40,13 +42,23 @@ static char *pstr(P *s) {
                 else if (v < 0x800) { u[k++] = (char)(0xC0 | v >> 6); u[k++] = (char)(0x80 | (v & 63)); }
                 else if (v < 0x10000) { u[k++] = (char)(0xE0 | v >> 12); u[k++] = (char)(0x80 | (v >> 6 & 63)); u[k++] = (char)(0x80 | (v & 63)); }
                 else { u[k++] = (char)(0xF0 | v >> 18); u[k++] = (char)(0x80 | (v >> 12 & 63)); u[k++] = (char)(0x80 | (v >> 6 & 63)); u[k++] = (char)(0x80 | (v & 63)); }
-                if (n + (size_t)k + 1 > cap) o = realloc(o, cap = (cap + (size_t)k) * 2);
+                if (n + (size_t)k + 1 > cap) {
+                    size_t ncap = (cap + (size_t)k) * 2;
+                    char *no = realloc(o, ncap);
+                    if (!no) { free(o); return NULL; }
+                    o = no; cap = ncap;
+                }
                 memcpy(o + n, u, (size_t)k); n += (size_t)k;
                 continue;
             }
             else if (c != '"' && c != '\\' && c != '/') { free(o); return NULL; }
         }
-        if (n + 2 > cap) o = realloc(o, cap *= 2);
+        if (n + 2 > cap) {
+            size_t ncap = cap * 2;
+            char *no = realloc(o, ncap);
+            if (!no) { free(o); return NULL; }
+            o = no; cap = ncap;
+        }
         o[n++] = c;
     }
     if (*s->p != '"') { free(o); return NULL; }
@@ -59,7 +71,8 @@ static JNode *val(P *s) {
     JNode *n = NULL;
     char c = *s->p;
     if (c == '{' || c == '[') {
-        n = node(c == '{' ? JN_OBJ : JN_ARR); s->p++;
+        n = node(c == '{' ? JN_OBJ : JN_ARR); if (!n) return NULL;
+        s->p++;
         JNode **tail = &n->child;
         ws(s);
         if (*s->p == (c == '{' ? '}' : ']')) { s->p++; s->depth--; return n; }
@@ -76,11 +89,11 @@ static JNode *val(P *s) {
         }
     } else if (c == '"') {
         char *str = pstr(s); if (!str) return NULL;
-        n = node(JN_STR); n->str = str;
-    } else if (!strncmp(s->p, "true", 4)) { n = node(JN_BOOL); n->b = 1; s->p += 4; }
-    else if (!strncmp(s->p, "false", 5)) { n = node(JN_BOOL); s->p += 5; }
-    else if (!strncmp(s->p, "null", 4)) { n = node(JN_NULL); s->p += 4; }
-    else if (c == '-' || isdigit((unsigned char)c)) { char *e; double d = strtod(s->p, &e); if (e == s->p) return NULL; n = node(JN_NUM); n->num = d; s->p = e; }
+        n = node(JN_STR); if (!n) { free(str); return NULL; } n->str = str;
+    } else if (!strncmp(s->p, "true", 4)) { n = node(JN_BOOL); if (!n) return NULL; n->b = 1; s->p += 4; }
+    else if (!strncmp(s->p, "false", 5)) { n = node(JN_BOOL); if (!n) return NULL; s->p += 5; }
+    else if (!strncmp(s->p, "null", 4)) { n = node(JN_NULL); if (!n) return NULL; s->p += 4; }
+    else if (c == '-' || isdigit((unsigned char)c)) { char *e; double d = strtod(s->p, &e); if (e == s->p) return NULL; n = node(JN_NUM); if (!n) return NULL; n->num = d; s->p = e; }
     s->depth--;
     return n;
 bad:

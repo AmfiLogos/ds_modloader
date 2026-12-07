@@ -39,4 +39,4 @@ finally:
     os.replace(f"{LOCK}/owner", f"{H}/ds_multiplayer/rig/old/wine.lock.owner.crossmods-audit.{int(time.time())}"); os.rmdir(LOCK)
     if os.path.exists(ROOT): shutil.move(ROOT, f"{DRIVE}/xm_install_test.done{int(time.time())}")   # throwaway test root, out of the way
 print(f"{sum(res)} PASS {len(res) - sum(res)} FAIL")
-sys.exit(0 if all(res) else 1)
+sys.exit(0 if res and all(res) else 1)

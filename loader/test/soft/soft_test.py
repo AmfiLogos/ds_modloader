@@ -187,6 +187,9 @@ def main():
                 os.kill(p, signal.SIGKILL)
         json.dump(summary, open(os.path.join(OUT, 'summary.json'), 'w'), indent=1, default=str)
         log('summary', os.path.join(OUT, 'summary.json'), 'violations', len(violations))
+    r1_ok = bool(summary.get('round1', {}).get('a_exited')) and bool(summary.get('round1', {}).get('b_pid'))
+    r2_ok = bool(summary.get('round2', {}).get('a_exited')) and bool(summary.get('round2', {}).get('b_pid'))
+    sys.exit(0 if r1_ok and r2_ok and not violations else 1)
 
 
 if __name__ == '__main__':

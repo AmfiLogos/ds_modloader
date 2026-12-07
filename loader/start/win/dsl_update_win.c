@@ -5,7 +5,7 @@
 // swapped one by one: a running game maps baselib.dll and the mod DLLs, and a loaded DLL can be renamed but not
 // overwritten (a folder with a loaded DLL cannot be renamed at all). Old file -> backup\<same relative path>, new file in.
 // Mod: ROOT\mods\<id>\ the same way, file by file; old files the new version lacks go to the backup too.
-// Narrow paths here are in the ANSI code page, like getenv and fopen of the core (dsl_update.c); converted to wide inside.
+// Narrow paths here are UTF-8, like getenv and fopen of the core (dsl_update.c); converted to wide inside.
 // Built twice: into baselib.dll (check + download) and into the starter exe (install, start/dsl_update_start.c).
 // Network: wininet (loaded when first needed): follows redirects, no cache, a User-Agent (the GitHub API needs one).
 #include "dsl_internal.h"
@@ -18,11 +18,12 @@
 #include <stdlib.h>
 #include <string.h>
 #include <wchar.h>
+#include "dsl_u8_names_win.h"                     /* last: paths and environment are UTF-8 (wide Windows calls) */
 
 static char root_s[1024];
 
 /* ------------------------------------------------------------------ paths */
-static void wide(const char *s, wchar_t *w, int n) { if (!MultiByteToWideChar(CP_ACP, 0, s, -1, w, n)) w[0] = 0; }
+static void wide(const char *s, wchar_t *w, int n) { if (!MultiByteToWideChar(CP_UTF8, 0, s, -1, w, n)) w[0] = 0; }
 static void bs(char *p) { for (; *p; p++) if (*p == '/') *p = '\\'; }
 
 const char *dsl_uos_root(void) {
@@ -78,17 +79,19 @@ typedef BOOL (WINAPI *Close_t)(HINTERNET);
 typedef BOOL (WINAPI *Query_t)(HINTERNET, DWORD, LPVOID, LPDWORD, LPDWORD);
 typedef BOOL (WINAPI *SetOpt_t)(HINTERNET, DWORD, LPVOID, DWORD);
 static OpenW_t i_open; static OpenUrlW_t i_url; static Read_t i_read; static Close_t i_close; static Query_t i_query; static SetOpt_t i_opt;
-static int net_load(void) {
-    if (i_open) return 0;
+static INIT_ONCE net_once = INIT_ONCE_STATIC_INIT;
+static BOOL CALLBACK net_init_cb(PINIT_ONCE o, PVOID p, PVOID *ctx) {
+    (void)o; (void)p; (void)ctx;
     HMODULE m = LoadLibraryW(L"wininet.dll");
-    if (!m) { dsl_log("update: wininet.dll not loaded (error %lu)", GetLastError()); return -1; }
+    if (!m) { dsl_log("update: wininet.dll not loaded (error %lu)", GetLastError()); return FALSE; }
     i_url = (OpenUrlW_t)(void *)GetProcAddress(m, "InternetOpenUrlW"); i_read = (Read_t)(void *)GetProcAddress(m, "InternetReadFile");
     i_close = (Close_t)(void *)GetProcAddress(m, "InternetCloseHandle"); i_query = (Query_t)(void *)GetProcAddress(m, "HttpQueryInfoW");
     i_opt = (SetOpt_t)(void *)GetProcAddress(m, "InternetSetOptionW");
-    OpenW_t o = (OpenW_t)(void *)GetProcAddress(m, "InternetOpenW");
-    if (!o || !i_url || !i_read || !i_close || !i_query || !i_opt) { dsl_log("update: wininet.dll without the needed functions"); return -1; }
-    i_open = o; return 0;
+    OpenW_t o_fn = (OpenW_t)(void *)GetProcAddress(m, "InternetOpenW");
+    if (!o_fn || !i_url || !i_read || !i_close || !i_query || !i_opt) { dsl_log("update: wininet.dll without the needed functions"); return FALSE; }
+    i_open = o_fn; return TRUE;
 }
+static int net_load(void) { return InitOnceExecuteOnce(&net_once, net_init_cb, NULL, NULL) ? 0 : -1; }
 int dsl_uos_fetch(const char *url, const char *out_path) {
     if (net_load()) return -1;
     HINTERNET in = i_open(L"DungeonSettlersModded", INTERNET_OPEN_TYPE_PRECONFIG, NULL, NULL, 0);
@@ -144,6 +147,7 @@ static void log_installed(const char *path) {
     wchar_t w[1300], wp[1100]; wide(lp, w, 1300); wide(path, wp, 1100);
     FILE *f = _wfopen(w, L"rb"); if (!f) return;
     fseek(f, 0, SEEK_END); long n = ftell(f); fseek(f, 0, SEEK_SET);
+    if (n < 0 || n > (64L << 20)) { fclose(f); return; }
     char *b = malloc((size_t)n + 4); size_t k = b ? fread(b, 1, (size_t)n, f) : 0; fclose(f);
     if (!b) return;
     int u16 = k >= 2 && (unsigned char)b[0] == 0xFF && (unsigned char)b[1] == 0xFE, have = 0;   /* new lists: UTF-16LE, BOM */
@@ -180,7 +184,7 @@ static int swap_tree(const char *src, const char *dst, const char *bk, const cha
     int r = 0;
     do {
         if (!wcscmp(fd.cFileName, L".") || !wcscmp(fd.cFileName, L"..")) continue;
-        char nm[600], r2[1100]; if (!WideCharToMultiByte(CP_ACP, 0, fd.cFileName, -1, nm, sizeof nm, NULL, NULL)) { r = -1; break; }
+        char nm[600], r2[1100]; if (!WideCharToMultiByte(CP_UTF8, 0, fd.cFileName, -1, nm, sizeof nm, NULL, NULL)) { r = -1; break; }
         snprintf(r2, sizeof r2, "%s%s%s", rel, rel[0] ? "\\" : "", nm);
         if (fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) { if ((r = swap_tree(src, dst, bk, r2, mv, count))) break; continue; }
         char s[1500], d[1500], b[1500];
@@ -201,7 +205,7 @@ static int retire_extra(const char *src, const char *dst, const char *bk, const 
     int r = 0;
     do {
         if (!wcscmp(fd.cFileName, L".") || !wcscmp(fd.cFileName, L"..")) continue;
-        char nm[600], r2[1100]; if (!WideCharToMultiByte(CP_ACP, 0, fd.cFileName, -1, nm, sizeof nm, NULL, NULL)) { r = -1; break; }
+        char nm[600], r2[1100]; if (!WideCharToMultiByte(CP_UTF8, 0, fd.cFileName, -1, nm, sizeof nm, NULL, NULL)) { r = -1; break; }
         snprintf(r2, sizeof r2, "%s%s%s", rel, rel[0] ? "\\" : "", nm);
         char s[1500], d[1500], b[1500];
         snprintf(s, sizeof s, "%s\\%s", src, r2); snprintf(d, sizeof d, "%s\\%s", dst, r2); snprintf(b, sizeof b, "%s\\%s", bk, r2);
@@ -231,7 +235,7 @@ static void kit_files(const char *u, const char *marker, char *fdir, size_t n) {
     if (h == INVALID_HANDLE_VALUE) return;
     do {
         if (!(fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) || fd.cFileName[0] == L'.') continue;
-        char nm[600]; if (!WideCharToMultiByte(CP_ACP, 0, fd.cFileName, -1, nm, sizeof nm, NULL, NULL)) continue;
+        char nm[600]; if (!WideCharToMultiByte(CP_UTF8, 0, fd.cFileName, -1, nm, sizeof nm, NULL, NULL)) continue;
         snprintf(t, sizeof t, "%s\\%s\\files\\%s", u, nm, marker);
         if (dsl_uos_exists(t)) { snprintf(fdir, n, "%s\\%s\\files", u, nm); break; }
     } while (FindNextFileW(h, &fd));
@@ -309,7 +313,7 @@ int dsl_uos_kit_install(const char *file, const char *ver, const char *backup, D
             do {
                 if (!(fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) || fd.cFileName[0] == L'.') continue;
                 char nm[600], s[2200], d[2000], b[2000];
-                if (!WideCharToMultiByte(CP_ACP, 0, fd.cFileName, -1, nm, sizeof nm, NULL, NULL)) { r = -1; break; }
+                if (!WideCharToMultiByte(CP_UTF8, 0, fd.cFileName, -1, nm, sizeof nm, NULL, NULL)) { r = -1; break; }
                 snprintf(s, sizeof s, "%s\\%s", sm, nm); snprintf(d, sizeof d, "%s\\%s", dm, nm); snprintf(b, sizeof b, "%s\\%s", bm, nm);
                 if (is_dir(d) && (r = retire_extra(s, d, b, "", mv))) break;
             } while (FindNextFileW(h, &fd));
@@ -362,16 +366,24 @@ static int post_impl(const char *url, const char *file, const char *const *heade
     SendW_t snd = m ? (SendW_t)(void *)GetProcAddress(m, "HttpSendRequestW") : NULL;
     if (!conn || !req || !snd) { dsl_log("crash: wininet.dll without the POST functions"); return -1; }
     if (strncmp(url, "https://", 8)) return -1;
-    char host[256]; const char *path = strchr(url + 8, '/'); if (!path) path = "/";
-    snprintf(host, sizeof host, "%.*s", (int)(path - (url + 8)), url + 8);
+    char host[256]; const char *slash = strchr(url + 8, '/');
+    const char *path = slash ? slash : "/";
+    size_t hlen = slash ? (size_t)(slash - (url + 8)) : strlen(url + 8);
+    snprintf(host, sizeof host, "%.*s", (int)(hlen < sizeof host - 1 ? hlen : sizeof host - 1), url + 8);
     wchar_t wf[1100]; u8w(file, wf, 1100);
     FILE *f = _wfopen(wf, L"rb"); if (!f) return -1;
     fseek(f, 0, SEEK_END); long len = ftell(f); fseek(f, 0, SEEK_SET);
     char *body = len > 0 && len < (8L << 20) ? malloc((size_t)len) : NULL;
     size_t got = body ? fread(body, 1, (size_t)len, f) : 0; fclose(f);
     if (!body || got != (size_t)len) { free(body); return -1; }
-    wchar_t hdr[4096]; size_t ho = 0; hdr[0] = 0;
-    for (int i = 0; i < nh; i++) { wchar_t one[1024]; u8w(headers[i], one, 1024); ho += (size_t)_snwprintf(hdr + ho, 4096 - ho, L"%ls\r\n", one); if (ho >= 4000) break; }
+    wchar_t hdr[4096]; size_t ho = 0, cap = 4096; hdr[0] = 0;
+    for (int i = 0; i < nh && ho + 1 < cap; i++) {
+        wchar_t one[1024]; u8w(headers[i], one, 1024);
+        int nw = _snwprintf(hdr + ho, cap - ho, L"%ls\r\n", one);
+        if (nw > 0 && (size_t)nw < cap - ho) ho += (size_t)nw;
+        else { hdr[ho] = 0; break; }
+        if (ho >= 4000) break;
+    }
     wchar_t wh[256], wp[1100]; u8w(host, wh, 256); u8w(path, wp, 1100);
     int ok = -1;
     HINTERNET in = i_open(L"DungeonSettlersModded", INTERNET_OPEN_TYPE_PRECONFIG, NULL, NULL, 0);

@@ -38,8 +38,8 @@
 #include <time.h>
 #include <unistd.h>
 
-#define CR_HOST "https://ds-crashrep.vercel.app"
-#define CR_HOST_SHORT "ds-crashrep.vercel.app"            /* shown in the consent notice */
+#define CR_HOST "https://crashrep.dungeonsettlers.wiki"
+#define CR_HOST_SHORT "crashrep.dungeonsettlers.wiki"            /* shown in the consent notice */
 #define CR_KEY "dscr1-621ed5ae365845cd8ed0034a"   /* not a secret: the receiver's size cap and rate limits protect it */
 #define CR_PER_DAY 3
 #define CR_QUEUE_MAX 5
@@ -93,7 +93,22 @@ static void data_dir(char *out, size_t n) {                /* the game's save fo
     const char *dd = getenv("DSML_DATA"), *rd = getenv("DSRIG_DIR");
     if (dd && *dd) snprintf(out, n, "%s", dd); else if (rd && *rd) snprintf(out, n, "%s/data", rd); else snprintf(out, n, "%s/data", logdir_s);
 }
-static void stamp(char *out, size_t n) { time_t t = time(NULL); strftime(out, n, "%Y%m%d-%H%M%S", localtime(&t)); }
+static void local_tm(time_t t, struct tm *out) {
+#ifdef _WIN32
+    localtime_s(out, &t);
+#else
+    localtime_r(&t, out);
+#endif
+}
+static void utc_tm(time_t t, struct tm *out) {
+#ifdef _WIN32
+    gmtime_s(out, &t);
+#else
+    gmtime_r(&t, out);
+#endif
+}
+static size_t sn_len(int n, size_t cap) { return n <= 0 ? 0 : (size_t)n >= cap ? cap - 1 : (size_t)n; }
+static void stamp(char *out, size_t n) { time_t t = time(NULL); struct tm tm; local_tm(t, &tm); strftime(out, n, "%Y%m%d-%H%M%S", &tm); }
 static double mono(void) { struct timespec ts; clock_gettime(CLOCK_MONOTONIC, &ts); return ts.tv_sec + ts.tv_nsec / 1e9; }
 static void rm_tree(const char *d) {                       /* one queue folder (files only, no sub folders) */
     DIR *dir = opendir(d); struct dirent *e; char names[24][256]; int k = 0;
@@ -107,7 +122,7 @@ static void rm_tree(const char *d) {                       /* one queue folder (
 static void consent_save(void) {
     char p[1200], b[300]; cpath(p, sizeof p, "consent.json");
     int n = snprintf(b, sizeof b, "{\"consent\":\"%s\",\"install\":\"%s\"}\n", consent == 1 ? "yes" : consent == 0 ? "no" : "unasked", install_id);
-    if (write_all(p, b, (size_t)n)) dsl_log("crash: cannot write %s", p);
+    if (write_all(p, b, sn_len(n, sizeof b))) dsl_log("crash: cannot write %s", p);
 }
 static void consent_load(void) {
     char p[1200]; cpath(p, sizeof p, "consent.json");
@@ -229,7 +244,7 @@ static void check_sessions(void) {
     char why[200]; snprintf(why, sizeof why, !bad.title ? "the previous start never reached the title" : "the previous session ended without a normal quit");
     dsl_log("crash: %s: %s (pid %ld, loader %s)", kind, why, bad.pid, bad.rel[0] ? bad.rel : "?");
     if (consent == 0) { dsl_log("crash: crash reports are off: not queued"); return; }
-    char meta[1200]; time_t st = (time_t)bad.start; char sts[40]; strftime(sts, sizeof sts, "%Y-%m-%dT%H:%M:%SZ", gmtime(&st));
+    char meta[1200]; time_t st = (time_t)bad.start; struct tm stm; utc_tm(st, &stm); char sts[40]; strftime(sts, sizeof sts, "%Y-%m-%dT%H:%M:%SZ", &stm);
     snprintf(meta, sizeof meta, "kind: %s\nreason: %s\nsession_start: %s\nsession_loader: %s\nsession_title: %s\nsession_soft_restart_b: %s\n",
              kind, why, sts, bad.rel, bad.title ? "yes" : "no", bad.b ? "yes" : "no");
     QFile f[4] = { { "dsload.log", "", 768u << 10 }, { "player.log", "", 1536u << 10 }, { "rig.log", "", 512u << 10 }, { "ErrorLog.txt", "", 64u << 10 } };
@@ -286,7 +301,7 @@ static void scan_load(Scan *s) {
     memset(s, 0, sizeof *s);
     if (b) { s->init = sscanf(b, "%lld %lld", &s->rig_off, &s->desync_t) == 2; free(b); }
 }
-static void scan_save(const Scan *s) { char p[1200], b[100]; cpath(p, sizeof p, "scan.txt"); int n = snprintf(b, sizeof b, "%lld %lld\n", s->rig_off, s->desync_t); write_all(p, b, (size_t)n); }
+static void scan_save(const Scan *s) { char p[1200], b[100]; cpath(p, sizeof p, "scan.txt"); int n = snprintf(b, sizeof b, "%lld %lld\n", s->rig_off, s->desync_t); write_all(p, b, sn_len(n, sizeof b)); }
 static void scan_mp(void) {
     Scan s; scan_load(&s);
     char rig[1200], data[1100], dd[1200]; snprintf(rig, sizeof rig, "%s/rig.log", logdir_s); data_dir(data, sizeof data);
@@ -357,18 +372,16 @@ static void tb_put(Tb *t, const char *s, size_t n) {
 static void tb_f(Tb *t, const char *fmt, ...) __attribute__((format(printf, 2, 3)));
 static void tb_f(Tb *t, const char *fmt, ...) { char b[4096]; va_list ap; va_start(ap, fmt); int n = vsnprintf(b, sizeof b, fmt, ap); va_end(ap); if (n > 0) tb_put(t, b, (size_t)n < sizeof b ? (size_t)n : sizeof b - 1); }
 /* one report as gzip (kind out); 0 = ok. div: each file is cut to its last 1/div */
-static int build(const char *qdir, const DslScrub *sc, int div, char *kind, size_t kn, unsigned char **gz, size_t *gn) {
+static int build(const char *qdir, const DslScrub *sc, const char *mods_line, int div, char *kind, size_t kn, unsigned char **gz, size_t *gn) {
     char p[1600]; snprintf(p, sizeof p, "%s/meta.txt", qdir);
     char *meta = tail(p, 64 << 10, NULL); if (!meta) return -1;
     const char *k = strstr(meta, "kind: "); snprintf(kind, kn, "%.*s", k ? (int)strcspn(k + 6, "\r\n") : 5, k ? k + 6 : "crash");
     char os[160] = "", cpu[160] = "", plat[80] = ""; dsl_uos_sysinfo(os, sizeof os, cpu, sizeof cpu, plat, sizeof plat);
-    time_t now = time(NULL); char ts[40]; strftime(ts, sizeof ts, "%Y-%m-%dT%H:%M:%SZ", gmtime(&now));
+    time_t now = time(NULL); struct tm ntm; utc_tm(now, &ntm); char ts[40]; strftime(ts, sizeof ts, "%Y-%m-%dT%H:%M:%SZ", &ntm);
     Tb t = { 0 };
     tb_f(&t, "DSCRASH 1\ninstall: %s\nloader: %s\ngame_build: %s\nplatform: %s\nos: %s\ncpu: %s\nsent: %s\n", install_id, DSL_RELEASE,
          dsl_build_id ? dsl_build_id : "unknown", plat, os, cpu, ts);
-    tb_f(&t, "mods:");
-    for (int i = 0; i < dsl_mods_count(); i++) { const DSLModInfo *m = dsl_mods_at(i); if (m && !m->hidden) tb_f(&t, " %s %s (%s)%s", m->id, m->version ? m->version : "?", m->enabled ? "on" : "off", i + 1 < dsl_mods_count() ? "," : ""); }
-    tb_f(&t, "\n%s\n", meta); free(meta);
+    tb_f(&t, "%s\n%s\n", mods_line ? mods_line : "mods:", meta); free(meta);
     DIR *dir = opendir(qdir); struct dirent *e; char names[24][256]; int nn = 0;
     while (dir && (e = readdir(dir)) && nn < 24) if (e->d_name[0] != '.' && strcmp(e->d_name, "meta.txt") && strcmp(e->d_name, "tries")) snprintf(names[nn++], sizeof names[0], "%s", e->d_name);
     if (dir) closedir(dir);
@@ -397,7 +410,7 @@ static int sent_last_day(void) {
 static void set_result(const char *fmt, ...) __attribute__((format(printf, 1, 2)));
 static void set_result(const char *fmt, ...) { va_list ap; va_start(ap, fmt); pthread_mutex_lock(&mu); vsnprintf(last_result, sizeof last_result, fmt, ap); pthread_mutex_unlock(&mu); va_end(ap); }
 static void *send_thread(void *arg) {
-    (void)arg;
+    char *mods_line = (char *)arg;
     DslScrub *sc = malloc(sizeof *sc);
     if (sc) dsl_scrub_collect(sc, logdir_s);
     char q[32][128]; int k = sc ? queue_list(q, 32) : 0;
@@ -409,12 +422,13 @@ static void *send_thread(void *arg) {
         unsigned char *gz = NULL; size_t gn = 0; char kind[32] = "crash"; int r = -1;
         for (int div = 1; div <= 8; div *= 2) {
             free(gz); gz = NULL;
-            if ((r = build(d, sc, div, kind, sizeof kind, &gz, &gn))) break;
+            if ((r = build(d, sc, mods_line, div, kind, sizeof kind, &gz, &gn))) break;
             if (gn <= CR_GZ_MAX) break;
             r = -1;
         }
         if (r) { dsl_log("crash: %s could not be made into a report: dropped", q[i]); rm_tree(d); free(gz); continue; }
-        char out[1200]; cpath(out, sizeof out, "upload.gz");
+        char uname[64], out[1200]; snprintf(uname, sizeof uname, "upload-%ld.gz", (long)getpid());
+        cpath(out, sizeof out, uname);
         if (write_all(out, (const char *)gz, gn)) { free(gz); break; }
         free(gz);
         char h1[100], h2[100], h3[100]; snprintf(h1, sizeof h1, "X-DSCR-Key: %s", CR_KEY); snprintf(h2, sizeof h2, "X-DSCR-Install: %s", install_id);
@@ -433,7 +447,7 @@ static void *send_thread(void *arg) {
         set_result("sent %s %zu", kind, gn);
         rm_tree(d); remove(out);
     }
-    free(sc);
+    free(sc); free(mods_line);
     pthread_mutex_lock(&mu); sending = 0; pthread_mutex_unlock(&mu);
     return NULL;
 }
@@ -478,7 +492,7 @@ static void test_frame(void) {
     char js[600]; int n = snprintf(js, sizeof js, "{\"consent\":%d,\"asked\":%d,\"notice\":%d,\"queue\":%d,\"sent24h\":%d,\"sending\":%d,\"title\":%d,\"last\":\"%s\"}\n",
                                    consent, asked, notice, nq, sent_last_day(), sending, title_marked, last_result);
     pthread_mutex_unlock(&mu);
-    snprintf(p, sizeof p, "%s/state.json", dir); write_all(p, js, (size_t)n);
+    snprintf(p, sizeof p, "%s/state.json", dir); write_all(p, js, sn_len(n, sizeof js));
 }
 
 /* every frame (dsl_reg.c frame hook, main thread) */
@@ -502,8 +516,15 @@ void dsl_crash_frame(void) {
     if (go) {
         char q[8][128]; next_try = t + 60;
         if (queue_list(q, 8) && sent_last_day() < CR_PER_DAY) {
+            Tb mt = { 0 };
+            tb_f(&mt, "mods:");
+            int nm = dsl_mods_count();
+            for (int i = 0; i < nm; i++) {
+                const DSLModInfo *m = dsl_mods_at(i);
+                if (m && !m->hidden) tb_f(&mt, " %s %s (%s)%s", m->id, m->version ? m->version : "?", m->enabled ? "on" : "off", i + 1 < nm ? "," : "");
+            }
             pthread_t th; pthread_mutex_lock(&mu); sending = 1; pthread_mutex_unlock(&mu);
-            if (pthread_create(&th, NULL, send_thread, NULL)) { pthread_mutex_lock(&mu); sending = 0; pthread_mutex_unlock(&mu); }
+            if (pthread_create(&th, NULL, send_thread, mt.p)) { free(mt.p); pthread_mutex_lock(&mu); sending = 0; pthread_mutex_unlock(&mu); }
             else pthread_detach(th);
         } else next_try = t + 1e9;                              /* nothing queued: the next title arrival queues and sends */
     }

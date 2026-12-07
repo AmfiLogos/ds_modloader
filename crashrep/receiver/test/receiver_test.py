@@ -117,7 +117,7 @@ def check(name, ok, detail=""):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--url", default=os.environ.get("DSCR_URL", "https://ds-crashrep.vercel.app"))
+    ap.add_argument("--url", default=os.environ.get("DSCR_URL", "https://crashrep.dungeonsettlers.wiki"))
     base = ap.parse_args().url.rstrip("/")
     tok = admin_token()
     auth = {"Authorization": "Bearer " + tok}

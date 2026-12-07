@@ -311,7 +311,15 @@ static void fail(int code, const char *a, const char *b) {
     pthread_mutex_unlock(&mu);
 }
 static void set_state(int s, int p) { pthread_mutex_lock(&mu); st = s; if (p >= 0) pct = p; pthread_mutex_unlock(&mu); }
-static void stamp(char *out, size_t n) { time_t t = time(NULL); strftime(out, n, "%Y%m%d-%H%M%S", localtime(&t)); }
+static void stamp(char *out, size_t n) {
+    time_t t = time(NULL); struct tm tm;
+#ifdef _WIN32
+    localtime_s(&tm, &t);
+#else
+    localtime_r(&t, &tm);
+#endif
+    strftime(out, n, "%Y%m%d-%H%M%S", &tm);
+}
 
 /* every recorded move backwards (the newly installed folder into run_dir/retired/<i>, the backup back); never deletes */
 static int rollback(void) {
@@ -727,8 +735,30 @@ static void pack_why(int r, const Pack *pk, char *out, size_t cap) {
 }
 static int cmp_cstr(const void *a, const void *b) { return strcmp(*(const char *const *)a, *(const char *const *)b); }
 /* the group a pack is saved as: its name ("Mod pack" without one); the same name with other mods or settings: " (2)" ... */
+static int pack_final_ids(const Pack *pk, char (*buf)[64], const char **ids, int max) {
+    int n = 0;
+    for (const char *s = pk->body; *s && n < max; ) {
+        const char *e = strchr(s, '\n'); size_t l = e ? (size_t)(e - s) : strlen(s);
+        const char *at = memchr(s, '@', l), *sl = memchr(s, '/', l);
+        if (at && (!sl || sl > at)) {
+            size_t il = (size_t)(at - s);
+            if (il > 0 && il < 64 && !(il == 11 && !strncmp(s, "multiplayer", 11))) {
+                int dup = 0; for (int j = 0; j < n; j++) dup |= strlen(ids[j]) == il && !strncmp(ids[j], s, il);
+                if (!dup) { memcpy(buf[n], s, il); buf[n][il] = 0; ids[n] = buf[n]; n++; }
+            }
+        }
+        s = e ? e + 1 : s + l;
+    }
+    for (int i = 0; i < dsl_mods_count() && n < max; i++) {
+        const DSLModInfo *m = dsl_mods_at(i);
+        if (!m || !m->enabled || (strcmp(m->id, "multiplayer") && strcmp(m->scope, "client") && !m->feature)) continue;
+        int dup = 0; for (int j = 0; j < n; j++) dup |= !strcmp(ids[j], m->id);
+        if (!dup) ids[n++] = m->id;
+    }
+    return n;
+}
 static void pack_group_name(const Pack *pk, const char *set, char *out, size_t cap) {
-    const char *ids[HM_MAX * 2]; int n = final_ids(ids, HM_MAX * 2);
+    char pbuf[HM_MAX * 2][64]; const char *ids[HM_MAX * 2]; int n = pack_final_ids(pk, pbuf, ids, HM_MAX * 2);
     qsort(ids, (size_t)n, sizeof *ids, cmp_cstr);
     char base[64]; snprintf(base, sizeof base, "%s", pk->name[0] ? pk->name : TR("Mod pack")); dsi_utf8_fix_end(base);
     for (int k = 1; k < 100; k++) {
@@ -801,14 +831,13 @@ static Pack PK, PKP;                                                /* PK: the i
 int dsl_pack_plan(const char *code, char *out, size_t cap) {
     if (!out || cap < 256) return -1;
     char why[700] = "", e1[1500];
-    int r = pack_read(code, &PKP);
-    if (!r && make_plan(PKP.body, 0, 1, 1) < 0) r = PK_DAMAGED;
+    int r = pack_read(code, &PKP), diff = -1;
+    if (!r && (diff = make_plan(PKP.body, 0, 1, 1)) < 0) r = PK_DAMAGED;
     if (r) {
         pack_why(r, &PKP, why, sizeof why); jesc(e1, sizeof e1, why);
         snprintf(out, cap, "{\"rows\":[],\"can_fix\":0,\"downloads\":0,\"names_pending\":0,\"name\":\"\",\"kit\":\"\",\"group\":\"\",\"error\":\"%s\"}", e1);
         dsl_log("pack: plan refused (%d): %s", r, why); return -1;
     }
-    int diff = make_plan(PKP.body, 0, 1, 1);
     for (int i = 0; i < nr && !why[0]; i++) if (!strcmp(R[i].action, "not_official")) {
         snprintf(why, sizeof why, TR("%s cannot be downloaded here: it is not one of the mod loader's own mods."), R[i].name); dsi_utf8_fix_end(why);
     }

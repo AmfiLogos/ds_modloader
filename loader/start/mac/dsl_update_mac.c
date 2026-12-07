@@ -190,7 +190,8 @@ int dsl_uos_kit_install(const char *file, const char *ver, const char *backup, D
     char *x2[] = { "/usr/bin/xattr", "-cr", nl, NULL }; run(x2);
     prog(mv, 80);
     /* the old app's files go to <backup>/app/<name> WITHOUT ".app" (drop_new); a rollback moves them back */
-    char bk[1600], base[300]; snprintf(base, sizeof base, "%s", strrchr(app, '/') + 1);
+    const char *sl = strrchr(app, '/');
+    char bk[1600], base[300]; snprintf(base, sizeof base, "%s", sl ? sl + 1 : app);
     size_t bl = strlen(base); if (bl > 4 && !strcmp(base + bl - 4, ".app")) base[bl - 4] = 0;
     snprintf(bk, sizeof bk, "%s/app/%s", backup, base);
     int sw = swap_bundle(napp, app, bk, mv);

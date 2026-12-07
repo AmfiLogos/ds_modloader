@@ -95,8 +95,10 @@ int dsl_engine_init(void) {
     if (!region) { dsl_log("engine: no free region within branch range after GameAssembly: hooks off"); return -1; }
     mach_vm_protect(me, region, EARLY_SZ + LATE_SZ, FALSE, VM_PROT_READ | VM_PROT_EXECUTE);
     mach_vm_address_t w = 0; vm_prot_t cur, max;
-    if (mach_vm_remap(me, &w, EARLY_SZ + LATE_SZ, 0, VM_FLAGS_ANYWHERE, me, region, FALSE, &cur, &max, VM_INHERIT_NONE) == KERN_SUCCESS &&
-        mach_vm_protect(me, w, EARLY_SZ + LATE_SZ, FALSE, VM_PROT_READ | VM_PROT_WRITE) == KERN_SUCCESS) region_w = w;
+    if (mach_vm_remap(me, &w, EARLY_SZ + LATE_SZ, 0, VM_FLAGS_ANYWHERE, me, region, FALSE, &cur, &max, VM_INHERIT_NONE) == KERN_SUCCESS) {
+        if (mach_vm_protect(me, w, EARLY_SZ + LATE_SZ, FALSE, VM_PROT_READ | VM_PROT_WRITE) == KERN_SUCCESS) region_w = w;
+        else mach_vm_deallocate(me, w, EARLY_SZ + LATE_SZ);
+    }
     next_early = region; next_late = region + EARLY_SZ; next_slot = region + EARLY_SZ + LATE_SZ;
     dsl_log("engine: hook region at GameAssembly+%#lx (%d early + %d late stubs, %d slots), stub writes %s",
             (unsigned long)(region - dsl_ga_base), EARLY_SZ / 24, LATE_SZ / 24, SLOT_SZ / 8,
@@ -188,7 +190,7 @@ static int hook_locked(int owner, void *target, void *repl, void **orig, const c
     code[5] = enc_b(stub + 20, site + 4);                                                                     /* b site+4 */
     if (write_stub(stub, code, sizeof code)) { dsl_log("%s: hook %#lx failed: stub write", who, (unsigned long)rva); return -1; }
     uint32_t br = enc_b(site, stub);                  /* the slot stays empty (cbz: the original runs) until ch_add below has */
-    if (write_ga(site, &br, 4)) { dsl_log("%s: hook %#lx failed: site write", who, (unsigned long)rva); return -1; }   /* written *orig */
+    if (write_ga(site, &br, 4)) { *ns += 24; dsl_log("%s: hook %#lx failed: site write", who, (unsigned long)rva); return -1; }   /* written *orig */
     Hook *n = &H[nh++];
     memset(n, 0, sizeof *n);
     n->site = site; n->stub = stub; n->slot = slot; n->insn = insn;
@@ -215,9 +217,10 @@ int dsl_unhook(int owner, void *target, const char *who) {
     if (h) ch_check(&h->cs);                            /* skip guard before the counts restart */
     int ok = h && ch_remove(&h->cs, owner);
     if (h) site_sync(h);
+    int active = h ? h->active : 0;
     pthread_mutex_unlock(&lock);
     if (!ok) { dsl_log("%s: unhook %p: not hooked by this module", who, target); return -1; }
-    dsl_log("%s: unhooked %#lx (%s)", who, (unsigned long)((uintptr_t)target - dsl_ga_base), h->active ? "the other hooks on it still run" : "original code runs again");
+    dsl_log("%s: unhooked %#lx (%s)", who, (unsigned long)((uintptr_t)target - dsl_ga_base), active ? "the other hooks on it still run" : "original code runs again");
     return 0;
 }
 

@@ -7,7 +7,7 @@
 #include <stddef.h>
 #include <stdio.h>
 
-#define DSL_UMOVES 160
+#define DSL_UMOVES 2048
 /* what an install changes, in order: path = the installed file or folder, backup = where the old one goes ("" = there
    was none). Each entry is recorded (and written to the open pending file `log`, flushed) BEFORE its move, so a crash
    in the middle leaves a full record. Rollback (start/dsl_update_start.c) walks it backwards and skips what did not

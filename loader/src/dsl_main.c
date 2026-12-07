@@ -446,12 +446,21 @@ static int list_pos(const JNode *arr, const char *s) {
     return -1;
 }
 
+static int safe_rel(const char *s, int allow_slash) {
+    if (!s || !*s || s[0] == '/' || s[0] == '\\' || strchr(s, '\\') || strchr(s, ':') || strstr(s, "..")) return 0;
+    if (!allow_slash && strchr(s, '/')) return 0;
+    return 1;
+}
+
 static int load_table(struct DSLPlugin *p, const char *rel) {
+    if (!safe_rel(rel, 1)) { dsl_log("%s: per-build table path '%s' refused", p->id, rel ? rel : ""); return -1; }
     char path[1400]; snprintf(path, sizeof path, "%s/%s", p->dir, rel);
     char *t = read_file(path, 1 << 20);
     if (!t) { dsl_log("%s: per-build table %s not found", p->id, rel); return -1; }
     p->tab = calloc(MAXT, sizeof *p->tab);
-    for (char *line = strtok(t, "\n"); line && p->ntab < MAXT; line = strtok(NULL, "\n")) {
+    if (!p->tab) { free(t); return -1; }
+    char *sv = NULL;
+    for (char *line = strtok_r(t, "\r\n", &sv); line && p->ntab < MAXT; line = strtok_r(NULL, "\r\n", &sv)) {
         if (line[0] == '#' || !line[0]) continue;
         char name[64]; char rv[40];
         if (sscanf(line, "%63s %39s", name, rv) != 2) continue;
@@ -519,11 +528,13 @@ static void scan_mods(const char *build) {
         const char *entry = plat ? json_str(plat, "entry") : NULL;
         char defname[80]; snprintf(defname, sizeof defname, "%s" DSL_MODULE_EXT, id);
         if (json_get(m, "platforms") && !plat) { p->state = 3; dsl_log("%s: no " DSL_PLATFORM " build: not loaded", id); continue; }
+        if (entry && !safe_rel(entry, 1)) { p->state = 3; dsl_log("%s: entry path '%s' refused: not loaded", id, entry); continue; }
         snprintf(p->file, sizeof p->file, "%s/%s", dir, entry ? entry : defname);
         JNode *files = plat ? json_get(plat, "files") : NULL;
         int bad = 0;
         if (files && files->t == JN_OBJ) for (JNode *f = files->child; f; f = f->next) {
-            if (f->t != JN_STR || strchr(f->key, '/') ) continue;
+            if (f->t != JN_STR) continue;
+            if (!safe_rel(f->key, 0)) { dsl_log("%s: file path '%s' refused", id, f->key ? f->key : ""); bad = 1; break; }
             char fp[1400], h[65]; snprintf(fp, sizeof fp, "%s/%s", dir, f->key);
             if (sha256_file(fp, h)) { dsl_log("%s: file %s missing", id, f->key); bad = 1; }
             else if (strcasecmp(h, f->str)) { dsl_log("%s: file %s sha256 %s, mod.json says %s", id, f->key, h, f->str); bad = 1; }
