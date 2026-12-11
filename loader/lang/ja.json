@@ -68,6 +68,7 @@
  "%s new version": "%s：新しいバージョン",
  "%s off": "%s オフ",
  "%s on": "%s オン",
+ "%s stopped the game while it was starting last time. It stays off until it is updated.": "%s は前回の起動中にゲームを停止させました。更新されるまでオフのままです。",
  "%s, %s": "%s、%s",
  "%s. Turn it on.": "%s。オンにしてください。",
  "%s: %s": "%s：%s",
@@ -78,6 +79,7 @@
  "%s: your game save is newer than the old modded copy.": "%s：通常のセーブのほうが古いMOD版コピーより新しいです。",
  "(and %d more)": "（ほか%d個）",
  "After a crash, a freeze, a desync or a failed join, the next start sends the logs and versions, without names or IP addresses. At most 3 a day.": "クラッシュ、フリーズ、同期ずれ、参加の失敗があったとき、次回の起動時にログとバージョン情報を送信します。名前とIPアドレスは除きます。1日最大3件。",
+ "Allow choosing Devastation difficulty on the New Game screen without clearing Very Hard first. Off by default (vanilla rules).": "ベリーハードをクリアしなくても、ニューゲーム画面で壊滅難易度を選択できるようにします。初期設定はオフ（バニラのルール）です。",
  "Almost done": "まもなく完了",
  "Also turned on: %s (needed by %s).": "あわせてオンにしました：%s（%sに必要）",
  "Alt": "Alt",
@@ -131,6 +133,9 @@
  "Delete the group \"%s\"? The mods stay installed.": "グループ「%s」を削除しますか？MODはインストールされたままです。",
  "Delete this group": "このグループを削除",
  "Discord name (optional)": "Discord名（任意）",
+ "Do not load %s until the mods are on again.||Do not load these worlds until the mods are on again: %s.": [
+  "Mod が再びオンになるまで、次のワールドを読み込まないでください：%s。"
+ ],
  "Done": "完了",
  "Down arrow": "下矢印",
  "Download and save as a group": "ダウンロードしてグループとして保存",
@@ -305,6 +310,7 @@
  "Thanks, your report was sent (id %s).": "ありがとうございます。レポートを送信しました（id %s）。",
  "The %s download is damaged. Try again.": "%s のダウンロードが壊れています。もう一度お試しください。",
  "The download failed. The game tries again next time.": "ダウンロードに失敗しました。ゲームは次回もう一度試みます。",
+ "The game closed twice in a row while starting with mods, so this start runs without mods. Turn off the mod that causes it, then press Apply.": "Mod ありの起動中にゲームが2回続けて終了したため、今回は Mod なしで起動します。原因の Mod をオフにしてから「適用」を押してください。",
  "The game copy could not be made. See ~/Library/Logs/DungeonSettlersModded.log.": "ゲームのコピーを作成できませんでした。~/Library/Logs/DungeonSettlersModded.log を確認してください。",
  "The game could not be started. See starter.log in the Dungeon Settlers Modded folder (profiles\\modded).": "ゲームを起動できませんでした。Dungeon Settlers Moddedフォルダ（profiles\\modded）の starter.log を確認してください。",
  "The game could not be started. See ~/Library/Logs/DungeonSettlersModded.log.": "ゲームを起動できませんでした。~/Library/Logs/DungeonSettlersModded.log を確認してください。",
@@ -390,6 +396,7 @@
  "Turns these mods on behind a loading screen and brings you back here.": "ロード画面の裏でこれらのMODを有効にし、この画面に戻ります。",
  "Type a whole number from %d to %d.": "%d～%dの整数を入力してください。",
  "Undo changes": "変更を元に戻す",
+ "Unlock Devastation": "壊滅を解放",
  "Up arrow": "上矢印",
  "Update %s is available.": "アップデート %s があります。",
  "Updated to %s": "%sにアップデート済み",
@@ -428,6 +435,7 @@
  "none": "なし",
  "not loaded: it needs another mod, clashes with one, or crashed last time": "読み込まれていません：別のMODが必要、別のMODと衝突、または前回クラッシュしました",
  "not loaded: not made for this game version or this computer": "読み込まれていません：このゲームバージョンまたはこのコンピュータ向けではありません",
+ "off for this start: the game closed twice in a row while starting with mods": "今回の起動ではオフ：Mod ありの起動中にゲームが2回続けて終了しました",
  "the %s download could not be unpacked": "%sのダウンロードを展開できませんでした",
  "the %s download could not start": "%s のダウンロードを開始できませんでした",
  "the %s download is not that mod": "%sのダウンロードはそのMODではありません",
@@ -456,11 +464,5 @@
  "this update needs the installer (new game version)": "ゲームの新バージョンのため、このアップデートにはインストーラーが必要です",
  "this world": "このワールド",
  "unknown error": "不明なエラー",
- "works only with %s, but version %s is installed": "%sでのみ動作しますが、インストールされているのはバージョン%sです",
- "%s stopped the game while it was starting last time. It stays off until it is updated.": "%s は前回の起動中にゲームを停止させました。更新されるまでオフのままです。",
- "The game closed twice in a row while starting with mods, so this start runs without mods. Turn off the mod that causes it, then press Apply.": "Mod ありの起動中にゲームが2回続けて終了したため、今回は Mod なしで起動します。原因の Mod をオフにしてから「適用」を押してください。",
- "Do not load %s until the mods are on again.||Do not load these worlds until the mods are on again: %s.": [
-  "Mod が再びオンになるまで、次のワールドを読み込まないでください：%s。"
- ],
- "off for this start: the game closed twice in a row while starting with mods": "今回の起動ではオフ：Mod ありの起動中にゲームが2回続けて終了しました"
+ "works only with %s, but version %s is installed": "%sでのみ動作しますが、インストールされているのはバージョン%sです"
 }

@@ -92,6 +92,7 @@
  "%s new version": "%s: новая версия",
  "%s off": "%s выкл.",
  "%s on": "%s вкл.",
+ "%s stopped the game while it was starting last time. It stays off until it is updated.": "%s остановил игру во время прошлого запуска. Он останется выключен, пока не выйдет обновление.",
  "%s, %s": "%s, %s",
  "%s. Turn it on.": "%s. Включите его.",
  "%s: %s": "%s: %s",
@@ -102,6 +103,7 @@
  "%s: your game save is newer than the old modded copy.": "%s: ваше сохранение новее, чем старая копия с модами.",
  "(and %d more)": "(и ещё %d)",
  "After a crash, a freeze, a desync or a failed join, the next start sends the logs and versions, without names or IP addresses. At most 3 a day.": "После сбоя, зависания, рассинхронизации или неудачного подключения при следующем запуске отправляются журналы и версии, без имён и IP-адресов. Не более 3 в день.",
+ "Allow choosing Devastation difficulty on the New Game screen without clearing Very Hard first. Off by default (vanilla rules).": "Позволяет выбрать сложность «Опустошительная» на экране Новая игра без предварительного прохождения «Очень сложной». По умолчанию выключено (обычные правила).",
  "Almost done": "Почти готово",
  "Also turned on: %s (needed by %s).": "Также включено: %s (нужен для %s).",
  "Alt": "Alt",
@@ -161,6 +163,11 @@
  "Delete the group \"%s\"? The mods stay installed.": "Удалить группу «%s»? Моды останутся установленными.",
  "Delete this group": "Удалить эту группу",
  "Discord name (optional)": "Имя в Discord (необязательно)",
+ "Do not load %s until the mods are on again.||Do not load these worlds until the mods are on again: %s.": [
+  "Не загружайте %s, пока моды снова не включатся.",
+  "Не загружайте эти миры, пока моды снова не включатся: %s.",
+  "Не загружайте эти миры, пока моды снова не включатся: %s."
+ ],
  "Done": "Готово",
  "Down arrow": "Стрелка вниз",
  "Download and save as a group": "Скачать и сохранить как группу",
@@ -339,6 +346,7 @@
  "Thanks, your report was sent (id %s).": "Спасибо, ваш отчёт отправлен (id %s).",
  "The %s download is damaged. Try again.": "Скачанный файл %s повреждён. Попробуйте снова.",
  "The download failed. The game tries again next time.": "Скачивание не удалось. Игра повторит попытку в следующий раз.",
+ "The game closed twice in a row while starting with mods, so this start runs without mods. Turn off the mod that causes it, then press Apply.": "Игра дважды подряд закрылась при запуске с модами, поэтому этот запуск идёт без модов. Выключите мод, который это вызывает, затем нажмите «Применить».",
  "The game copy could not be made. See ~/Library/Logs/DungeonSettlersModded.log.": "Не удалось создать копию игры. См. ~/Library/Logs/DungeonSettlersModded.log.",
  "The game could not be started. See starter.log in the Dungeon Settlers Modded folder (profiles\\modded).": "Не удалось запустить игру. См. starter.log в папке Dungeon Settlers Modded (profiles\\modded).",
  "The game could not be started. See ~/Library/Logs/DungeonSettlersModded.log.": "Не удалось запустить игру. См. ~/Library/Logs/DungeonSettlersModded.log.",
@@ -430,6 +438,7 @@
  "Turns these mods on behind a loading screen and brings you back here.": "Включает эти моды за экраном загрузки и возвращает вас сюда.",
  "Type a whole number from %d to %d.": "Введите целое число от %d до %d.",
  "Undo changes": "Отменить изменения",
+ "Unlock Devastation": "Открыть «Опустошительную»",
  "Up arrow": "Стрелка вверх",
  "Update %s is available.": "Доступно обновление %s.",
  "Updated to %s": "Обновлено до %s",
@@ -468,6 +477,7 @@
  "none": "нет",
  "not loaded: it needs another mod, clashes with one, or crashed last time": "не загружен: нужен другой мод, он конфликтует с другим или вылетел в прошлый раз",
  "not loaded: not made for this game version or this computer": "не загружен: не предназначен для этой версии игры или этого компьютера",
+ "off for this start: the game closed twice in a row while starting with mods": "выключен на этот запуск: игра дважды подряд закрылась при запуске с модами",
  "the %s download could not be unpacked": "не удалось распаковать скачанный файл %s",
  "the %s download could not start": "не удалось начать скачивание %s",
  "the %s download is not that mod": "скачанный файл %s — не тот мод",
@@ -496,13 +506,5 @@
  "this update needs the installer (new game version)": "для этого обновления нужен установщик (новая версия игры)",
  "this world": "этот мир",
  "unknown error": "неизвестная ошибка",
- "works only with %s, but version %s is installed": "работает только с %s, но установлена версия %s",
- "%s stopped the game while it was starting last time. It stays off until it is updated.": "%s остановил игру во время прошлого запуска. Он останется выключен, пока не выйдет обновление.",
- "The game closed twice in a row while starting with mods, so this start runs without mods. Turn off the mod that causes it, then press Apply.": "Игра дважды подряд закрылась при запуске с модами, поэтому этот запуск идёт без модов. Выключите мод, который это вызывает, затем нажмите «Применить».",
- "Do not load %s until the mods are on again.||Do not load these worlds until the mods are on again: %s.": [
-  "Не загружайте %s, пока моды снова не включатся.",
-  "Не загружайте эти миры, пока моды снова не включатся: %s.",
-  "Не загружайте эти миры, пока моды снова не включатся: %s."
- ],
- "off for this start: the game closed twice in a row while starting with mods": "выключен на этот запуск: игра дважды подряд закрылась при запуске с модами"
+ "works only with %s, but version %s is installed": "работает только с %s, но установлена версия %s"
 }

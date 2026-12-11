@@ -80,6 +80,7 @@
  "%s new version": "%s : nouvelle version",
  "%s off": "%s désactivé",
  "%s on": "%s activé",
+ "%s stopped the game while it was starting last time. It stays off until it is updated.": "%s a arrêté le jeu pendant son démarrage la dernière fois. Il reste désactivé jusqu'à sa mise à jour.",
  "%s, %s": "%s, %s",
  "%s. Turn it on.": "%s. Activez-le.",
  "%s: %s": "%s : %s",
@@ -90,6 +91,7 @@
  "%s: your game save is newer than the old modded copy.": "%s : votre sauvegarde est plus récente que l'ancienne copie avec mods.",
  "(and %d more)": "(et %d de plus)",
  "After a crash, a freeze, a desync or a failed join, the next start sends the logs and versions, without names or IP addresses. At most 3 a day.": "Après un plantage, un blocage, une désynchronisation ou une connexion échouée, le démarrage suivant envoie les journaux et les versions, sans noms ni adresses IP. 3 par jour au maximum.",
+ "Allow choosing Devastation difficulty on the New Game screen without clearing Very Hard first. Off by default (vanilla rules).": "Permet de choisir la difficulté Dévastation dans l’écran Nouvelle partie sans avoir terminé Très difficile au préalable. Désactivé par défaut (règles d’origine).",
  "Almost done": "Presque terminé",
  "Also turned on: %s (needed by %s).": "Également activé : %s (requis par %s).",
  "Alt": "Alt",
@@ -146,6 +148,10 @@
  "Delete the group \"%s\"? The mods stay installed.": "Supprimer le groupe « %s » ? Les mods restent installés.",
  "Delete this group": "Supprimer ce groupe",
  "Discord name (optional)": "Nom Discord (facultatif)",
+ "Do not load %s until the mods are on again.||Do not load these worlds until the mods are on again: %s.": [
+  "Ne chargez pas %s avant que les mods soient de nouveau actifs.",
+  "Ne chargez pas ces mondes avant que les mods soient de nouveau actifs : %s."
+ ],
  "Done": "Terminé",
  "Down arrow": "Flèche bas",
  "Download and save as a group": "Télécharger et sauvegarder en groupe",
@@ -322,6 +328,7 @@
  "Thanks, your report was sent (id %s).": "Merci, votre rapport a été envoyé (id %s).",
  "The %s download is damaged. Try again.": "Le téléchargement de %s est endommagé. Réessayez.",
  "The download failed. The game tries again next time.": "Le téléchargement a échoué. Le jeu réessaiera la prochaine fois.",
+ "The game closed twice in a row while starting with mods, so this start runs without mods. Turn off the mod that causes it, then press Apply.": "Le jeu s'est fermé deux fois de suite en démarrant avec les mods, donc ce démarrage se fait sans mods. Désactivez le mod qui en est la cause, puis appuyez sur Appliquer.",
  "The game copy could not be made. See ~/Library/Logs/DungeonSettlersModded.log.": "Impossible de créer la copie du jeu. Voir ~/Library/Logs/DungeonSettlersModded.log.",
  "The game could not be started. See starter.log in the Dungeon Settlers Modded folder (profiles\\modded).": "Impossible de démarrer le jeu. Voir starter.log dans le dossier Dungeon Settlers Modded (profiles\\modded).",
  "The game could not be started. See ~/Library/Logs/DungeonSettlersModded.log.": "Impossible de démarrer le jeu. Voir ~/Library/Logs/DungeonSettlersModded.log.",
@@ -410,6 +417,7 @@
  "Turns these mods on behind a loading screen and brings you back here.": "Active ces mods derrière un écran de chargement et vous ramène ici.",
  "Type a whole number from %d to %d.": "Tapez un nombre entier de %d à %d.",
  "Undo changes": "Annuler les modifications",
+ "Unlock Devastation": "Débloquer Dévastation",
  "Up arrow": "Flèche haut",
  "Update %s is available.": "La mise à jour %s est disponible.",
  "Updated to %s": "Mis à jour vers %s",
@@ -448,6 +456,7 @@
  "none": "aucun",
  "not loaded: it needs another mod, clashes with one, or crashed last time": "non chargé : il a besoin d'un autre mod, entre en conflit avec un mod, ou a planté la fois précédente",
  "not loaded: not made for this game version or this computer": "non chargé : pas prévu pour cette version du jeu ou cet ordinateur",
+ "off for this start: the game closed twice in a row while starting with mods": "désactivé pour ce démarrage : le jeu s'est fermé deux fois de suite en démarrant avec les mods",
  "the %s download could not be unpacked": "le téléchargement de %s n'a pas pu être décompressé",
  "the %s download could not start": "le téléchargement de %s n'a pas pu démarrer",
  "the %s download is not that mod": "le téléchargement de %s contient un autre mod",
@@ -476,12 +485,5 @@
  "this update needs the installer (new game version)": "cette mise à jour nécessite le programme d'installation (nouvelle version du jeu)",
  "this world": "ce monde",
  "unknown error": "erreur inconnue",
- "works only with %s, but version %s is installed": "fonctionne seulement avec %s, mais la version %s est installée",
- "%s stopped the game while it was starting last time. It stays off until it is updated.": "%s a arrêté le jeu pendant son démarrage la dernière fois. Il reste désactivé jusqu'à sa mise à jour.",
- "The game closed twice in a row while starting with mods, so this start runs without mods. Turn off the mod that causes it, then press Apply.": "Le jeu s'est fermé deux fois de suite en démarrant avec les mods, donc ce démarrage se fait sans mods. Désactivez le mod qui en est la cause, puis appuyez sur Appliquer.",
- "Do not load %s until the mods are on again.||Do not load these worlds until the mods are on again: %s.": [
-  "Ne chargez pas %s avant que les mods soient de nouveau actifs.",
-  "Ne chargez pas ces mondes avant que les mods soient de nouveau actifs : %s."
- ],
- "off for this start: the game closed twice in a row while starting with mods": "désactivé pour ce démarrage : le jeu s'est fermé deux fois de suite en démarrant avec les mods"
+ "works only with %s, but version %s is installed": "fonctionne seulement avec %s, mais la version %s est installée"
 }

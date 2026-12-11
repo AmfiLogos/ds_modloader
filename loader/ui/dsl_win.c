@@ -504,6 +504,13 @@ static void lay_reset_click(void *ud, DSLObj w) {
                                     : TR("Put every mod window back to its first place and size?"),
               TR("Reset all"), TR("Cancel"), lay_reset_ok, NULL, NULL);
 }
+int dsl_newgame_unlock_devastation(void);
+int dsl_newgame_unlock_devastation_set(int on);
+static void udev_change(void *ud, DSLObj w) {
+    (void)ud; int on = U->toggle_get(w) != 0;
+    if (dsl_newgame_unlock_devastation_set(on)) { U->toggle_set(w, !on); return; }
+    for (int k = 0; k < nreg; k++) if (reg[k].w == w) snprintf(reg[k].text, sizeof reg[k].text, "%s", on ? "on" : "off");
+}
 static void privacy_click(void *ud, DSLObj w) {
     (void)ud; (void)w;
     const char *u = dsl_crash_privacy_url(); dsl_log("win: open the privacy note %s", u);
@@ -713,36 +720,41 @@ static void mods_open(DSLObj root, float w, float h) {
     m_gnone = U->text(root, m_rx + 10, 100, m_rw - 20, 60, TR("No groups yet. Set the switches, then save them as a group."), 15, DSL_TXT_LEFT | DSL_TXT_WRAP, SUB);
     int crash = !world_mode && dsl_crash_consent() > -2;               /* crash reports: the switch the column's width, Privacy under it
                                                                           (side by side, ru / fr wrapped the switch's label on its frame) */
-    float kh = world_mode ? 0 : 182;                                   /* Global settings (kit 0.1.30): above the crash switch */
-    m_glist = U->scroll(root, m_rx, 92, m_rw, h - 92 - 76 - tb - (crash ? 98 : 0) - kh);
+    float kh = world_mode ? 0 : 196;                                   /* Global settings (kit 0.1.30+): above the crash switch */
+    float ch = crash ? 88 : 0;                                         /* crash reports block (Send crash reports + Privacy) */
+    m_glist = U->scroll(root, m_rx, 92, m_rw, h - 92 - 76 - tb - ch - kh);
     groups_build();
-    if (kh) {   /* the size keys (owner 2026-11-02: "press any key to capture"), save + reset of the layout (sizes only) */
-        float y0 = h - 76 - tb - (crash ? 98 : 0) - kh, bw = (m_rw - 8) / 2, lw = 100, cw = 76, kw = m_rw - lw - cw - 12;
-        U->text(root, m_rx, y0 + 4, m_rw, 28, TR("Global settings"), 18, DSL_TXT_LEFT | DSL_TXT_TITLE, GOLD);
+    if (kh) {   /* size keys, layout save/reset (sizes only), and optional Devastation unlock */
+        float y0 = h - 76 - tb - ch - kh, bw = (m_rw - 8) / 2, lw = 100, cw = 76, kw = m_rw - lw - cw - 12;
+        U->text(root, m_rx, y0 + 2, m_rw, 26, TR("Global settings"), 18, DSL_TXT_LEFT | DSL_TXT_TITLE, GOLD);
         const char *tip = TR("With the mouse over a mod window that has the \"-\" and \"+\" size buttons, these keys make it smaller or bigger. "
                              "Click a key, then press the new one (with Ctrl, Shift or Alt if you want). Escape cancels. Pick a key the game does not use.");
         for (int w = 0; w < 2; w++) {
-            float y = y0 + 36 + 46 * w; char t[120]; szk_label(w, t, sizeof t);
+            float y = y0 + 30 + 40 * w; char t[120]; szk_label(w, t, sizeof t);
             const char *lb = w ? TR("Bigger") : TR("Smaller");
-            U->text(root, m_rx, y, lw, 40, lb, 16, DSL_TXT_LEFT, 0);
-            m_szk_btn[w] = named(U->button(root, m_rx + lw + 6, y, kw, 40, t, szk_click, (void *)(intptr_t)w), 0, w ? "size-key-plus" : "size-key-minus",
+            U->text(root, m_rx, y, lw, 34, lb, 16, DSL_TXT_LEFT, 0);
+            m_szk_btn[w] = named(U->button(root, m_rx + lw + 6, y, kw, 34, t, szk_click, (void *)(intptr_t)w), 0, w ? "size-key-plus" : "size-key-minus",
                                  szk_click, (void *)(intptr_t)w, t);
             U->tooltip(m_szk_btn[w], TR("Size keys"), tip);
-            DSLObj cb = named(U->button(root, m_rx + m_rw - cw, y, cw, 40, TR("Clear"), szk_clear, (void *)(intptr_t)w), 0, w ? "size-key-plus-clear" : "size-key-minus-clear",
+            DSLObj cb = named(U->button(root, m_rx + m_rw - cw, y, cw, 34, TR("Clear"), szk_clear, (void *)(intptr_t)w), 0, w ? "size-key-plus-clear" : "size-key-minus-clear",
                               szk_clear, (void *)(intptr_t)w, TR("Clear"));
             U->tooltip(cb, TR("Clear"), TR("No key for this: it is off until you pick one."));
         }
         m_szk_shown = dsl_ui_size_key_serial();
-        DSLObj sb = named(U->button(root, m_rx, y0 + 128, bw, 40, TR("Save current layout"), lay_save_click, NULL), 0, "layout-save", lay_save_click, NULL, TR("Save current layout"));
+        DSLObj sb = named(U->button(root, m_rx, y0 + 110, bw, 34, TR("Save current layout"), lay_save_click, NULL), 0, "layout-save", lay_save_click, NULL, TR("Save current layout"));
         U->tooltip(sb, TR("Save current layout"), TR("Keep the size of every mod window as your own layout. \"Reset all\" puts them back to these sizes; the windows stay where you put them."));
-        DSLObj rb = named(U->button(root, m_rx + bw + 8, y0 + 128, bw, 40, TR("Reset all"), lay_reset_click, NULL), 0, "layout-reset", lay_reset_click, NULL, TR("Reset all"));
+        DSLObj rb = named(U->button(root, m_rx + bw + 8, y0 + 110, bw, 34, TR("Reset all"), lay_reset_click, NULL), 0, "layout-reset", lay_reset_click, NULL, TR("Reset all"));
         U->tooltip(rb, TR("Reset all"), TR("Put every mod window back to the sizes of your saved layout, or to its first place and size when none is saved."));
+        int udev = dsl_newgame_unlock_devastation();
+        DSLObj ud = named(U->toggle(root, m_rx, y0 + 150, m_rw, TR("Unlock Devastation"), udev, udev_change, NULL), 1,
+                          "unlock-devastation", udev_change, NULL, udev ? "on" : "off");
+        U->tooltip(ud, TR("Unlock Devastation"), TR("Allow choosing Devastation difficulty on the New Game screen without clearing Very Hard first. Off by default (vanilla rules)."));
     }
     if (crash) {
-        DSLObj ct = named(U->toggle(root, m_rx, h - 162, m_rw, TR("Send crash reports"), dsl_crash_consent() == 1, crash_change, NULL), 1,
+        DSLObj ct = named(U->toggle(root, m_rx, h - 156, m_rw, TR("Send crash reports"), dsl_crash_consent() == 1, crash_change, NULL), 1,
                           "crash-reports", crash_change, NULL, dsl_crash_consent() == 1 ? "on" : "off");
         U->tooltip(ct, TR("Send crash reports"), TR("After a crash, a freeze, a desync or a failed join, the next start sends the logs and versions, without names or IP addresses. At most 3 a day."));
-        DSLObj pb = named(U->button(root, m_rx + m_rw - 220, h - 120, 220, 36, TR("Privacy"), privacy_click, NULL), 0, "crash-privacy", privacy_click, NULL, TR("Privacy"));   /* ru: the game's long word */
+        DSLObj pb = named(U->button(root, m_rx + m_rw - 220, h - 116, 220, 36, TR("Privacy"), privacy_click, NULL), 0, "crash-privacy", privacy_click, NULL, TR("Privacy"));   /* ru: the game's long word */
         U->tooltip(pb, TR("Privacy"), TR("Open the privacy note in your browser."));
     }
     bottom_bar(root, w, h);

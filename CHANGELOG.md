@@ -4,6 +4,10 @@ What changed in each version, newest first. Downloads: the GitHub releases of th
 
 ## Dungeon Settlers Modded (kit)
 
+### 0.1.36 (2026-12-11)
+
+- Added an "Unlock Devastation" switch in the Mods window under Global settings (off by default, vanilla rules). Turning it on lets you pick Devastation difficulty on the New Game screen without clearing Very Hard first, without changing your save profile.
+
 ### 0.1.35 (2026-12-11)
 
 - ZET-U Mod Suite 0.1.5: fixed the Expedition Plan member count header showing `(8/4)` instead of `(8/8)` on Update 4 Beta (`DS_B.0.4.38`), and kept 5-to-8-unit Inventory, Status, and Skill panels clear of Update 4's new Combat Log panel and right-side quest list.

@@ -68,6 +68,7 @@
  "%s new version": "%s：新版本",
  "%s off": "%s 关闭",
  "%s on": "%s 开启",
+ "%s stopped the game while it was starting last time. It stays off until it is updated.": "%s 上次在游戏启动时使游戏停止。在更新之前它将保持关闭。",
  "%s, %s": "%s、%s",
  "%s. Turn it on.": "%s。请开启它。",
  "%s: %s": "%s：%s",
@@ -78,6 +79,7 @@
  "%s: your game save is newer than the old modded copy.": "%s：你的游戏存档比旧模组副本更新。",
  "(and %d more)": "（还有 %d 个）",
  "After a crash, a freeze, a desync or a failed join, the next start sends the logs and versions, without names or IP addresses. At most 3 a day.": "发生崩溃、卡死、不同步或加入失败后，下次启动时会发送日志和版本信息，不含名称和 IP 地址。每天最多 3 份。",
+ "Allow choosing Devastation difficulty on the New Game screen without clearing Very Hard first. Off by default (vanilla rules).": "无需先通关非常困难难度，即可在新游戏界面选择毁灭难度。默认关闭（原版规则）。",
  "Almost done": "即将完成",
  "Also turned on: %s (needed by %s).": "同时开启：%s（被 %s 需要）。",
  "Alt": "Alt",
@@ -131,6 +133,9 @@
  "Delete the group \"%s\"? The mods stay installed.": "要删除组合“%s”吗？模组仍保持安装。",
  "Delete this group": "删除此组合",
  "Discord name (optional)": "Discord 名称（可选）",
+ "Do not load %s until the mods are on again.||Do not load these worlds until the mods are on again: %s.": [
+  "在模组重新启用之前，请不要加载以下世界：%s。"
+ ],
  "Done": "完成",
  "Down arrow": "下箭头",
  "Download and save as a group": "下载并保存为组合",
@@ -305,6 +310,7 @@
  "Thanks, your report was sent (id %s).": "谢谢，你的报告已发送（id %s）。",
  "The %s download is damaged. Try again.": "%s 下载已损坏。请重试。",
  "The download failed. The game tries again next time.": "下载失败。游戏将在下次重试。",
+ "The game closed twice in a row while starting with mods, so this start runs without mods. Turn off the mod that causes it, then press Apply.": "游戏在加载模组启动时连续两次关闭，因此本次启动不加载模组。请关闭导致问题的模组，然后点击应用。",
  "The game copy could not be made. See ~/Library/Logs/DungeonSettlersModded.log.": "无法创建游戏副本。请查看 ~/Library/Logs/DungeonSettlersModded.log。",
  "The game could not be started. See starter.log in the Dungeon Settlers Modded folder (profiles\\modded).": "无法启动游戏。请查看 Dungeon Settlers Modded 文件夹（profiles\\modded）中的 starter.log。",
  "The game could not be started. See ~/Library/Logs/DungeonSettlersModded.log.": "无法启动游戏。请查看 ~/Library/Logs/DungeonSettlersModded.log。",
@@ -390,6 +396,7 @@
  "Turns these mods on behind a loading screen and brings you back here.": "在加载画面后启用这些模组，然后回到这里。",
  "Type a whole number from %d to %d.": "请输入 %d 到 %d 之间的整数。",
  "Undo changes": "撤销更改",
+ "Unlock Devastation": "解锁毁灭难度",
  "Up arrow": "上箭头",
  "Update %s is available.": "有可用更新 %s。",
  "Updated to %s": "已更新至 %s",
@@ -428,6 +435,7 @@
  "none": "无",
  "not loaded: it needs another mod, clashes with one, or crashed last time": "未加载：需要另一个模组，与某个模组冲突，或上次崩溃",
  "not loaded: not made for this game version or this computer": "未加载：不适用于此游戏版本或此电脑",
+ "off for this start: the game closed twice in a row while starting with mods": "本次启动已关闭：游戏在加载模组启动时连续两次关闭",
  "the %s download could not be unpacked": "无法解压 %s 下载文件",
  "the %s download could not start": "无法开始下载 %s",
  "the %s download is not that mod": "%s 下载文件不是该模组",
@@ -456,11 +464,5 @@
  "this update needs the installer (new game version)": "游戏有新版本，此更新需要安装程序",
  "this world": "此世界",
  "unknown error": "未知错误",
- "works only with %s, but version %s is installed": "仅适用于 %s，但已安装的版本是 %s",
- "%s stopped the game while it was starting last time. It stays off until it is updated.": "%s 上次在游戏启动时使游戏停止。在更新之前它将保持关闭。",
- "The game closed twice in a row while starting with mods, so this start runs without mods. Turn off the mod that causes it, then press Apply.": "游戏在加载模组启动时连续两次关闭，因此本次启动不加载模组。请关闭导致问题的模组，然后点击应用。",
- "Do not load %s until the mods are on again.||Do not load these worlds until the mods are on again: %s.": [
-  "在模组重新启用之前，请不要加载以下世界：%s。"
- ],
- "off for this start: the game closed twice in a row while starting with mods": "本次启动已关闭：游戏在加载模组启动时连续两次关闭"
+ "works only with %s, but version %s is installed": "仅适用于 %s，但已安装的版本是 %s"
 }

@@ -67,11 +67,19 @@ static void utf8_of(Obj s, char *out, size_t cap) {
 
 /* ------------------------------------------------------------------ the live presenter (OnActivateView hooked) */
 static uintptr_t h_pres;
+static int vanilla_unlocked;
+int dsl_newgame_unlock_devastation(void);
 static void (*o_activate)(Obj self, const void *mi);
 static void h_activate(Obj self, const void *mi) {
     o_activate(self, mi);
     if (gc_free && h_pres) gc_free(h_pres);
     h_pres = self && gc_weak ? gc_weak(self, 0) : 0;
+    vanilla_unlocked = self && o_unlocked >= 0 ? (AT(self, o_unlocked, uint8_t) & 1) : 0;
+    if (self && o_unlocked >= 0 && !vanilla_unlocked && dsl_newgame_unlock_devastation()) {
+        AT(self, o_unlocked, uint8_t) = 1;
+        if (m_refresh) CALL(m_refresh, void, Obj)(self, m_refresh);
+        dsl_log("newgame: Devastation difficulty unlocked by Global settings");
+    }
 }
 static Obj presenter(void) { return h_pres && gc_get ? gc_get(h_pres) : NULL; }
 static Obj view_of(Obj p) { Obj v = p && o_view >= 0 ? AT(p, o_view, Obj) : NULL; return live(v) ? v : NULL; }
@@ -94,18 +102,31 @@ static const DSLModInfo *mod_of(const char *id) {
     for (int i = 0; i < dsl_mods_count(); i++) { const DSLModInfo *m = dsl_mods_at(i); if (m && !strcmp(m->id, id)) return m; }
     return NULL;
 }
-/* <data>/Mods/newgame.json {"show": {"<id>": bool}}: absent = off (owner: "the toggle state is saved, off by default") */
-static struct { char id[64]; int on; } SH[16]; static int nsh, sh_read;
+/* <data>/Mods/newgame.json {"show": {"<id>": bool}, "unlock_devastation": bool}: absent = off by default */
+static struct { char id[64]; int on; } SH[16]; static int nsh, sh_read, sh_unlock_devastation;
 static void show_path(char *p, size_t n) { snprintf(p, n, "%s/newgame.json", dsl_reg_data_dir()); }
 static void show_load(void) {
     if (sh_read) return; sh_read = 1;
     char p[1300]; show_path(p, sizeof p);
     FILE *f = fopen(p, "rb"); if (!f) return;
     char b[4096]; size_t n = fread(b, 1, sizeof b - 1, f); fclose(f); b[n] = 0;
-    JNode *j = json_parse(b), *s = json_get(j, "show");
+    JNode *j = json_parse(b), *s = json_get(j, "show"), *ud = json_get(j, "unlock_devastation");
     if (s && s->t == JN_OBJ) for (JNode *c = s->child; c && nsh < 16; c = c->next)
         if (c->key && c->t == JN_BOOL) { snprintf(SH[nsh].id, sizeof SH[nsh].id, "%s", c->key); SH[nsh].on = c->b != 0; nsh++; }
+    if (ud && ud->t == JN_BOOL) sh_unlock_devastation = ud->b != 0;
     json_free(j);
+}
+static int show_save(void) {
+    char p[1300], tmp[1340]; show_path(p, sizeof p); snprintf(tmp, sizeof tmp, "%s.tmp", p);
+    FILE *f = fopen(tmp, "w"); int bad = !f;
+    if (f) {
+        bad |= fprintf(f, "{\"show\": {") < 0;
+        for (int k = 0; k < nsh; k++) bad |= fprintf(f, "%s\"%s\": %s", k ? ", " : "", SH[k].id, SH[k].on ? "true" : "false") < 0;   /* ids: a-z 0-9 - */
+        bad |= fprintf(f, "}, \"unlock_devastation\": %s}\n", sh_unlock_devastation ? "true" : "false") < 0;
+        bad |= fclose(f) != 0;
+    }
+    if (bad || rename(tmp, p)) { dsl_log("newgame: %s not saved", p); return -1; }
+    return 0;
 }
 static int show_get(const char *id) { show_load(); for (int i = 0; i < nsh; i++) if (!strcmp(SH[i].id, id)) return SH[i].on; return 0; }
 static int show_set(const char *id, int on) {
@@ -113,14 +134,24 @@ static int show_set(const char *id, int on) {
     int i = 0; while (i < nsh && strcmp(SH[i].id, id)) i++;
     if (i == nsh) { if (nsh >= 16) return -1; snprintf(SH[nsh].id, sizeof SH[nsh].id, "%s", id); nsh++; }
     SH[i].on = on != 0;
-    char p[1300], tmp[1340]; show_path(p, sizeof p); snprintf(tmp, sizeof tmp, "%s.tmp", p);
-    FILE *f = fopen(tmp, "w"); int bad = !f;
-    if (f) {
-        bad |= fprintf(f, "{\"show\": {") < 0;
-        for (int k = 0; k < nsh; k++) bad |= fprintf(f, "%s\"%s\": %s", k ? ", " : "", SH[k].id, SH[k].on ? "true" : "false") < 0;   /* ids: a-z 0-9 - */
-        bad |= fprintf(f, "}}\n") < 0; bad |= fclose(f) != 0;
+    return show_save();
+}
+int dsl_newgame_unlock_devastation(void) { show_load(); return sh_unlock_devastation; }
+static void clamp(Obj p);
+int dsl_newgame_unlock_devastation_set(int on) {
+    show_load();
+    int prev = sh_unlock_devastation;
+    sh_unlock_devastation = on != 0;
+    if (show_save()) { sh_unlock_devastation = prev; return -1; }
+    dsl_log("newgame: unlock Devastation difficulty %s (no restart)", sh_unlock_devastation ? "ON" : "OFF");
+    Obj p = presenter();
+    if (p && o_unlocked >= 0 && view_of(p)) {
+        AT(p, o_unlocked, uint8_t) = (uint8_t)(vanilla_unlocked || sh_unlock_devastation);
+        if (setpanel_of(view_of(p))) {
+            clamp(p);
+            if (m_refresh) CALL(m_refresh, void, Obj)(p, m_refresh);
+        }
     }
-    if (bad || rename(tmp, p)) { dsl_log("newgame: %s not saved", p); return -1; }
     return 0;
 }
 static int running(const char *id) { const DSLModInfo *m = mod_of(id); return m && m->active == 1; }
@@ -475,9 +506,9 @@ static void state_write(void) {
     jesc(e1, sizeof e1, x.name); jesc(e2, sizeof e2, x.seed); jesc(e3, sizeof e3, cdt); jesc(e4, sizeof e4, mdt);
     fprintf(f, "{\"open\": %d, \"settings_shown\": %d, \"view_type\": %d, \"combat\": %d, \"management\": %d, \"iron\": %d, \"iron_before\": %d, "
                "\"magic\": %d, \"lock\": %d, \"name\": \"%s\", \"seed\": \"%s\", \"combat_text\": \"%s\", \"management_text\": \"%s\", \"max_level\": %d, "
-               "\"top_level\": %d, \"unlocked\": %d, \"inc_combat\": %d, \"inc_management\": %d, \"busy\": %d, \"toggles\": [",
+               "\"top_level\": %d, \"unlocked\": %d, \"unlock_devastation\": %d, \"inc_combat\": %d, \"inc_management\": %d, \"busy\": %d, \"toggles\": [",
             v && shown(v), set && shown(set), p && v ? AT(p, o_vt, int32_t) : -1, x.c, x.m, x.i, x.f, x.g, x.l, e1, e2, e3, e4, max_level(p),
-            top_level(), unlocked(p), inter(set, o_inc), inter(set, o_minc), dsl_busy_reason() != NULL);
+            top_level(), unlocked(p), dsl_newgame_unlock_devastation(), inter(set, o_inc), inter(set, o_minc), dsl_busy_reason() != NULL);
     for (int k = 0; k < nd; k++) {
         DSLObj w = held(&D[k].h_tog); float r[4] = { 0 }; char lb[200] = "", el[400];
         int sh = w ? dsl_ui_screen_rect(w, r) : 0; if (w) dsl_ui_text_get(w, lb, sizeof lb); jesc(el, sizeof el, lb);

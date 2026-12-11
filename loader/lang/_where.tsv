@@ -1,88 +1,89 @@
-"%d file is not a mod for Dungeon Settlers Modded. It was moved to the folder mods/.failed.||%d files are not mods for Dungeon Settlers Modded. They were moved to the folder mods/.failed."	dsl_pkg.c:219
-"%d game save could not be read by the game, so it is not listed. The file stays in your save folder.||%d game saves could not be read by the game, so they are not listed. The files stay in your save folder."	dsl_rows.c:802
-"%d mod is ready. The new version installs the next time the game starts.||%d mods are ready. The new versions install the next time the game starts."	dsl_pkg.c:216
-"%d modded world is not in the Load list this session. It is not lost: it stays in the Dungeon Settlers Modded save folder and comes back when the mods are on again.||%d modded worlds are not in the Load list this session. They are not lost: they stay in the Dungeon Settlers Modded save folder and come back when the mods are on again."	dsl_saves.c:235
-"%d multiplayer world is hidden. Tick the box under the list to show it.||%d multiplayer worlds are hidden. Tick the box under the list to show them."	dsl_rows.c:818
-"%d of your game worlds is not in the Load list this session. It is not lost: play it in Dungeon Settlers, or here when the mods are on again.||%d of your game worlds are not in the Load list this session. They are not lost: play them in Dungeon Settlers, or here when the mods are on again."	dsl_saves.c:239
-"%d of your game worlds is not listed: the mod loader could not connect your game saves this session. It is safe in Dungeon Settlers.||%d of your game worlds are not listed: the mod loader could not connect your game saves this session. They are safe in Dungeon Settlers."	dsl_rows.c:797
+"%d file is not a mod for Dungeon Settlers Modded. It was moved to the folder mods/.failed.||%d files are not mods for Dungeon Settlers Modded. They were moved to the folder mods/.failed."	dsl_pkg.c:220
+"%d game save could not be read by the game, so it is not listed. The file stays in your save folder.||%d game saves could not be read by the game, so they are not listed. The files stay in your save folder."	dsl_rows.c:804
+"%d mod is ready. The new version installs the next time the game starts.||%d mods are ready. The new versions install the next time the game starts."	dsl_pkg.c:217
+"%d modded world is not in the Load list this session. It is not lost: it stays in the Dungeon Settlers Modded save folder and comes back when the mods are on again.||%d modded worlds are not in the Load list this session. They are not lost: they stay in the Dungeon Settlers Modded save folder and come back when the mods are on again."	dsl_saves.c:244
+"%d multiplayer world is hidden. Tick the box under the list to show it.||%d multiplayer worlds are hidden. Tick the box under the list to show them."	dsl_rows.c:820
+"%d of your game worlds is not in the Load list this session. It is not lost: play it in Dungeon Settlers, or here when the mods are on again.||%d of your game worlds are not in the Load list this session. They are not lost: play them in Dungeon Settlers, or here when the mods are on again."	dsl_saves.c:248
+"%d of your game worlds is not listed: the mod loader could not connect your game saves this session. It is safe in Dungeon Settlers.||%d of your game worlds are not listed: the mod loader could not connect your game saves this session. They are safe in Dungeon Settlers."	dsl_rows.c:799
 "%d saved report was sent.||%d saved reports were sent."	dsl_bugrep.c:325
 "%d setting||%d settings"	dsl_win.c:383
-"%d single-player world is hidden. Tick the box under the list to show it.||%d single-player worlds are hidden. Tick the box under the list to show them."	dsl_rows.c:820
-"%d world is hidden by a filter under the list.||%d worlds are hidden by a filter under the list."	dsl_rows.c:829
-"%d world is hidden by the filters on the right.||%d worlds are hidden by the filters on the right."	dsl_rows.c:823
-"%s %s"	dsl_win.c:957
-"%s %s is not available for download. Ask your friend to update it and send a new code. Your mods stay as they were."	dsl_hostmods.c:443 dsl_hostmods.c:445
-"%s %s is not available for download. Your mods stay as they were."	dsl_hostmods.c:444
+"%d single-player world is hidden. Tick the box under the list to show it.||%d single-player worlds are hidden. Tick the box under the list to show them."	dsl_rows.c:822
+"%d world is hidden by a filter under the list.||%d worlds are hidden by a filter under the list."	dsl_rows.c:831
+"%d world is hidden by the filters on the right.||%d worlds are hidden by the filters on the right."	dsl_rows.c:825
+"%s %s"	dsl_win.c:969
+"%s %s is not available for download. Ask your friend to update it and send a new code. Your mods stay as they were."	dsl_hostmods.c:451 dsl_hostmods.c:453
+"%s %s is not available for download. Your mods stay as they were."	dsl_hostmods.c:452
 "%s %s: cannot be downloaded (not one of the mod loader's own mods)"	dsl_pack.c:83
 "%s %s: will be downloaded"	dsl_pack.c:80
 "%s %s: will be downloaded again (your files are not the official ones)"	dsl_pack.c:82
 "%s %s: you have it"	dsl_pack.c:88
 "%s %s: you have it, on in the group"	dsl_pack.c:85
 "%s %s: you have it, with other settings in the group"	dsl_pack.c:86
-"%s (not installed)"	dsl_reg.c:325 dsl_reg.c:869 dsl_rows.c:274
+"%s (not installed)"	dsl_reg.c:325 dsl_reg.c:870 dsl_rows.c:276
 "%s and %s"	dsl_reg.c:263
-"%s cannot be downloaded here: it is not one of the mod loader's own mods."	dsl_hostmods.c:380 dsl_hostmods.c:813
+"%s cannot be downloaded here: it is not one of the mod loader's own mods."	dsl_hostmods.c:388 dsl_hostmods.c:842
 "%s could not be downloaded (error %#lx). Check the internet connection."	win/bie_win.c:156
-"%s could not be downloaded. Check the internet connection. Your mods stay as they were."	dsl_hostmods.c:447
-"%s could not be installed (%s). Your mods stay as they were."	dsl_hostmods.c:448
-"%s could not be installed (the mods folder could not be changed). It was moved to the folder mods/.failed."	dsl_pkg.c:214
+"%s could not be downloaded. Check the internet connection. Your mods stay as they were."	dsl_hostmods.c:455
+"%s could not be installed (%s). Your mods stay as they were."	dsl_hostmods.c:456
+"%s could not be installed (the mods folder could not be changed). It was moved to the folder mods/.failed."	dsl_pkg.c:215
 "%s could not be installed (the mods folder could not be changed). It was moved to the mods\\.failed folder. The game starts without the new version."	win/ds_modded_win.c:437
-"%s could not be installed: %s\nThe mods stay as they were."	dsl_reg.c:1386
+"%s could not be installed: %s\nThe mods stay as they were."	dsl_reg.c:1400
 "%s could not be marked as installed (disk full?)."	win/bie_win.c:167
-"%s could not be replaced"	win/dsl_update_win.c:293 win/dsl_update_win.c:300
+"%s could not be replaced"	win/dsl_update_win.c:297 win/dsl_update_win.c:304
 "%s could not be unpacked into the game copy (disk full?). The game starts without it."	win/bie_win.c:163
-"%s has no usable version number, so it cannot be in a mod pack."	dsl_hostmods.c:771
-"%s installs the next time you start the game."	dsl_update.c:541
-"%s is not a mod for Dungeon Settlers Modded. It was moved to the folder mods/.failed."	dsl_pkg.c:218 ds_modded.c:403
+"%s has no usable version number, so it cannot be in a mod pack."	dsl_hostmods.c:801
+"%s installs the next time you start the game."	dsl_update.c:587
+"%s is not a mod for Dungeon Settlers Modded. It was moved to the folder mods/.failed."	dsl_pkg.c:219 ds_modded.c:404
 "%s is not a mod for Dungeon Settlers Modded. It was moved to the mods\\.failed folder. The game starts without it."	win/ds_modded_win.c:442
-"%s is on but did not start on this computer: %s"	dsl_hostmods.c:384
-"%s is ready. The new version installs the next time the game starts."	dsl_pkg.c:215
-"%s mods need the Dungeon Settlers Modded app"	dsl_reg.c:949
+"%s is on but did not start on this computer: %s"	dsl_hostmods.c:392
+"%s is ready. The new version installs the next time the game starts."	dsl_pkg.c:216
+"%s mods need the Dungeon Settlers Modded app"	dsl_reg.c:950
 "%s needs %s and does not run without it. Turn %s off too?"	dsl_win.c:313
 "%s needs %s, which is not installed."	dsl_win.c:301
 "%s new version"	dsl_win.c:238
 "%s off"	dsl_win.c:239
 "%s on"	dsl_win.c:239
-"%s stopped the game while it was starting last time. It stays off until it is updated."	dsl_main.c:1006
-"%s, %s"	dsl_reg.c:263 dsl_reg.c:326 dsl_saves.c:623 dsl_settings.c:418 dsl_win.c:240 dsl_win.c:245 dsl_win.c:297 dsl_win.c:309
+"%s stopped the game while it was starting last time. It stays off until it is updated."	dsl_main.c:1017
+"%s, %s"	dsl_reg.c:263 dsl_reg.c:326 dsl_saves.c:651 dsl_settings.c:421 dsl_win.c:240 dsl_win.c:245 dsl_win.c:297 dsl_win.c:309
 "%s. Turn it on."	dsl_main.c:350
-"%s: %s"	dsl_settings.c:417
+"%s: %s"	dsl_settings.c:420
 "%s: off in the group"	dsl_pack.c:87
 "%s: on in the group, but it does not start on this computer: %s"	dsl_pack.c:84
-"%s: the old modded copy is NEWER than your game save."	dsl_saves.c:846
+"%s: the old modded copy is NEWER than your game save."	dsl_saves.c:875
 "%s: version %s will be downloaded (you have %s)"	dsl_pack.c:81
-"%s: your game save is newer than the old modded copy."	dsl_saves.c:847
-"(and %d more)"	dsl_saves.c:315 dsl_saves.c:851
-"After a crash, a freeze, a desync or a failed join, the next start sends the logs and versions, without names or IP addresses. At most 3 a day."	dsl_win.c:744
-"Almost done"	dsl_soft.c:692
+"%s: your game save is newer than the old modded copy."	dsl_saves.c:876
+"(and %d more)"	dsl_saves.c:324 dsl_saves.c:880
+"After a crash, a freeze, a desync or a failed join, the next start sends the logs and versions, without names or IP addresses. At most 3 a day."	dsl_win.c:756
+"Allow choosing Devastation difficulty on the New Game screen without clearing Very Hard first. Off by default (vanilla rules)."	dsl_win.c:751
+"Almost done"	dsl_soft.c:708
 "Also turned on: %s (needed by %s)."	dsl_win.c:302
 "Alt"	dsl_win.c:476
-"Always on. Only worlds on %s use it. To show %s on the New Game screen, turn on its switch under \"Custom difficulty\"."	dsl_win.c:799
-"Apply"	dsl_win.c:849
+"Always on. Only worlds on %s use it. To show %s on the New Game screen, turn on its switch under \"Custom difficulty\"."	dsl_win.c:811
+"Apply"	dsl_win.c:861
 "Applying mods"	dsl_progress.c:48 dsl_progress.c:62 dsl_progress.c:96
 "Applying mods..."	dsl_win.c:230
-"Auto-update mod loader"	dsl_update.c:507
-"Back"	dsl_win.c:951 dsl_win.c:951
+"Auto-update mod loader"	dsl_update.c:553
+"Back"	dsl_win.c:963 dsl_win.c:963
 "Backspace"	dsl_win.c:462
-"BepInEx could not be installed (%s). The game starts without the BepInEx mods."	ds_modded.c:760
+"BepInEx could not be installed (%s). The game starts without the BepInEx mods."	ds_modded.c:1007
 "BepInEx did not start"	dsl_reg.c:181
 "BepInEx is not available in this start"	dsl_reg.c:185
-"BepInEx mods and MelonLoader mods cannot run together. Turn off the mods of one of them."	dsl_main.c:773
+"BepInEx mods and MelonLoader mods cannot run together. Turn off the mods of one of them."	dsl_main.c:784
 "BepInEx mods and MelonLoader mods cannot run together: the MelonLoader mods are off this time."	win/bie_win.c:388
 "BepInEx plugin: not running in this start"	dsl_reg.c:185
-"Bigger"	dsl_win.c:726
-"Bug report"	dsl_bugrep.c:454
-"Cancel"	dsl_bugrep.c:476 dsl_reg.c:1196 dsl_saves.c:649 dsl_saves.c:717 dsl_pack.c:190 dsl_pack.c:190 dsl_win.c:365 dsl_win.c:505 dsl_win.c:711 dsl_win.c:711 win/ds_modded_win.c:533
-"Change"	dsl_rows.c:334 dsl_rows.c:335 dsl_rows.c:348 dsl_newgame.c:294
-"Change the settings of this mod."	dsl_win.c:776
+"Bigger"	dsl_win.c:734
+"Bug report"	dsl_bugrep.c:466
+"Cancel"	dsl_bugrep.c:488 dsl_reg.c:1198 dsl_saves.c:677 dsl_saves.c:745 dsl_pack.c:190 dsl_pack.c:190 dsl_win.c:365 dsl_win.c:505 dsl_win.c:718 dsl_win.c:718 win/ds_modded_win.c:533
+"Change"	dsl_rows.c:336 dsl_rows.c:337 dsl_rows.c:350 dsl_newgame.c:325
+"Change the settings of this mod."	dsl_win.c:788
 "Changes the gameplay"	dsl_modtags.c:49
 "Changes: %s. Apply to use them."	dsl_win.c:253
 "Changes: %s. Save for this world to keep them."	dsl_win.c:253
-"Check the mods folder for new mods."	dsl_win.c:667
-"Choose the mods this world loads with."	dsl_rows.c:335 dsl_rows.c:346
-"Clear"	dsl_win.c:731 dsl_win.c:732 dsl_win.c:733
+"Check the mods folder for new mods."	dsl_win.c:674
+"Choose the mods this world loads with."	dsl_rows.c:337 dsl_rows.c:348
+"Clear"	dsl_win.c:739 dsl_win.c:740 dsl_win.c:741
 "Close"	dsl_pack.c:68
-"Close (Esc)"	dsl_bugrep.c:458 dsl_whatsnew.c:74 dsl_pack.c:178 dsl_win.c:1106
+"Close (Esc)"	dsl_bugrep.c:470 dsl_whatsnew.c:74 dsl_pack.c:178 dsl_win.c:1118
 "Cloud backup failed for %d save at %s. It will try again in a moment.||Cloud backup failed for %d saves at %s. It will try again in a moment."	dsl_cloud.c:86
 "Cloud backup is off (DSL_CLOUD=0)."	dsl_cloud.c:81
 "Cloud backup is off: Steam Cloud is turned off for this game or this account."	dsl_cloud.c:78
@@ -92,294 +93,295 @@
 "Cloud backup paused: Steam Cloud is almost full, so %d save is only on this computer. The game's own saves get the space first.||Cloud backup paused: Steam Cloud is almost full, so %d saves are only on this computer. The game's own saves get the space first."	dsl_cloud.c:84
 "Cloud backup starts once Steam is ready."	dsl_cloud.c:76
 "Cloud backup: %d save in your Steam Cloud, checked at %s.||Cloud backup: %d saves in your Steam Cloud, checked at %s."	dsl_cloud.c:88
-"Contact (optional): your Discord name, so we can ask you questions"	dsl_bugrep.c:462
-"Copy a code of the game mods that are on, with their versions and settings. Paste it in a chat: friends click Import to get the same mods. Pick a group first to share that group."	dsl_win.c:703
+"Contact (optional): your Discord name, so we can ask you questions"	dsl_bugrep.c:474
+"Copy a code of the game mods that are on, with their versions and settings. Paste it in a chat: friends click Import to get the same mods. Pick a group first to share that group."	dsl_win.c:710
 "Ctrl"	dsl_win.c:478
-"Custom difficulty"	dsl_newgame.c:259
-"Default values"	dsl_win.c:949 dsl_win.c:949 dsl_win.c:950
-"Delete"	dsl_saves.c:717 dsl_win.c:365 dsl_win.c:463
+"Custom difficulty"	dsl_newgame.c:290
+"Default values"	dsl_win.c:961 dsl_win.c:961 dsl_win.c:962
+"Delete"	dsl_saves.c:745 dsl_win.c:365 dsl_win.c:463
 "Delete the group \"%s\"? The mods stay installed."	dsl_win.c:364
 "Delete this group"	dsl_win.c:387
-"Discord name (optional)"	dsl_bugrep.c:463
-"Do not load %s until the mods are on again.||Do not load these worlds until the mods are on again: %s."	dsl_saves.c:316
-"Done"	dsl_soft.c:604 dsl_soft.c:718
+"Discord name (optional)"	dsl_bugrep.c:475
+"Do not load %s until the mods are on again.||Do not load these worlds until the mods are on again: %s."	dsl_saves.c:325
+"Done"	dsl_soft.c:620 dsl_soft.c:734
 "Down arrow"	dsl_win.c:463
 "Download and save as a group"	dsl_pack.c:68
-"Download update"	dsl_update.c:509 dsl_update.c:520
-"Downloading %s..."	dsl_update.c:539
-"Downloading mod updates..."	dsl_update.c:539
-"Downloading the mods (%d %%)..."	dsl_hostmods.c:842
-"Dungeon Settlers Modded cannot create its folder in Application Support."	ds_modded.c:805
+"Download update"	dsl_update.c:555 dsl_update.c:566
+"Downloading %s..."	dsl_update.c:585
+"Downloading mod updates..."	dsl_update.c:585
+"Downloading the mods (%d %%)..."	dsl_hostmods.c:871
+"Dungeon Settlers Modded cannot create its folder in Application Support."	ds_modded.c:1052
 "Dungeon Settlers Modded was not found. Download it again, then open it."	ds_play_start.c:146
-"Dungeon Settlers Modded was updated but could not start. Open it again."	ds_modded.c:837
+"Dungeon Settlers Modded was updated but could not start. Open it again."	ds_modded.c:1084
 "Dungeon Settlers Modded was updated, but the new version could not be started. Start it again from its shortcut."	win/ds_modded_win.c:663
 "Dungeon Settlers Modded: BepInEx mods are off this time"	win/ds_modded_win.c:838
-"Dungeon Settlers: mods are off"	dsl_main.c:235 dsl_main.c:917 dsl_main.c:942
-"Each world keeps its own set of these mods."	dsl_win.c:579
-"Each world shows only its newest save. Off: every save."	dsl_rows.c:594
+"Dungeon Settlers: mods are off"	dsl_main.c:235 dsl_main.c:928 dsl_main.c:953
+"Each world keeps its own set of these mods."	dsl_win.c:586
+"Each world shows only its newest save. Off: every save."	dsl_rows.c:596
 "End"	dsl_win.c:464
 "Enter"	dsl_win.c:462 dsl_win.c:469
 "Every player needs it"	dsl_modtags.c:50
-"Every world uses this fix, old saves and new ones. A world's Change window can still turn it off for that world. Not ticked: each world keeps its own choice."	dsl_win.c:824
-"Filters"	dsl_rows.c:628
-"Fixes"	dsl_win.c:602 dsl_win.c:684
-"Fixes for bugs in the game. On in all worlds: every world uses the fix, unless that world turns it off."	dsl_win.c:578
-"For example: I opened the shop and the game froze. I expected to buy a sword."	dsl_bugrep.c:460
-"Found %d new mod. Turn it on, then click Apply.||Found %d new mods. Turn them on, then click Apply."	dsl_win.c:553
-"Game and mod logs, the mod list, versions, your system. Names and folders are taken out."	dsl_bugrep.c:471
-"Game mods"	dsl_win.c:602
-"Gameplay"	dsl_win.c:999
-"Gameplay settings change only at the title screen."	dsl_win.c:955
-"Gameplay settings change when you click Apply. In multiplayer, every player needs the same values."	dsl_win.c:956
-"Global settings"	dsl_win.c:721
-"Go back to the title screen to change mods."	dsl_hostmods.c:375 dsl_reg.c:923 dsl_win.c:229
-"Group name"	dsl_win.c:709
-"Groups"	dsl_win.c:700
+"Every world uses this fix, old saves and new ones. A world's Change window can still turn it off for that world. Not ticked: each world keeps its own choice."	dsl_win.c:836
+"Filters"	dsl_rows.c:630
+"Fixes"	dsl_win.c:609 dsl_win.c:691
+"Fixes for bugs in the game. On in all worlds: every world uses the fix, unless that world turns it off."	dsl_win.c:585
+"For example: I opened the shop and the game froze. I expected to buy a sword."	dsl_bugrep.c:472
+"Found %d new mod. Turn it on, then click Apply.||Found %d new mods. Turn them on, then click Apply."	dsl_win.c:560
+"Game and mod logs, the mod list, versions, your system. Names and folders are taken out."	dsl_bugrep.c:483
+"Game mods"	dsl_win.c:609
+"Gameplay"	dsl_win.c:1011
+"Gameplay settings change only at the title screen."	dsl_win.c:967
+"Gameplay settings change when you click Apply. In multiplayer, every player needs the same values."	dsl_win.c:968
+"Global settings"	dsl_win.c:729
+"Go back to the title screen to change mods."	dsl_hostmods.c:383 dsl_reg.c:924 dsl_win.c:229
+"Group name"	dsl_win.c:716
+"Groups"	dsl_win.c:707
 "Home"	dsl_win.c:464
-"Import"	dsl_win.c:705 dsl_win.c:705 dsl_win.c:706
+"Import"	dsl_win.c:712 dsl_win.c:712 dsl_win.c:713
 "Import a mod pack"	dsl_pack.c:173
 "In a multiplayer game, every player needs this mod."	dsl_modtags.c:56
-"Include a screenshot"	dsl_bugrep.c:464
-"Include logs"	dsl_bugrep.c:470
+"Include a screenshot"	dsl_bugrep.c:476
+"Include logs"	dsl_bugrep.c:482
 "Insert"	dsl_win.c:464
-"Installed mods"	dsl_win.c:661
-"Installing the mods..."	dsl_hostmods.c:843
+"Installed mods"	dsl_win.c:668
+"Installing the mods..."	dsl_hostmods.c:872
 "It will be saved as the group \"%s\". Your mods do not change until you pick that group and click Apply."	dsl_pack.c:129
 "Keep on"	dsl_win.c:316
-"Keep the size of every mod window as your own layout. \"Reset all\" puts them back to these sizes; the windows stay where you put them."	dsl_win.c:737
+"Keep the size of every mod window as your own layout. \"Reset all\" puts them back to these sizes; the windows stay where you put them."	dsl_win.c:745
 "Keypad"	dsl_win.c:468 dsl_win.c:469
-"Latest save only"	dsl_rows.c:587
-"Launcher features (every world):"	dsl_rows.c:253
-"Launcher mods"	dsl_win.c:602
+"Latest save only"	dsl_rows.c:589
+"Launcher features (every world):"	dsl_rows.c:255
+"Launcher mods"	dsl_win.c:609
 "Left arrow"	dsl_win.c:464
-"Load"	dsl_reg.c:1196 dsl_saves.c:649
-"Loading %s"	dsl_reg.c:1474
-"Loading fonts"	dsl_soft.c:273
-"Loading game data"	dsl_soft.c:273 dsl_soft.c:273 dsl_soft.c:274
-"Loading menus"	dsl_soft.c:274
-"Loading mods"	dsl_reg.c:1474
-"MelonLoader could not be installed (%s). The game starts without the MelonLoader mods."	ds_modded.c:730
+"Load"	dsl_reg.c:1198 dsl_saves.c:677
+"Loading %s"	dsl_reg.c:1491
+"Loading fonts"	dsl_soft.c:289
+"Loading game data"	dsl_soft.c:289 dsl_soft.c:289 dsl_soft.c:290
+"Loading menus"	dsl_soft.c:290
+"Loading mods"	dsl_reg.c:1491
+"MelonLoader could not be installed (%s). The game starts without the MelonLoader mods."	ds_modded.c:977
 "MelonLoader is not available in this start"	dsl_reg.c:191
 "MelonLoader mod: not running in this start"	dsl_reg.c:191
-"Mod pack"	dsl_hostmods.c:733
+"Mod pack"	dsl_hostmods.c:763
 "Mod pack \"%s\" (mod loader %s)"	dsl_pack.c:108
 "Mod pack (mod loader %s)"	dsl_pack.c:109
 "Mod pack code copied (%d mod). Paste it in a chat. Your friends click Import in their Mods window.||Mod pack code copied (%d mods). Paste it in a chat. Your friends click Import in their Mods window."	dsl_win.c:432
-"Mod updates are available."	dsl_update.c:545
-"Mod updates install the next time you start the game."	dsl_update.c:542
-"Modded"	dsl_rows.c:586 dsl_rows.c:1016
-"Mods"	dsl_main.c:1012 dsl_reg.c:1424 dsl_reg.c:1452 dsl_win.c:684 dsl_win.c:1110
-"Mods are already being installed. Wait until that ends."	dsl_hostmods.c:369 dsl_hostmods.c:826
-"Mods cannot be downloaded in this start."	dsl_hostmods.c:408
+"Mod updates are available."	dsl_update.c:591
+"Mod updates install the next time you start the game."	dsl_update.c:588
+"Modded"	dsl_rows.c:588 dsl_rows.c:1018
+"Mods"	dsl_main.c:1023 dsl_reg.c:1438 dsl_reg.c:1469 dsl_win.c:691 dsl_win.c:1122
+"Mods are already being installed. Wait until that ends."	dsl_hostmods.c:377 dsl_hostmods.c:855
+"Mods cannot be downloaded in this start."	dsl_hostmods.c:416
 "Mods cannot change now: %s"	dsl_win.c:232
-"Mods for %s"	dsl_win.c:661
-"Mods of this world"	dsl_rows.c:344 dsl_newgame.c:292 dsl_newgame.c:321
-"Mods:"	dsl_rows.c:269 dsl_rows.c:284
-"Mods: %s"	dsl_reg.c:753
-"Multiplayer"	dsl_rows.c:586
-"No"	dsl_crash.c:451
-"No fixes installed."	dsl_win.c:693
+"Mods for %s"	dsl_win.c:668
+"Mods of this world"	dsl_rows.c:346 dsl_newgame.c:323 dsl_newgame.c:352
+"Mods:"	dsl_rows.c:271 dsl_rows.c:286
+"Mods: %s"	dsl_reg.c:754
+"Multiplayer"	dsl_rows.c:588
+"No"	dsl_crash.c:465
+"No fixes installed."	dsl_win.c:700
 "No game mods are on. Turn on the mods you want to share, then click Share."	dsl_win.c:429
-"No game mods installed."	dsl_win.c:693
-"No groups yet. Set the switches, then save them as a group."	dsl_win.c:713
-"No key for this: it is off until you pick one."	dsl_win.c:733
-"No launcher mods installed."	dsl_win.c:692
-"No mods are installed."	dsl_win.c:692
-"No mods are on for this world. Switch off \"Show only active mods\" to see every mod."	dsl_win.c:691
-"No mods."	dsl_rows.c:269
+"No game mods installed."	dsl_win.c:700
+"No groups yet. Set the switches, then save them as a group."	dsl_win.c:720
+"No key for this: it is off until you pick one."	dsl_win.c:741
+"No launcher mods installed."	dsl_win.c:699
+"No mods are installed."	dsl_win.c:699
+"No mods are on for this world. Switch off \"Show only active mods\" to see every mod."	dsl_win.c:698
+"No mods."	dsl_rows.c:271
 "No mods: the game without mods."	dsl_win.c:384
-"No screenshot could be taken."	dsl_bugrep.c:468
-"No world can be loaded now."	dsl_world.c:102
-"Not running: %s"	dsl_newgame.c:218 dsl_win.c:781
-"OK"	dsl_main.c:1012 dsl_reg.c:970 dsl_reg.c:1182 dsl_reg.c:1192 dsl_reg.c:1194 dsl_reg.c:1383 dsl_reg.c:1387 dsl_saves.c:824 dsl_saves.c:854 dsl_ui.c:1621 dsl_whatsnew.c:88 dsl_win.c:498 mac/dsl_start_mac.c:68 ds_modded.c:87 ds_play_start.c:103
-"Off"	dsl_settings.c:427 dsl_win.c:484
-"On"	dsl_settings.c:427
-"On in all worlds"	dsl_win.c:822
-"On: the list shows only the mods that are on for this world. Off: every mod."	dsl_win.c:846
-"One setting for all worlds. They start from the title screen, never from inside a world."	dsl_win.c:577
-"Only after a crash, a freeze, a desync or a failed join: the logs and versions, without names or IP addresses."	dsl_crash.c:449
+"No screenshot could be taken."	dsl_bugrep.c:480
+"No world can be loaded now."	dsl_world.c:116
+"Not running: %s"	dsl_newgame.c:249 dsl_win.c:793
+"OK"	dsl_main.c:1023 dsl_reg.c:971 dsl_reg.c:1184 dsl_reg.c:1194 dsl_reg.c:1196 dsl_reg.c:1397 dsl_reg.c:1401 dsl_saves.c:853 dsl_saves.c:883 dsl_ui.c:1621 dsl_whatsnew.c:88 dsl_win.c:498 mac/dsl_start_mac.c:68 ds_modded.c:88 ds_play_start.c:103
+"Off"	dsl_settings.c:430 dsl_win.c:484
+"On"	dsl_settings.c:430
+"On in all worlds"	dsl_win.c:834
+"On: the list shows only the mods that are on for this world. Off: every mod."	dsl_win.c:858
+"One setting for all worlds. They start from the title screen, never from inside a world."	dsl_win.c:584
+"Only after a crash, a freeze, a desync or a failed join: the logs and versions, without names or IP addresses."	dsl_crash.c:463
 "Only your game"	dsl_modtags.c:50
 "Only your game uses this mod. Other players in a multiplayer game do not need it."	dsl_modtags.c:55
-"Open mods folder"	dsl_win.c:664 dsl_win.c:664 dsl_win.c:665
-"Open the privacy note in your browser."	dsl_win.c:746
-"Opening your world"	dsl_soft.c:674 dsl_soft.c:695
+"Open mods folder"	dsl_win.c:671 dsl_win.c:671 dsl_win.c:672
+"Open the privacy note in your browser."	dsl_win.c:758
+"Opening your world"	dsl_soft.c:690 dsl_soft.c:711
 "Option"	dsl_win.c:474
 "Page Down"	dsl_win.c:465
 "Page Up"	dsl_win.c:465
 "Paste"	dsl_pack.c:184 dsl_pack.c:184 dsl_pack.c:185
-"Paste a mod pack code from a friend. The missing mods are downloaded from the official releases and saved as a group."	dsl_win.c:706
+"Paste a mod pack code from a friend. The missing mods are downloaded from the official releases and saved as a group."	dsl_win.c:713
 "Paste the code here. It starts with DSPACK."	dsl_pack.c:97
 "Paste the mod pack code a friend sent you. You see what changes before anything is downloaded."	dsl_pack.c:181
 "Pause"	dsl_win.c:462
-"Please write what happened first."	dsl_bugrep.c:402
-"Preparing mods"	dsl_soft.c:560
-"Preparing mods (first start)\nDownloading %s (%s). The new mods are applied when it is ready."	dsl_reg.c:969
-"Preparing mods (first start): %s prepares its files for this game version. This takes about 2 minutes, once."	dsl_reg.c:1391
-"Preparing mods (first start): BepInEx prepares its files for this game version. About 2 minutes, once."	ds_modded.c:767
-"Preparing mods (first start): MelonLoader prepares its files for this game version. About 2 minutes, once."	ds_modded.c:737
-"Preparing mods (first start): downloading BepInEx (31 MB)."	ds_modded.c:755
-"Preparing mods (first start): downloading MelonLoader (52 MB)."	ds_modded.c:725
+"Please write what happened first."	dsl_bugrep.c:408
+"Preparing mods"	dsl_soft.c:576
+"Preparing mods (first start)\nDownloading %s (%s). The new mods are applied when it is ready."	dsl_reg.c:970
+"Preparing mods (first start): %s prepares its files for this game version. This takes about 2 minutes, once."	dsl_reg.c:1405
+"Preparing mods (first start): BepInEx prepares its files for this game version. About 2 minutes, once."	ds_modded.c:1014
+"Preparing mods (first start): MelonLoader prepares its files for this game version. About 2 minutes, once."	ds_modded.c:984
+"Preparing mods (first start): downloading BepInEx (31 MB)."	ds_modded.c:1002
+"Preparing mods (first start): downloading MelonLoader (52 MB)."	ds_modded.c:972
 "Press a key..."	dsl_win.c:483
-"Privacy"	dsl_win.c:745 dsl_win.c:745 dsl_win.c:746
-"Privacy note"	dsl_bugrep.c:473
-"Privacy note: %s"	dsl_crash.c:447
+"Privacy"	dsl_win.c:757 dsl_win.c:757 dsl_win.c:758
+"Privacy note"	dsl_bugrep.c:485
+"Privacy note: %s"	dsl_crash.c:461
 "Put every mod window back to its first place and size?"	dsl_win.c:504
 "Put every mod window back to the size of your saved layout? The windows stay where they are."	dsl_win.c:503
-"Put every mod window back to the sizes of your saved layout, or to its first place and size when none is saved."	dsl_win.c:739
+"Put every mod window back to the sizes of your saved layout, or to its first place and size when none is saved."	dsl_win.c:747
 "Put the code from the clipboard in the box."	dsl_pack.c:185
-"Put the mod's .zip file in this folder. Click Refresh to add it to this list. Then turn it on and click Apply."	dsl_win.c:665
-"Puts every setting of this mod back to its default value."	dsl_win.c:950
-"Refresh"	dsl_win.c:666 dsl_win.c:666 dsl_win.c:667
-"Reset all"	dsl_win.c:505 dsl_win.c:738 dsl_win.c:738 dsl_win.c:739
-"Restart and update now"	dsl_update.c:510
+"Put the mod's .zip file in this folder. Click Refresh to add it to this list. Then turn it on and click Apply."	dsl_win.c:672
+"Puts every setting of this mod back to its default value."	dsl_win.c:962
+"Refresh"	dsl_win.c:673 dsl_win.c:673 dsl_win.c:674
+"Reset all"	dsl_win.c:505 dsl_win.c:746 dsl_win.c:746 dsl_win.c:747
+"Restart and update now"	dsl_update.c:556
 "Right arrow"	dsl_win.c:463
-"Save"	dsl_win.c:710 dsl_win.c:710
+"Save"	dsl_win.c:717 dsl_win.c:717
 "Save as a group"	dsl_pack.c:68 dsl_pack.c:191 dsl_pack.c:191
-"Save current layout"	dsl_win.c:736 dsl_win.c:736 dsl_win.c:737
-"Save for this world"	dsl_win.c:849
-"Save these mods as a group"	dsl_win.c:708 dsl_win.c:708
-"Saved as the group \"%s\". Pick it in Groups, then click Apply."	dsl_hostmods.c:844
-"Saved. %s loads with these mods."	dsl_win.c:535
-"Saved. This world loads with these mods."	dsl_win.c:535
+"Save current layout"	dsl_win.c:744 dsl_win.c:744 dsl_win.c:745
+"Save for this world"	dsl_win.c:861
+"Save these mods as a group"	dsl_win.c:715 dsl_win.c:715
+"Saved as the group \"%s\". Pick it in Groups, then click Apply."	dsl_hostmods.c:873
+"Saved. %s loads with these mods."	dsl_win.c:542
+"Saved. This world loads with these mods."	dsl_win.c:542
 "Saves made with %s may not work without the mod loader."	dsl_reg.c:265
-"Send"	dsl_bugrep.c:477
-"Send crash reports"	dsl_win.c:742 dsl_win.c:744
-"Send crash reports to help fix bugs?"	dsl_crash.c:448
-"Send saved reports (%d)"	dsl_bugrep.c:447
-"Sending..."	dsl_bugrep.c:416 dsl_bugrep.c:430 dsl_bugrep.c:498
-"Settings"	dsl_win.c:774 dsl_win.c:775
-"Settings for this computer change at once."	dsl_win.c:957 dsl_win.c:958
-"Settings: %s"	dsl_win.c:947
-"Share"	dsl_win.c:702 dsl_win.c:702 dsl_win.c:703
+"Send"	dsl_bugrep.c:489
+"Send crash reports"	dsl_win.c:754 dsl_win.c:756
+"Send crash reports to help fix bugs?"	dsl_crash.c:462
+"Send saved reports (%d)"	dsl_bugrep.c:459
+"Sending..."	dsl_bugrep.c:428 dsl_bugrep.c:442 dsl_bugrep.c:510
+"Settings"	dsl_win.c:786 dsl_win.c:787
+"Settings for this computer change at once."	dsl_win.c:969 dsl_win.c:970
+"Settings: %s"	dsl_win.c:959
+"Share"	dsl_win.c:709 dsl_win.c:709 dsl_win.c:710
 "Shift"	dsl_win.c:478
-"Show only active mods"	dsl_win.c:844
-"Show tags"	dsl_rows.c:587
-"Shows %s in the combat and management difficulty lists. A world made on %s keeps it. Other worlds do not change."	dsl_newgame.c:216
-"Size keys"	dsl_win.c:730
+"Show only active mods"	dsl_win.c:856
+"Show tags"	dsl_rows.c:589
+"Shows %s in the combat and management difficulty lists. A world made on %s keeps it. Other worlds do not change."	dsl_newgame.c:247
+"Size keys"	dsl_win.c:738
 "Sizes saved. \"Reset all\" now puts every mod window back to these sizes."	dsl_win.c:498
-"Smaller"	dsl_win.c:726
-"Solo"	dsl_rows.c:586
+"Smaller"	dsl_win.c:734
+"Solo"	dsl_rows.c:588
 "Space"	dsl_win.c:462
-"Steam could not be started. Install Steam, start it and sign in, then open Dungeon Settlers Modded again."	win/ds_modded_win.c:111 win/ds_modded_win.c:120 ds_modded.c:622
-"Steam did not get ready. Start Steam and sign in, then open Dungeon Settlers Modded again."	win/ds_modded_win.c:143 ds_modded.c:646
-"Steam is running, but it did not let the game in. Make sure you are signed in to Steam and Steam is online, then open Dungeon Settlers Modded again."	ds_modded.c:642
-"Steam is running, but it does not answer. Quit Steam fully (Steam menu > Quit Steam), start it again and sign in, then open Dungeon Settlers Modded again."	ds_modded.c:644
+"Steam could not be started. Install Steam, start it and sign in, then open Dungeon Settlers Modded again."	win/ds_modded_win.c:111 win/ds_modded_win.c:120 ds_modded.c:856
+"Steam did not get ready. Start Steam and sign in, then open Dungeon Settlers Modded again."	win/ds_modded_win.c:143 ds_modded.c:880
+"Steam is running, but it did not let the game in. Make sure you are signed in to Steam and Steam is online, then open Dungeon Settlers Modded again."	ds_modded.c:876
+"Steam is running, but it does not answer. Quit Steam fully (Steam menu > Quit Steam), start it again and sign in, then open Dungeon Settlers Modded again."	ds_modded.c:878
 "Step %d of %d · %s"	dsl_progress.c:82
 "Switch mods on or off, then Apply."	dsl_win.c:234
 "Switch mods on or off, then Save. The world loads with these mods."	dsl_win.c:233
 "Tab"	dsl_win.c:462
-"Tags after the world names: Modded, and Multiplayer for worlds you played with friends. Off: the names only."	dsl_rows.c:595
+"Tags after the world names: Modded, and Multiplayer for worlds you played with friends. Off: the names only."	dsl_rows.c:597
 "Thanks, your report was sent (id %s)."	dsl_bugrep.c:304
 "The %s download is damaged. Try again."	win/bie_win.c:158
-"The download failed. The game tries again next time."	dsl_update.c:543
-"The game closed twice in a row while starting with mods, so this start runs without mods. Turn off the mod that causes it, then press Apply."	dsl_main.c:1004
-"The game copy could not be made. See ~/Library/Logs/DungeonSettlersModded.log."	ds_modded.c:508
+"The download failed. The game tries again next time."	dsl_update.c:589
+"The game closed twice in a row while starting with mods, so this start runs without mods. Turn off the mod that causes it, then press Apply."	dsl_main.c:1015
+"The game copy could not be made. See ~/Library/Logs/DungeonSettlersModded.log."	ds_modded.c:742
 "The game could not be started. See starter.log in the Dungeon Settlers Modded folder (profiles\\modded)."	win/ds_modded_win.c:879
-"The game could not be started. See ~/Library/Logs/DungeonSettlersModded.log."	ds_modded.c:911 ds_play_start.c:154
-"The game could not restart. The update installs the next time you start the game."	dsl_update.c:540
-"The game files changed after the start check. Mods stay off. Restart the game."	dsl_main.c:1018
-"The game stopped while the mod loader was starting last time, so mods stay off until the mod loader is updated."	dsl_main.c:939
-"The game was updated. Mods stay off until they are updated for this game version. Auto-update is off: download the new version from github.com/AmfiLogos/ds_modloader/releases."	dsl_main.c:1101
-"The game was updated. Mods stay off until they are updated for this game version. Dungeon Settlers Modded checks for that update each time you start it and installs it at the next start."	dsl_main.c:1099
+"The game could not be started. See ~/Library/Logs/DungeonSettlersModded.log."	ds_modded.c:1158 ds_play_start.c:154
+"The game could not restart. The update installs the next time you start the game."	dsl_update.c:586
+"The game files changed after the start check. Mods stay off. Restart the game."	dsl_main.c:1029
+"The game stopped while the mod loader was starting last time, so mods stay off until the mod loader is updated."	dsl_main.c:950
+"The game was updated. Mods stay off until they are updated for this game version. Auto-update is off: download the new version from github.com/AmfiLogos/ds_modloader/releases."	dsl_main.c:1112
+"The game was updated. Mods stay off until they are updated for this game version. Dungeon Settlers Modded checks for that update each time you start it and installs it at the next start."	dsl_main.c:1110
 "The game will not start from this folder:\n%s\n\nIts path has letters the game cannot read on this PC (for example Chinese or Japanese letters).\nInstall Dungeon Settlers Modded again into a folder with plain letters only, for example C:\\Games\\Dungeon Settlers Modded."	win/ds_modded_win.c:794
-"The group \"%s\" could not be saved. Your mods stay as they were."	dsl_hostmods.c:451
+"The group \"%s\" could not be saved. Your mods stay as they were."	dsl_hostmods.c:459
 "The group could not be deleted."	dsl_win.c:357
 "The group could not be saved."	dsl_win.c:413
-"The host has an older %s (%s) that is not available for download. The host should update it."	dsl_hostmods.c:446
-"The host's %s is not the official release. Your mods stay as they were."	dsl_hostmods.c:449
-"The host's mod list could not be read."	dsl_hostmods.c:377
-"The host's mod settings cannot be copied by this version of the mod loader."	dsl_hostmods.c:387
-"The host's mods are already being installed."	dsl_hostmods.c:369
-"The host's mods could not be installed."	dsl_hostmods.c:411 dsl_hostmods.c:424
-"The host's mods could not be installed. Your mods stay as they were."	dsl_hostmods.c:453
+"The host has an older %s (%s) that is not available for download. The host should update it."	dsl_hostmods.c:454
+"The host's %s is not the official release. Your mods stay as they were."	dsl_hostmods.c:457
+"The host's mod list could not be read."	dsl_hostmods.c:385
+"The host's mod settings cannot be copied by this version of the mod loader."	dsl_hostmods.c:395
+"The host's mods are already being installed."	dsl_hostmods.c:377
+"The host's mods could not be installed."	dsl_hostmods.c:419 dsl_hostmods.c:432
+"The host's mods could not be installed. Your mods stay as they were."	dsl_hostmods.c:461
 "The layout could not be saved."	dsl_win.c:498
-"The list of mods for each world could not be read, so no world is loaded now. The file is kept as %s. Restart the game, and if this message comes back, send that file with a bug report."	dsl_world.c:101
-"The mod loader could not be copied (disk full or no write access to Application Support)."	ds_modded.c:201
-"The mod loader could not be installed. See ~/Library/Logs/DungeonSettlersModded.log."	ds_modded.c:216
-"The mod loader could not be updated (its folder is in use). Quit the game and try again."	ds_modded.c:211
+"The list of mods for each world could not be read, so no world is loaded now. The file is kept as %s. Restart the game, and if this message comes back, send that file with a bug report."	dsl_world.c:115
+"The mod loader could not be copied (disk full or no write access to Application Support)."	ds_modded.c:202
+"The mod loader could not be installed. See ~/Library/Logs/DungeonSettlersModded.log."	ds_modded.c:217
+"The mod loader could not be updated (its folder is in use). Quit the game and try again."	ds_modded.c:212
 "The mod loader could not point the game to the Dungeon Settlers Modded save folder, so mods are off. This session runs the normal game with your normal saves, as if started from Steam. Close the game and start Dungeon Settlers Modded again to play with mods."	win/dsl_start_win.c:112
-"The mod update (%s) could not be installed (%s). The old mods stay."	dsl_update_start.c:202
-"The mod update (%s) did not start. The old mods are back."	dsl_update_start.c:121
-"The mod update (%s) was cut off. Nothing changed."	dsl_update_start.c:120
+"The mod update (%s) could not be installed (%s). The old mods stay."	dsl_update_start.c:220
+"The mod update (%s) did not start. The old mods are back."	dsl_update_start.c:138
+"The mod update (%s) was cut off. Nothing changed."	dsl_update_start.c:137
 "The modded game copy is missing or incomplete.\nRun install.bat from the Dungeon Settlers Modded kit again."	win/ds_modded_win.c:808
-"The modded game now plays your game saves directly. %d old modded copy of a world was different from your game save. It was set aside, not deleted.||The modded game now plays your game saves directly. %d old modded copies of worlds were different from your game saves. They were set aside, not deleted."	dsl_saves.c:835
-"The mods could not be applied: %s"	dsl_reg.c:1382
-"The mods could not be installed. Your mods stay as they were."	dsl_hostmods.c:452
-"The mods did not change: %s"	dsl_win.c:541 dsl_win.c:1030
-"The mods folder has no new mods."	dsl_win.c:561
-"The mods for this world could not be saved."	dsl_win.c:534
-"The old modded copies are in this folder:\n%s"	dsl_saves.c:841
-"The old modded copy is this file:\n%s"	dsl_saves.c:840
+"The modded game now plays your game saves directly. %d old modded copy of a world was different from your game save. It was set aside, not deleted.||The modded game now plays your game saves directly. %d old modded copies of worlds were different from your game saves. They were set aside, not deleted."	dsl_saves.c:864
+"The mods could not be applied: %s"	dsl_reg.c:1396
+"The mods could not be installed. Your mods stay as they were."	dsl_hostmods.c:460
+"The mods did not change: %s"	dsl_win.c:548 dsl_win.c:1042
+"The mods folder has no new mods."	dsl_win.c:568
+"The mods for this world could not be saved."	dsl_win.c:541
+"The old modded copies are in this folder:\n%s"	dsl_saves.c:870
+"The old modded copy is this file:\n%s"	dsl_saves.c:869
 "The report could not be made (out of memory?)."	dsl_bugrep.c:354
 "The report could not be saved in %s."	dsl_bugrep.c:358
-"The report goes to the Dungeon Settlers Modded developer only. No IP address is kept. Reports are deleted after 90 days."	dsl_bugrep.c:472
+"The report goes to the Dungeon Settlers Modded developer only. No IP address is kept. Reports are deleted after 90 days."	dsl_bugrep.c:484
 "The report was not sent (%s). It is saved in %s, you can send it later with \"Send saved reports\"."	dsl_bugrep.c:310
-"The same in all worlds."	dsl_win.c:818
+"The same in all worlds."	dsl_win.c:830
 "The screenshot was too big and was left out."	dsl_bugrep.c:305
-"The setting could not be saved."	dsl_win.c:330 dsl_win.c:899
-"The update to %s could not be installed (%s). You still have %s."	dsl_update_start.c:203
-"The update to %s could not be installed (%s). You still have the old version."	dsl_update_start.c:204
-"The update to %s did not start. You have %s again."	dsl_update_start.c:122
-"The update to %s did not start. You have the old version again."	dsl_update_start.c:123
-"The update to %s was cut off. Nothing changed."	dsl_update_start.c:120
-"The world cannot be loaded now: %s"	dsl_reg.c:1181
+"The setting could not be saved."	dsl_win.c:330 dsl_win.c:911
+"The update to %s could not be installed (%s). You still have %s."	dsl_update_start.c:221
+"The update to %s could not be installed (%s). You still have the old version."	dsl_update_start.c:222
+"The update to %s did not start. You have %s again."	dsl_update_start.c:139
+"The update to %s did not start. You have the old version again."	dsl_update_start.c:140
+"The update to %s was cut off. Nothing changed."	dsl_update_start.c:137
+"The world cannot be loaded now: %s"	dsl_reg.c:1183
 "These mods need %s and do not run without it: %s. Turn them off too?"	dsl_win.c:314
-"This computer"	dsl_win.c:999
-"This copy of Dungeon Settlers Modded is incomplete (no mod loader inside). Download it again."	ds_modded.c:192
-"This game is build %s, but the launcher started this world for build %s. Mods stay off. Start the world from the launcher again."	dsl_main.c:1109
-"This is not a mod pack code. Copy the whole code your friend sent (it starts with DSPACK), then paste it here."	dsl_hostmods.c:721
+"This computer"	dsl_win.c:1011
+"This copy of Dungeon Settlers Modded is incomplete (no mod loader inside). Download it again."	ds_modded.c:193
+"This game is build %s, but the launcher started this world for build %s. Mods stay off. Start the world from the launcher again."	dsl_main.c:1120
+"This is not a mod pack code. Copy the whole code your friend sent (it starts with DSPACK), then paste it here."	dsl_hostmods.c:729
 "This mod changes how the game is played."	dsl_modtags.c:54
 "This mod does not change how the game is played."	dsl_modtags.c:53
-"This mod has no settings."	dsl_win.c:1009
+"This mod has no settings."	dsl_win.c:1021
 "This mod pack cannot be imported here."	dsl_pack.c:128
-"This mod pack code is damaged or cut off. Ask your friend to send it again."	dsl_hostmods.c:377 dsl_hostmods.c:724 dsl_pack.c:103
-"This mod pack code was made with a newer mod loader. Update the mod loader (top right of the title screen), then paste the code again."	dsl_hostmods.c:722
-"This mod pack was made with a newer mod loader (%s). You have %s. Update the mod loader (top right of the title screen), then paste the code again."	dsl_hostmods.c:723
-"This save is also used by Dungeon Settlers without mods. Delete it there too?"	dsl_saves.c:717
-"This world is one of your game saves."	dsl_world.c:83
-"This world is one of your game saves. This mod changes what it saves: %s. It may break later in the game without the mod loader.\n\nLoad first keeps a copy of its save files in:\n%s||This world is one of your game saves. These mods change what it saves: %s. It may break later in the game without the mod loader.\n\nLoad first keeps a copy of its save files in:\n%s"	dsl_saves.c:636
-"This world is one of your game saves. This mod changes what the world saves: %s.\n\nIf you play it now, the world may break when you load it later in the game without the mod loader.||This world is one of your game saves. These mods change what the world saves: %s.\n\nIf you play it now, the world may break when you load it later in the game without the mod loader."	dsl_saves.c:643
-"This world loads with these mods. The mods running now do not change."	dsl_win.c:852
+"This mod pack code is damaged or cut off. Ask your friend to send it again."	dsl_hostmods.c:385 dsl_hostmods.c:732 dsl_pack.c:103
+"This mod pack code was made with a newer mod loader. Update the mod loader (top right of the title screen), then paste the code again."	dsl_hostmods.c:730
+"This mod pack was made with a newer mod loader (%s). You have %s. Update the mod loader (top right of the title screen), then paste the code again."	dsl_hostmods.c:731
+"This save is also used by Dungeon Settlers without mods. Delete it there too?"	dsl_saves.c:745
+"This world is one of your game saves."	dsl_world.c:97
+"This world is one of your game saves. This mod changes what it saves: %s. It may break later in the game without the mod loader.\n\nLoad first keeps a copy of its save files in:\n%s||This world is one of your game saves. These mods change what it saves: %s. It may break later in the game without the mod loader.\n\nLoad first keeps a copy of its save files in:\n%s"	dsl_saves.c:664
+"This world is one of your game saves. This mod changes what the world saves: %s.\n\nIf you play it now, the world may break when you load it later in the game without the mod loader.||This world is one of your game saves. These mods change what the world saves: %s.\n\nIf you play it now, the world may break when you load it later in the game without the mod loader."	dsl_saves.c:671
+"This world loads with these mods. The mods running now do not change."	dsl_win.c:864
 "This world uses other mods."	dsl_world.c:19
 "This world uses other mods. Go back to the title screen to load it."	dsl_world.c:21
-"This world uses: %s.\nInstall the missing mods to load it."	dsl_reg.c:1192
-"This world uses: %s.\nIt cannot be loaded now: %s"	dsl_reg.c:1194
-"This world uses: %s.\nLoad it with them?"	dsl_reg.c:1195
-"This world was not loaded: its save files could not be copied first.\n\n%s"	dsl_saves.c:603
-"Too many mods are on to share them as one mod pack."	dsl_hostmods.c:768 dsl_hostmods.c:792
+"This world uses: %s.\nInstall the missing mods to load it."	dsl_reg.c:1194
+"This world uses: %s.\nIt cannot be loaded now: %s"	dsl_reg.c:1196
+"This world uses: %s.\nLoad it with them?"	dsl_reg.c:1197
+"This world was not loaded: its save files could not be copied first.\n\n%s"	dsl_saves.c:627
+"Too many mods are on to share them as one mod pack."	dsl_hostmods.c:798 dsl_hostmods.c:822
 "Too many reports, try later."	dsl_bugrep.c:307
 "Turn off"	dsl_win.c:316
-"Turns these mods on behind a loading screen and brings you back here."	dsl_win.c:853
-"Type a whole number from %d to %d."	dsl_win.c:918
-"Undo changes"	dsl_win.c:848 dsl_win.c:848
+"Turns these mods on behind a loading screen and brings you back here."	dsl_win.c:865
+"Type a whole number from %d to %d."	dsl_win.c:930
+"Undo changes"	dsl_win.c:860 dsl_win.c:860
+"Unlock Devastation"	dsl_win.c:749 dsl_win.c:751
 "Up arrow"	dsl_win.c:463
-"Update %s is available."	dsl_update.c:544
-"Updated to %s"	dsl_update.c:536
-"Updated: %s"	dsl_update.c:537
+"Update %s is available."	dsl_update.c:590
+"Updated to %s"	dsl_update.c:582
+"Updated: %s"	dsl_update.c:583
 "Updating Dungeon Settlers Modded"	win/ds_modded_win.c:549
-"Updating Dungeon Settlers Modded to %s"	dsl_update_start.c:165
-"Updating mods: %s"	dsl_update_start.c:166
-"Vanilla & Vanilla+"	dsl_rows.c:586 dsl_modtags.c:49
+"Updating Dungeon Settlers Modded to %s"	dsl_update_start.c:183
+"Updating mods: %s"	dsl_update_start.c:184
+"Vanilla & Vanilla+"	dsl_rows.c:588 dsl_modtags.c:49
 "Waiting for Steam. Sign in to Steam if it asks you to. The game starts after that."	win/ds_modded_win.c:134
-"What happened? What did you expect?"	dsl_bugrep.c:459
+"What happened? What did you expect?"	dsl_bugrep.c:471
 "What's new"	dsl_whatsnew.c:71
-"With the mouse over a mod window that has the \"-\" and \"+\" size buttons, these keys make it smaller or bigger. Click a key, then press the new one (with Ctrl, Shift or Alt if you want). Escape cancels. Pick a key the game does not use."	dsl_win.c:722
-"Worlds with at least one mod that changes the gameplay. Fixes and Vanilla+ mods do not count."	dsl_rows.c:591
-"Worlds with no mods, or only fixes, mods that do not change the gameplay and small Vanilla+ mods such as Weapon skill slot."	dsl_rows.c:590
-"Worlds you played alone: no multiplayer tag."	dsl_rows.c:592
-"Worlds you played with friends."	dsl_rows.c:593
-"Yes"	dsl_crash.c:451
-"Your mods already match the host's."	dsl_hostmods.c:378
-"Your mods could not be changed: %s"	dsl_hostmods.c:450
+"With the mouse over a mod window that has the \"-\" and \"+\" size buttons, these keys make it smaller or bigger. Click a key, then press the new one (with Ctrl, Shift or Alt if you want). Escape cancels. Pick a key the game does not use."	dsl_win.c:730
+"Worlds with at least one mod that changes the gameplay. Fixes and Vanilla+ mods do not count."	dsl_rows.c:593
+"Worlds with no mods, or only fixes, mods that do not change the gameplay and small Vanilla+ mods such as Weapon skill slot."	dsl_rows.c:592
+"Worlds you played alone: no multiplayer tag."	dsl_rows.c:594
+"Worlds you played with friends."	dsl_rows.c:595
+"Yes"	dsl_crash.c:465
+"Your mods already match the host's."	dsl_hostmods.c:386
+"Your mods could not be changed: %s"	dsl_hostmods.c:458
 "Your report is saved: \"Send saved reports\" sends it later."	dsl_bugrep.c:307
 "Your world opens when this is done."	dsl_progress.c:105
-"applying the mods took too long"	dsl_soft.c:584
+"applying the mods took too long"	dsl_soft.c:600
 "cannot run together with %s"	dsl_deps.h:169
 "did not load"	dsl_hostmods.c:222 dsl_reg.c:197
 "it crashed while starting"	dsl_main.c:355
 "it stopped the game while starting last time, so it stays off until it is updated"	dsl_main.c:357
-"mods are being applied"	dsl_reg.c:885
-"mods cannot be applied right now (the game is loading, or mods are being applied)"	dsl_reg.c:975
+"mods are being applied"	dsl_reg.c:886
+"mods cannot be applied right now (the game is loading, or mods are being applied)"	dsl_reg.c:976
 "needs %s, but version %s is installed"	dsl_deps.h:166
 "needs %s, which cannot run"	dsl_deps.h:165 dsl_main.c:340
 "needs %s, which is not installed"	dsl_deps.h:163
@@ -387,36 +389,36 @@
 "needs a newer version of Dungeon Settlers Modded"	dsl_deps.h:168
 "no connection"	dsl_bugrep.c:309
 "no write access to the app's folder"	mac/dsl_update_mac.c:157
-"none"	dsl_reg.c:320 dsl_reg.c:865 dsl_rows.c:269
+"none"	dsl_reg.c:320 dsl_reg.c:866 dsl_rows.c:271
 "not loaded: it needs another mod, clashes with one, or crashed last time"	dsl_main.c:358
 "not loaded: not made for this game version or this computer"	dsl_main.c:355
 "off for this start: the game closed twice in a row while starting with mods"	dsl_main.c:356
-"the %s download could not be unpacked"	win/dsl_update_win.c:333 mac/dsl_update_mac.c:206
-"the %s download could not start"	dsl_reg.c:966
-"the %s download is not that mod"	win/dsl_update_win.c:340 mac/dsl_update_mac.c:213
-"the %s download's version number is wrong"	win/dsl_update_win.c:341 mac/dsl_update_mac.c:214
+"the %s download could not be unpacked"	win/dsl_update_win.c:337 mac/dsl_update_mac.c:207
+"the %s download could not start"	dsl_reg.c:967
+"the %s download is not that mod"	win/dsl_update_win.c:344 mac/dsl_update_mac.c:214
+"the %s download's version number is wrong"	win/dsl_update_win.c:345 mac/dsl_update_mac.c:215
 "the BepInEx install failed"	mac/dsl_bie_mac.c:86
 "the MelonLoader install failed"	mac/dsl_ml_mac.c:82
-"the app could not be replaced"	mac/dsl_update_mac.c:198
+"the app could not be replaced"	mac/dsl_update_mac.c:199
 "the app runs from a temporary place: move it into Applications"	mac/dsl_update_mac.c:155
 "the app's place is not known in this start"	mac/dsl_update_mac.c:154
-"the disk is full"	dsl_update_start.c:184
-"the download could not be unpacked"	win/dsl_update_win.c:250 mac/dsl_update_mac.c:160
+"the disk is full"	dsl_update_start.c:202
+"the download could not be unpacked"	win/dsl_update_win.c:254 mac/dsl_update_mac.c:160
 "the download holds no Dungeon Settlers Modded app"	mac/dsl_update_mac.c:166
-"the download holds no Dungeon Settlers Modded kit"	win/dsl_update_win.c:255 win/dsl_update_win.c:275
-"the download's version number is wrong"	win/dsl_update_win.c:283 mac/dsl_update_mac.c:170
-"the game did not allow the change"	dsl_win.c:541
-"the kit has no %s"	win/dsl_update_win.c:292
-"the mod %s could not be replaced"	win/dsl_update_win.c:344 mac/dsl_update_mac.c:217
-"the mod loader folder could not be replaced"	mac/dsl_update_mac.c:200
-"the mod settings could not be saved"	dsl_reg.c:934
-"the mods could not be applied."	dsl_win.c:1030
-"the mods could not be replaced"	win/dsl_update_win.c:318 win/dsl_update_win.c:322
+"the download holds no Dungeon Settlers Modded kit"	win/dsl_update_win.c:259 win/dsl_update_win.c:279
+"the download's version number is wrong"	win/dsl_update_win.c:287 mac/dsl_update_mac.c:170
+"the game did not allow the change"	dsl_win.c:548
+"the kit has no %s"	win/dsl_update_win.c:296
+"the mod %s could not be replaced"	win/dsl_update_win.c:348 mac/dsl_update_mac.c:218
+"the mod loader folder could not be replaced"	mac/dsl_update_mac.c:201
+"the mod settings could not be saved"	dsl_reg.c:935
+"the mods could not be applied."	dsl_win.c:1042
+"the mods could not be replaced"	win/dsl_update_win.c:322 win/dsl_update_win.c:326
 "the new app's signature is broken"	mac/dsl_update_mac.c:174
 "the new mod loader could not be copied"	mac/dsl_update_mac.c:180
-"the new mods could not start"	dsl_soft.c:569
-"the new mods stopped before they were ready"	dsl_soft.c:583
-"this update needs the installer (new game version)"	win/dsl_update_win.c:278
-"this world"	dsl_win.c:659
-"unknown error"	ds_modded.c:730 ds_modded.c:760
+"the new mods could not start"	dsl_soft.c:585
+"the new mods stopped before they were ready"	dsl_soft.c:599
+"this update needs the installer (new game version)"	win/dsl_update_win.c:282
+"this world"	dsl_win.c:666
+"unknown error"	ds_modded.c:977 ds_modded.c:1007
 "works only with %s, but version %s is installed"	dsl_deps.h:167
