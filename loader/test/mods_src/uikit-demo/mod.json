@@ -5,7 +5,7 @@
  "author": "loader lane L1",
  "kind": "code",
  "api": 3,
- "game_builds": ["25846389"],
+ "game_builds": ["25846389", "27316807"],
  "platforms": { "mac-arm64": { "entry": "uikit-demo.dylib" } },
  "requires": ["loader>=2.0.0"],
  "conflicts": [],

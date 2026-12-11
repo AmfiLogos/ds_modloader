@@ -39,7 +39,8 @@ DSLOAD = os.path.abspath(os.path.expanduser(opt('--dsload', os.path.join(LOADER,
 MODS_DIR = opt('--mods-dir')
 DEFAULT_SET = ['multiplayer', 'custom-modes', 'gcd-cdr', 'live-hp', 'sound-fix']
 MODS = DEFAULT_SET if MODSET == 'default' else []
-BASE = os.path.expanduser('~/dungeonsettlersdb/site/assets/saves/base_25846389.json')   # public (the wiki's base save)
+DS_BUILD = os.environ.get('DS_BUILD') or (open(os.path.join(I, '.build')).read().strip() if os.path.exists(os.path.join(I, '.build')) else '25846389')
+BASE = os.path.expanduser(f'~/dungeonsettlersdb/site/assets/saves/base_{DS_BUILD}.json')   # public (the wiki's base save)
 FAKE_SRC = os.path.join(HERE, 'cloud', 'fake_steam_api.c')
 DRV_SRC = os.path.join(HERE, 'scanrate', 'scan_drv.c')
 TITLE_S, LIST_S, WORLD_S, KEYS = 60, 30, 60, 30
@@ -112,7 +113,7 @@ def phase(name, secs):
 def world_save(path, guid, stem, clan):
     w = json.load(open(BASE)); h, cl = w['CampaignSaveHeader'], w['ClanSaveData']
     h['CampaignGuid'] = cl['CampaignGuid'] = guid
-    h['SaveName'] = stem; h['ClanName'] = cl['ClanName'] = clan; h['Version'] = 'DS_B.0.4.29'
+    h['SaveName'] = stem; h['ClanName'] = cl['ClanName'] = clan; h['Version'] = 'DS_B.0.4.38' if DS_BUILD == '27316807' else 'DS_B.0.4.29'
     css = w.get('CampaignSettingSaveData', {}).get('CampaignStartSettingSaveData')
     if css is not None:
         css['CampaignName'] = clan; css['LockConsecrationNoticeAcknowledged'] = True; css.setdefault('LockConsecrationEnabled', False)

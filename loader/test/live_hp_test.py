@@ -20,7 +20,8 @@ import lrig as r
 X = os.environ.get('DSL_TEST_COPY', 'Q'); I = r.idir(X)
 LB = os.path.dirname(HERE)
 H = os.path.expanduser('~')
-MAP = os.path.join(H, 'ds_multiplayer', 'maps', 'base_25846389.json')
+DS_BUILD = os.environ.get('DS_BUILD') or (open(os.path.join(I, '.build')).read().strip() if os.path.exists(os.path.join(I, '.build')) else '25846389')
+MAP = os.path.join(H, 'ds_multiplayer', 'maps', f'base_{DS_BUILD}.json')
 KIT = os.path.expanduser(os.environ.get('LIVE_HP_TEST_KIT', ''))
 WAGON, WALL = 'BUILDING_SupportWagonVeryHard', 'BUILDING_RockWall'   # the player's wagon (faction Ally, like built buildings); a rock wall
 LIMIT_MS = 1000
@@ -121,7 +122,7 @@ def up(out, with_mod):
                     '-o', os.path.join(pd, 'hp-probe.dylib'), os.path.join(HERE, 'hp_probe.c')], check=True)
     subprocess.run(['codesign', '-f', '-s', '-', os.path.join(pd, 'hp-probe.dylib')], capture_output=True)
     json.dump({'id': 'hp-probe', 'name': 'hp probe (test)', 'version': '0.0.1', 'kind': 'code', 'api': 2, 'scope': 'client',
-               'game_builds': ['25846389'], 'platforms': {'mac-arm64': {'entry': 'hp-probe.dylib'}}}, open(os.path.join(pd, 'mod.json'), 'w'), indent=1)
+               'game_builds': ['25846389', '27316807'], 'platforms': {'mac-arm64': {'entry': 'hp-probe.dylib'}}}, open(os.path.join(pd, 'mod.json'), 'w'), indent=1)
     en = mods + ['hp-probe']
     for p in ('mp.json', 'dsload.log', 'player.log', 'hp_probe_req.txt', os.path.join('data', 'Saves'), os.path.join('data', 'SaveHeaderCache.json'),
               os.path.join('data', 'Mods'), 'softrestart'):

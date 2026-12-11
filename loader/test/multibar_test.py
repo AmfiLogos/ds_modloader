@@ -23,7 +23,8 @@ import lrig as r
 X = 'W'; I = r.idir(X)
 LB = os.path.dirname(HERE)
 H = os.path.expanduser('~')
-SAVE = os.path.join(H, 'dungeonsettlersdb', 'site', 'assets', 'saves', 'base_25846389.json')
+DS_BUILD = os.environ.get('DS_BUILD') or (open(os.path.join(I, '.build')).read().strip() if os.path.exists(os.path.join(I, '.build')) else '25846389')
+SAVE = os.path.join(H, 'dungeonsettlersdb', 'site', 'assets', 'saves', f'base_{DS_BUILD}.json')
 STOPF = os.path.join(I, 'multibar_stop')
 ZERO = '00000000-0000-0000-0000-000000000000'
 WITH = tuple(m for m in os.environ.get('MULTIBAR_WITH', '').split(',') if m)   # other mods on in the run, e.g. weapon-slot
@@ -149,7 +150,7 @@ def up(out, size=None, ui=None):
                     '-o', os.path.join(pd, 'multibar-probe.dylib'), os.path.join(HERE, 'multibar_probe.c')], check=True)
     subprocess.run(['codesign', '-f', '-s', '-', os.path.join(pd, 'multibar-probe.dylib')], capture_output=True)
     json.dump({'id': 'multibar-probe', 'name': 'multibar probe (test)', 'version': '0.0.1', 'kind': 'code', 'api': 2, 'scope': 'client',
-               'game_builds': ['25846389'], 'platforms': {'mac-arm64': {'entry': 'multibar-probe.dylib'}}}, open(os.path.join(pd, 'mod.json'), 'w'), indent=1)
+               'game_builds': ['25846389', '27316807'], 'platforms': {'mac-arm64': {'entry': 'multibar-probe.dylib'}}}, open(os.path.join(pd, 'mod.json'), 'w'), indent=1)
     en = ['multiplayer'] + list(WITH) + ['multi-bar', 'multibar-probe']
     prof = os.path.join(out, 'profile.json')
     json.dump({'enabled': en, 'order': en}, open(prof, 'w'))

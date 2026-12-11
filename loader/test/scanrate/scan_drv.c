@@ -11,7 +11,7 @@
 //    for n seconds (batchmode has no input; the name WITH "()" is the form the multiplayer module resolves).
 // It never calls a FindObject* method itself: openload finds the title view with FindFirstObjectByType through
 // il2cpp_runtime_invoke, so the call comes from GameAssembly's invoker and counts as "game", never as a module.
-// Build 25846389 addresses (the same as ds_multiplayer src/rig_cmd.c).
+// Dynamic il2cpp field/method resolution (works on 25846389, 27316807, and future builds).
 // Build (scan_rate_test.py does it into its out folder): clang -arch arm64 -O2 -fexceptions -dynamiclib -framework AppKit -lobjc
 //        -o scan_drv.dylib scan_drv.c   (-fexceptions: the depth reset runs when a managed exception unwinds through w_invoke)
 #include <dlfcn.h>
@@ -29,7 +29,6 @@
 typedef void *Obj;
 #define AT(o, off, T) (*(T *)((char *)(o) + (off)))
 static uintptr_t ga_base; static void *ga_h;
-#define F(rva, T) ((T)(ga_base + (rva)))
 
 static char dir[1024];
 static pthread_t main_th;
@@ -42,22 +41,77 @@ static volatile int st_scene = -1, st_boot, st_busy, st_speed = -1; static volat
 
 static double wall(void) { struct timeval tv; gettimeofday(&tv, NULL); return tv.tv_sec + tv.tv_usec / 1e6; }
 
-/* ---- game reads (build 25846389, rig_cmd.c) */
-static Obj cdc(void) { return mf ? AT(mf, 0xC8, Obj) : NULL; }
-static int scene(void) { return mf ? AT(mf, 0x18C, int32_t) : -1; }
-static int64_t tick(void) { Obj c = cdc(); Obj t = c ? AT(c, 0xA8, Obj) : NULL; return t ? AT(t, 0x10, int64_t) : -1; }
-static int speed(void) { Obj s = mf ? AT(mf, 0xD8, Obj) : NULL; s = s ? AT(s, 0x10, Obj) : NULL; return s ? AT(s, 0x10, int32_t) : -1; }
+/* ---- dynamic il2cpp lookups (resolved once on main thread) */
+static int il_ready;
+static Obj (*il_obj_new)(void *);
+static Obj (*il_str_new)(const char *);
+static int32_t o_mf_cdc = -1, o_mf_scene = -1, o_mf_boot = -1, o_mf_cs = -1, o_mf_sl = -1, o_mf_ts = -1, o_mf_lc = -1, o_mf_eq = -1, o_mf_eh = -1;
+static int32_t o_cdc_time = -1, o_time_tick = -1, o_cs_gs = -1, o_gs_speed = -1, o_sl_cnt = -1, o_ts_run = -1, o_eh_cl = -1, o_cl_pop = -1;
+static void *mi_lc_loading, *mi_eq_add, *mi_tv_load, *mi_pop_act, *mi_pop_deact, *mi_pop_is;
+static void *k_ev_load, *mi_ev_load, *k_ev_cgs, *mi_ev_cgs, *k_ev_sgs, *mi_ev_sgs;
+
+static void *find_cls(const char *ns, const char *name) {
+    static void *(*domain_get)(void); static void **(*get_asms)(void *, size_t *); static void *(*asm_image)(void *); static void *(*cls_from)(void *, const char *, const char *);
+    if (!domain_get) { domain_get = dlsym(ga_h, "il2cpp_domain_get"); get_asms = dlsym(ga_h, "il2cpp_domain_get_assemblies"); asm_image = dlsym(ga_h, "il2cpp_assembly_get_image"); cls_from = dlsym(ga_h, "il2cpp_class_from_name"); }
+    if (!domain_get || !get_asms || !asm_image || !cls_from) return NULL;
+    size_t k = 0; void **as = get_asms(domain_get(), &k);
+    for (size_t i = 0; i < k; i++) { void *c = cls_from(asm_image(as[i]), ns, name); if (c) return c; }
+    return NULL;
+}
+static int32_t field_off(void *cls, const char *name) {
+    static void *(*get_f)(void *, const char *); static size_t (*f_off)(void *); static void *(*parent)(void *);
+    if (!get_f) { get_f = dlsym(ga_h, "il2cpp_class_get_field_from_name"); f_off = dlsym(ga_h, "il2cpp_field_get_offset"); parent = dlsym(ga_h, "il2cpp_class_get_parent"); }
+    for (void *c = cls; c && get_f && f_off; c = parent ? parent(c) : NULL) { void *f = get_f(c, name); if (f) return (int32_t)f_off(f); }
+    return -1;
+}
+static void *method_of(void *cls, const char *name, int argc) {
+    static void *(*get_m)(void *, const char *, int);
+    if (!get_m) get_m = dlsym(ga_h, "il2cpp_class_get_method_from_name");
+    return (cls && get_m) ? get_m(cls, name, argc) : NULL;
+}
+static void resolve_il2cpp(void) {
+    if (il_ready || !ga_h) return;
+    il_ready = 1;
+    il_obj_new = dlsym(ga_h, "il2cpp_object_new");
+    il_str_new = dlsym(ga_h, "il2cpp_string_new");
+    void *k_mf = find_cls("Refactor.Main", "MainFlow");
+    o_mf_cdc = field_off(k_mf, "_campaignData"); o_mf_scene = field_off(k_mf, "_currentScene"); o_mf_boot = field_off(k_mf, "_bootReady");
+    o_mf_cs = field_off(k_mf, "_campaignSetting"); o_mf_sl = field_off(k_mf, "_sceneLoader"); o_mf_ts = field_off(k_mf, "_mapTransitionState");
+    o_mf_lc = field_off(k_mf, "_mapLoadingChecker"); o_mf_eq = field_off(k_mf, "_eventQueue"); o_mf_eh = field_off(k_mf, "_eventHandler");
+    o_cdc_time = field_off(find_cls("Refactor.Main", "CampaignDataContainer"), "TimeData");
+    o_time_tick = field_off(find_cls("Refactor.Main", "TimeData"), "<Tick>k__BackingField");
+    o_cs_gs = field_off(find_cls("Refactor.Main", "CampaignSettingContainer"), "<GameSpeedSetting>k__BackingField");
+    o_gs_speed = field_off(find_cls("Refactor.Main", "GameSpeedSetting"), "_gameSpeed");
+    o_sl_cnt = field_off(find_cls("Refactor.Main", "SceneLoader"), "_loadCount");
+    void *k_ts = find_cls("Refactor.Main.Event", "MapTransitionState"); if (!k_ts) k_ts = find_cls("Refactor.Main", "MapTransitionState");
+    o_ts_run = field_off(k_ts, "<IsTransitionRunning>k__BackingField");
+    mi_lc_loading = method_of(find_cls("Refactor.Main", "MapLoadingChecker"), "get_IsLoading", 0);
+    mi_eq_add = method_of(find_cls("Refactor.Main", "EventQueue"), "AddEvent", 1);
+    k_ev_load = find_cls("Refactor.Main.Event", "LoadCampaignRequested"); mi_ev_load = method_of(k_ev_load, ".ctor", 1);
+    k_ev_cgs = find_cls("Refactor.Main.Event", "ChangeGameSpeedRequested"); mi_ev_cgs = method_of(k_ev_cgs, ".ctor", 2);
+    k_ev_sgs = find_cls("Refactor.Main.Event", "SetGameSpeedRequested"); mi_ev_sgs = method_of(k_ev_sgs, ".ctor", 1);
+    mi_tv_load = method_of(find_cls("Refactor.UI", "TitleMenuView"), "OnLoadCampaignPressed", 0);
+    o_eh_cl = field_off(find_cls("Refactor.Main.Event", "EventHandler"), "<CampaignLoadingEventHandler>k__BackingField");
+    o_cl_pop = field_off(find_cls("Refactor.Main.Event", "CampaignLoadingEventHandler"), "_popUpUIs");
+    void *k_pop = find_cls("Refactor.UI", "PopUpViewContainer");
+    mi_pop_act = method_of(k_pop, "ActivateView", 1); mi_pop_deact = method_of(k_pop, "DeactivateView", 1); mi_pop_is = method_of(k_pop, "IsActivated", 1);
+}
+
+static Obj cdc(void) { return (mf && o_mf_cdc >= 0) ? AT(mf, o_mf_cdc, Obj) : NULL; }
+static int scene(void) { return (mf && o_mf_scene >= 0) ? AT(mf, o_mf_scene, int32_t) : -1; }
+static int64_t tick(void) { Obj c = cdc(); Obj t = (c && o_cdc_time >= 0) ? AT(c, o_cdc_time, Obj) : NULL; return (t && o_time_tick >= 0) ? AT(t, o_time_tick, int64_t) : -1; }
+static int speed(void) { Obj s = (mf && o_mf_cs >= 0) ? AT(mf, o_mf_cs, Obj) : NULL; s = (s && o_cs_gs >= 0) ? AT(s, o_cs_gs, Obj) : NULL; return (s && o_gs_speed >= 0) ? AT(s, o_gs_speed, int32_t) : -1; }
 static int busy(void) {
     if (!mf) return 1;
-    Obj sl = AT(mf, 0x38, Obj); if (sl && AT(sl, 0x10, int32_t) > 0) return 1;
-    Obj ts = AT(mf, 0xF8, Obj); if (ts && AT(ts, 0x14, bool)) return 1;
-    Obj lc = AT(mf, 0xF0, Obj); if (lc && F(0xC98A8C, bool (*)(Obj, void *))(lc, NULL)) return 1;
+    Obj sl = o_mf_sl >= 0 ? AT(mf, o_mf_sl, Obj) : NULL; if (sl && o_sl_cnt >= 0 && AT(sl, o_sl_cnt, int32_t) > 0) return 1;
+    Obj ts = o_mf_ts >= 0 ? AT(mf, o_mf_ts, Obj) : NULL; if (ts && o_ts_run >= 0 && AT(ts, o_ts_run, bool)) return 1;
+    Obj lc = o_mf_lc >= 0 ? AT(mf, o_mf_lc, Obj) : NULL; if (lc && mi_lc_loading && ((bool (*)(Obj, void *))(*(void **)mi_lc_loading))(lc, mi_lc_loading)) return 1;
     return 0;
 }
-static void *md(uint64_t slot) { F(0x6FB6FC, void (*)(void **))((void **)(ga_base + slot)); return *(void **)(ga_base + slot); }
-static Obj obj_new(uint64_t slot) { return F(0x6FB9C4, Obj (*)(void *))(md(slot)); }
-static Obj str_new(const char *s) { return F(0x6F9738, Obj (*)(const char *))(s); }
-static void enqueue(Obj ev) { F(0xCCFAD4, void (*)(Obj, Obj, void *))(AT(mf, 0x48, Obj), ev, NULL); }
+static void enqueue(Obj ev) {
+    Obj eq = (mf && o_mf_eq >= 0) ? AT(mf, o_mf_eq, Obj) : NULL;
+    if (eq && ev && mi_eq_add) ((void (*)(Obj, Obj, void *))(*(void **)mi_eq_add))(eq, ev, mi_eq_add);
+}
 
 /* FindFirstObjectByType(System.Type) called through il2cpp_runtime_invoke (the caller is GameAssembly's invoker) */
 static Obj find_obj(const char *ns, const char *name) {
@@ -97,22 +151,25 @@ static void run_cmd(void) {
     const char *c = cmd_line; int ok = 1; const char *why = "";
     if (!strcmp(c, "load")) {
         if (scene() != 1 && scene() != 2) { ok = 0; why = "not at title or in a campaign"; }
-        else { Obj ev = obj_new(0x6651118); F(0xDCFD78, void (*)(Obj, Obj, void *))(ev, str_new(a), NULL); enqueue(ev); }   /* LoadCampaignRequested */
+        else if (!k_ev_load || !mi_ev_load || !il_obj_new || !il_str_new) { ok = 0; why = "missing LoadCampaignRequested"; }
+        else { Obj ev = il_obj_new(k_ev_load); ((void (*)(Obj, Obj, void *))(*(void **)mi_ev_load))(ev, il_str_new(a), mi_ev_load); enqueue(ev); }
     } else if (!strcmp(c, "speed")) {
-        int s = atoi(a); Obj ev;
-        if (s == 0) { ev = obj_new(0x664B1A8); F(0xDCF088, void (*)(Obj, int, int, void *))(ev, 0, 1, NULL); }  /* ChangeGameSpeedRequested(0, AbsolutePause) */
-        else { ev = obj_new(0x66542F0); F(0xDCF018, void (*)(Obj, int, void *))(ev, s, NULL); }                     /* SetGameSpeedRequested */
-        enqueue(ev);
+        int s = atoi(a); Obj ev = NULL;
+        if (s == 0 && k_ev_cgs && mi_ev_cgs && il_obj_new) { ev = il_obj_new(k_ev_cgs); ((void (*)(Obj, int, int, void *))(*(void **)mi_ev_cgs))(ev, 0, 1, mi_ev_cgs); }
+        else if (s != 0 && k_ev_sgs && mi_ev_sgs && il_obj_new) { ev = il_obj_new(k_ev_sgs); ((void (*)(Obj, int, void *))(*(void **)mi_ev_sgs))(ev, s, mi_ev_sgs); }
+        if (!ev) { ok = 0; why = "missing speed event"; } else enqueue(ev);
     } else if (!strcmp(c, "openload")) {
         Obj tv = find_obj("Refactor.UI", "TitleMenuView");
-        if (!tv) { ok = 0; why = "no TitleMenuView"; } else F(0xE710B8, void (*)(Obj, void *))(tv, NULL);              /* OnLoadCampaignPressed */
+        if (!tv || !mi_tv_load) { ok = 0; why = "no TitleMenuView"; } else ((void (*)(Obj, void *))(*(void **)mi_tv_load))(tv, mi_tv_load);
     } else if (!strcmp(c, "keys")) {
         keys_left = atoi(a); key_next = wall();
     } else if (!strcmp(c, "popup") || !strcmp(c, "unpopup")) {   /* PopUpViewContainer.ActivateView / DeactivateView(type) */
-        Obj eh = mf ? AT(mf, 0x50, Obj) : NULL, cl = eh ? AT(eh, 0x28, Obj) : NULL, p = cl ? AT(cl, 0xF0, Obj) : NULL;
-        if (!p) { ok = 0; why = "no popup container"; }
-        else if (c[0] == 'p') F(0xF62554, void (*)(Obj, int, void *))(p, atoi(a), NULL);
-        else if (F(0xF62D64, bool (*)(Obj, int, void *))(p, atoi(a), NULL)) F(0xF62A88, void (*)(Obj, int, void *))(p, atoi(a), NULL);
+        Obj eh = (mf && o_mf_eh >= 0) ? AT(mf, o_mf_eh, Obj) : NULL;
+        Obj cl = (eh && o_eh_cl >= 0) ? AT(eh, o_eh_cl, Obj) : NULL;
+        Obj p = (cl && o_cl_pop >= 0) ? AT(cl, o_cl_pop, Obj) : NULL;
+        if (!p || !mi_pop_act || !mi_pop_deact || !mi_pop_is) { ok = 0; why = "no popup container"; }
+        else if (c[0] == 'p') ((void (*)(Obj, int, void *))(*(void **)mi_pop_act))(p, atoi(a), mi_pop_act);
+        else if (((bool (*)(Obj, int, void *))(*(void **)mi_pop_is))(p, atoi(a), mi_pop_is)) ((void (*)(Obj, int, void *))(*(void **)mi_pop_deact))(p, atoi(a), mi_pop_deact);
         else { ok = 0; why = "not open"; }
     } else { ok = 0; why = "unknown command"; }
     snprintf(cmd_out, sizeof cmd_out, "%.3f %s %s %s\n", wall(), ok ? "ok" : "FAIL", c, why);
@@ -120,7 +177,8 @@ static void run_cmd(void) {
 
 static void frame_mark(Obj self) {
     mf = self;
-    st_scene = scene(); st_tick = tick(); st_boot = AT(mf, 0x188, bool); st_frames++;
+    if (!il_ready) resolve_il2cpp();
+    st_scene = scene(); st_tick = tick(); st_boot = (mf && o_mf_boot >= 0) ? AT(mf, o_mf_boot, bool) : 0; st_frames++;
     if ((st_frames & 15) == 0) { st_busy = busy(); st_speed = speed(); }
     keys_frame();
     if (cmd_pending) { run_cmd(); __atomic_store_n(&cmd_pending, 0, __ATOMIC_RELEASE); }

@@ -65,8 +65,9 @@ S_SRC = os.path.join(HERE, 'settings', 'demo')
 SHOT_PREFIX = os.environ.get('HM_SHOT_PREFIX', '')
 PLAY = int(sys.argv[sys.argv.index('--play') + 1]) if '--play' in sys.argv else 240
 BUILD = os.environ.get('HM_BUILD', os.path.join(L, 'build'))
-if os.path.exists(os.path.join(BUILD, 'dsload.dylib')) and b'1T/QLlHQ8evd8g7BGFA5kO2x2kBHBXA1zX7AngSSO6U=' not in open(os.path.join(BUILD, 'dsload.dylib'), 'rb').read():
-    raise SystemExit('HM_BUILD/dsload.dylib does not trust the dev signing key: build it with EXTRA_CFLAGS=-DDSL_SIGN_DEV_KEY')
+def require_dev_key():
+    if os.path.exists(os.path.join(BUILD, 'dsload.dylib')) and b'1T/QLlHQ8evd8g7BGFA5kO2x2kBHBXA1zX7AngSSO6U=' not in open(os.path.join(BUILD, 'dsload.dylib'), 'rb').read():
+        raise SystemExit('HM_BUILD/dsload.dylib does not trust the dev signing key: build it with EXTRA_CFLAGS=-DDSL_SIGN_DEV_KEY')
 OUT = os.path.join(L, 'test_env', 'hostmods', time.strftime('%Y%m%d-%H%M%S')); os.makedirs(OUT, exist_ok=True)
 SHOTS = os.environ.get('HM_SHOTS', OUT); os.makedirs(SHOTS, exist_ok=True)
 checks, info = [], {}
@@ -201,6 +202,7 @@ def zip_version(z, i):
 
 def relserver(pk):
     """official releases of X and Y on a local stand-in for the GitHub API (never the real one)"""
+    require_dev_key()
     rd = os.path.join(OUT, 'rel')
     for i, z in pk.items():
         if i not in OFFICIAL:

@@ -34,7 +34,8 @@ import lrig as r
 X = os.environ.get('LS_COPY', 'Z'); I = r.idir(X)
 LB = os.path.dirname(HERE)
 H = os.path.expanduser('~')
-TPL = os.path.join(H, 'dungeonsettlersdb/site/assets/saves/base_25846389.json')   # public wiki save (4 buffed units)
+DS_BUILD = os.environ.get('DS_BUILD') or (open(os.path.join(I, '.build')).read().strip() if os.path.exists(os.path.join(I, '.build')) else '25846389')
+TPL = os.path.join(H, 'dungeonsettlersdb/site/assets/saves', f'base_{DS_BUILD}.json')   # public wiki save (4 buffed units)
 BAD = ('KeyNotFoundException', 'IndexOutOfRangeException', 'ArgumentOutOfRangeException', 'NullReferenceException',
        'InvalidCastException')
 checks = []

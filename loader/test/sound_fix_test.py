@@ -22,7 +22,8 @@ import lrig as r
 X = os.environ.get('DSL_TEST_COPY', 'U'); I = r.idir(X)
 LB = os.path.dirname(HERE)
 H = os.path.expanduser('~')
-MAP = os.path.join(H, 'ds_multiplayer', 'maps', 'base_25846389.json')
+DS_BUILD = os.environ.get('DS_BUILD') or (open(os.path.join(I, '.build')).read().strip() if os.path.exists(os.path.join(I, '.build')) else '25846389')
+MAP = os.path.join(H, 'ds_multiplayer', 'maps', f'base_{DS_BUILD}.json')
 GROUPS = ['Master', 'BGM', 'Ambience_BGM', 'SFX', 'UI_SFX']
 KIT = os.path.expanduser(os.environ.get('SOUND_TEST_KIT', ''))
 WORLD_SAVE = 'Template__AutoSave_491bc26098aa4cd1b63f82da78369aaf_0'   # the base map's world (guid below)
@@ -119,7 +120,7 @@ def up(out, with_mod, mods=None, worlds=None):
                     '-o', os.path.join(pd, 'sound-probe.dylib'), os.path.join(HERE, 'sound_probe.c')], check=True)
     subprocess.run(['codesign', '-f', '-s', '-', os.path.join(pd, 'sound-probe.dylib')], capture_output=True)
     json.dump({'id': 'sound-probe', 'name': 'sound probe (test)', 'version': '0.0.1', 'kind': 'code', 'api': 2, 'scope': 'client',
-               'game_builds': ['25846389'], 'platforms': {'mac-arm64': {'entry': 'sound-probe.dylib'}}}, open(os.path.join(pd, 'mod.json'), 'w'), indent=1)
+               'game_builds': ['25846389', '27316807'], 'platforms': {'mac-arm64': {'entry': 'sound-probe.dylib'}}}, open(os.path.join(pd, 'mod.json'), 'w'), indent=1)
     en = mods + ['sound-probe']
     for p in ('mp.json', 'dsload.log', 'player.log', 'sound_probe_req.txt', os.path.join('data', 'Saves'), os.path.join('data', 'SaveHeaderCache.json'),
               os.path.join('data', 'Mods'), 'softrestart'):
@@ -250,32 +251,39 @@ def run_worlds(out):
 def flow(kind, o):
     """the copy is at the title with sound-probe (+ sound-fix for kind 'mod'): title, then a world"""
     with_mod = kind == 'mod'
+    native_fix = DS_BUILD == '27316807'
     L = dlog()
     check(f'{kind}: probe ready', 'sound-probe: ready' in L)
     if with_mod:
-        check('mod: sound-fix hooks in', 'sound sliders and mute buttons apply at once' in L, [l for l in L.splitlines() if 'sound-fix' in l][-5:])
+        if native_fix:
+            check('mod: sound-fix stands down cleanly (native 0.4.38 fix)',
+                  'standing down' in L and 'OnSoundSettingChanged' in L, [l for l in L.splitlines() if 'sound-fix' in l][-5:])
+        else:
+            check('mod: sound-fix hooks in', 'sound sliders and mute buttons apply at once' in L, [l for l in L.splitlines() if 'sound-fix' in l][-5:])
     S0 = state()                                       # the game itself applies the saved volumes when the title loads
     log(f'{kind}: title, at start: game mixer', S0['game'], 'stored', S0['stored'])
     S1 = open_window()
     check(f'{kind}: Options window open', S1['window'] is not None, S1['raw'])
-    check(f'{kind}: the window writes its OWN mixer (not the one the sounds play through): the cause', S1['same'] is False, S1['raw'])
-    slider_case(f'{kind} title', 1, 37, with_mod, S1)
-    if with_mod:
+    if not native_fix:
+        check(f'{kind}: the window writes its OWN mixer (not the one the sounds play through): the cause', S1['same'] is False, S1['raw'])
+    expect_works = with_mod or native_fix
+    slider_case(f'{kind} title', 1, 37, expect_works, S1)
+    if expect_works:
         log('mute', probe('mute 1 1', 'mute')); time.sleep(1.5); S = state()
-        check('mod title: BGM Mute on: game mixer BGM -80 dB', near(S['game'].get('BGM'), -80.0), S['raw'])
+        check(f'{kind} title: BGM Mute on: game mixer BGM -80 dB', near(S['game'].get('BGM'), -80.0), S['raw'])
         log('mute', probe('mute 1 0', 'mute')); time.sleep(1.5); S = state()
-        check('mod title: BGM Mute off: game mixer BGM back to the slider value', near(S['game'].get('BGM'), S['stored'].get('BGM')) and S['game'].get('BGM', -80) > -80, S['raw'])
+        check(f'{kind} title: BGM Mute off: game mixer BGM back to the slider value', near(S['game'].get('BGM'), S['stored'].get('BGM')) and S['game'].get('BGM', -80) > -80, S['raw'])
     # ---- a world: the public base map, then the same slider check (Ambience)
     T.load_world(o)
     time.sleep(3)
     W0 = state()
-    if with_mod:                                       # stock: the world load applies nothing (only the title does)
-        check('mod: world loaded: the game mixer still has the stored volumes',
+    if expect_works:                                   # 25846389 stock: the world load applies nothing (only the title does)
+        check(f'{kind}: world loaded: the game mixer still has the stored volumes',
               all(near(W0['game'].get(n), W0['stored'].get(n)) for n in GROUPS), W0['raw'])
     EVID.setdefault(kind, {})['world_load'] = W0['raw']
     W1 = open_window()
     check(f'{kind}: world: Options window open', W1['window'] is not None, W1['raw'])
-    slider_case(f'{kind} world', 2, 55, with_mod, W1)
+    slider_case(f'{kind} world', 2, 55, expect_works, W1)
     U = probe('uisfx', 'uisfx done')                  # evidence only (no mod code): the group the game gives a UI sound
     log('uisfx', U); EVID.setdefault(kind, {})['uisfx'] = U
 

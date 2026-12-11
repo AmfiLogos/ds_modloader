@@ -152,7 +152,7 @@ def up(out, mx=8):
                     '-o', os.path.join(pd, 'zetu-probe.dylib'), os.path.join(HERE, 'zetu_probe.c')], check=True)
     subprocess.run(['codesign', '-f', '-s', '-', os.path.join(pd, 'zetu-probe.dylib')], capture_output=True)
     json.dump({'id': 'zetu-probe', 'name': 'zetu probe (test)', 'version': '0.0.1', 'kind': 'code', 'api': 2, 'scope': 'client',
-               'game_builds': ['25846389'], 'platforms': {'mac-arm64': {'entry': 'zetu-probe.dylib'}}}, open(os.path.join(pd, 'mod.json'), 'w'), indent=1)
+               'game_builds': ['25846389', '27316807'], 'platforms': {'mac-arm64': {'entry': 'zetu-probe.dylib'}}}, open(os.path.join(pd, 'mod.json'), 'w'), indent=1)
     en = ['multiplayer', 'zetu-suite', 'zetu-probe']
     prof = os.path.join(out, 'profile.json')
     json.dump({'enabled': en, 'order': en, 'settings': {'zetu-suite': {'max_units': mx}}}, open(prof, 'w'))
