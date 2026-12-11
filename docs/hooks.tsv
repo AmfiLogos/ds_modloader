@@ -9,8 +9,8 @@ loader	detour	Refactor.UI.UI_Base$$Activate	0xf5aaa0	0xc6e930	always	loader even
 loader	detour	Refactor.UI.UI_Base$$Deactivate	0xf5aaac	0xc6e950	always	loader events UI_Base.Deactivate	ds_modloader:loader/src/dsl_events.c
 loader	detour	Refactor.UI.UI_Base$$InitOnCreateUI	0xf5aa20	0xc6e970	always	loader events UI_Base.InitOnCreateUI	ds_modloader:loader/src/dsl_events.c
 loader	detour	UnityEngine.AssetBundle$$LoadFromFileAsync	0x50661bc	0x38e11b0	fast boot on (platform default; DSL_FB_CRC / DSL_FASTBOOT)	loader fastboot AssetBundle.LoadFromFileAsync	ds_modloader:loader/src/dsl_fastboot.c
-loader	detour	export il2cpp_init	0x6f8a6c	0x49dac0	always (the loader's start: dsl_plugin_init runs after il2cpp_init)	loader il2cpp_init	ds_modloader:loader/src/dsl_main.c
-loader	detour	export il2cpp_init_utf16	0x6f8aa0	0x49daf0	always (the loader's start)	loader il2cpp_init_utf16	ds_modloader:loader/src/dsl_main.c
+loader	detour	export il2cpp_init	0x731494	0x49dac0	always (the loader's start: dsl_plugin_init runs after il2cpp_init)	loader il2cpp_init	ds_modloader:loader/src/dsl_main.c
+loader	detour	export il2cpp_init_utf16	0x7314c8	0x49daf0	always (the loader's start)	loader il2cpp_init_utf16	ds_modloader:loader/src/dsl_main.c
 loader	detour	Refactor.UI.SaveLoadPresenter$$ClickLoadButton	0xf6f778	0xc81f30	always	loader rows SaveLoadPresenter.ClickLoadButton	ds_modloader:loader/src/dsl_rows.c
 loader	detour	Refactor.UI.SaveLoadPresenter$$ClickRemoveButton	0xf6ffd4	0xc82450	always	loader rows SaveLoadPresenter.ClickRemoveButton	ds_modloader:loader/src/dsl_rows.c
 loader	detour	Refactor.UI.SaveLoadPresenter$$OpenLoad	0xf6e4f8	0xc83160	always	loader rows SaveLoadPresenter.OpenLoad	ds_modloader:loader/src/dsl_rows.c
@@ -336,6 +336,7 @@ zetu-suite	detour	Refactor.UI.EntitySkillUIPresenter$$RefreshSelectedEntityUI	0x
 zetu-suite	detour	Refactor.UI.EntityStatusUI$$Init	0xebecd0	0xbc4780	setting max_units not 4 (default 4: not installed)	zetu-suite EntityStatusUI.Init	ds_modloader:loader/modules/zetu-suite/zetu_ui.c
 zetu-suite	detour	Refactor.UI.EntityStatusUIPresenter$$RefreshSelectedEntityUI	0xebf528	0xbc3620	setting max_units not 4 (default 4: not installed)	zetu-suite EntityStatusUIPresenter.RefreshSelectedEntityUI	ds_modloader:loader/modules/zetu-suite/zetu_ui.c
 zetu-suite	detour	Refactor.UI.ExpeditionPlanView$$Init	0xee0708	0xbeb980	setting max_units not 4 (default 4: not installed)	zetu-suite ExpeditionPlanView.Init	ds_modloader:loader/modules/zetu-suite/zetu_ui.c
+zetu-suite	detour	Refactor.UI.ExpeditionPlanView$$SetUnits	0xee16f0	0xbeca20	setting max_units not 4 (default 4: not installed)	zetu-suite ExpeditionPlanView.SetUnits	ds_modloader:loader/modules/zetu-suite/zetu_ui.c
 zetu-suite	detour	Refactor.UI.SubUI_ExpeditionPlanLowerPanel$$OnSetUnit	0xef2284	0xc011a0	setting max_units not 4 (default 4: not installed)	zetu-suite SubUI_ExpeditionPlanLowerPanel.OnSetUnit	ds_modloader:loader/modules/zetu-suite/zetu_ui.c
 sound-fix	detour	Refactor.Setting.SoundSetting$$SetSoundMute	0x89d430	0x620fb0	always (mod enabled)	sound-fix SoundSetting.SetSoundMute	ds_modloader:loader/modules/sound-fix/sound_fix.c
 sound-fix	detour	Refactor.Setting.SoundSetting$$SetSoundVolume	0x89d23c	0x621140	always (mod enabled)	sound-fix SoundSetting.SetSoundVolume	ds_modloader:loader/modules/sound-fix/sound_fix.c

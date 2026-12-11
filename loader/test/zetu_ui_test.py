@@ -290,7 +290,7 @@ def run(out):
         L = dlog()
         S['fit_' + n] = [l.split('] ', 1)[-1] for l in L[mark:].splitlines() if view + ': ' in l and 'units shown' in l][-1:]
         check(f'5: {n} window: 8 panels (4 stock + 4 copies)', re.search(view + r': 8 panels \(4 stock \+ 4 copies\)', L), [l for l in L.splitlines() if view in l][-3:])
-        geo(f'{n} window, 8 selected', rects(), {'inventory': 'inv'}.get(n, n), 8, ('alert', 'clock'))
+        geo(f'{n} window, 8 selected', rects(), {'inventory': 'inv'}.get(n, n), 8, ('alert', 'clock', 'combatlog'))
         log('probe', probe('toggle %d' % t)); time.sleep(1)
     P = plog()[p0:]
     exc = [l for l in P.splitlines() if 'Exception' in l]

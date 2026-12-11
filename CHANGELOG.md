@@ -4,6 +4,11 @@ What changed in each version, newest first. Downloads: the GitHub releases of th
 
 ## Dungeon Settlers Modded (kit)
 
+### 0.1.35 (2026-12-11)
+
+- ZET-U Mod Suite 0.1.5: fixed the Expedition Plan member count header showing `(8/4)` instead of `(8/8)` on Update 4 Beta (`DS_B.0.4.38`), and kept 5-to-8-unit Inventory, Status, and Skill panels clear of Update 4's new Combat Log panel and right-side quest list.
+- Multi-unit view 0.1.3: switched HUD view lookups to the loader's cached view lookup service so selecting multiple units triggers zero scene searches.
+
 ### 0.1.34 (2026-12-11)
 
 - Mac: adds support for Update 4 Beta (DS_B.0.4.38, Steam build 27316807) while keeping full support for DS_B.0.4.29 (build 25846389).
@@ -426,6 +431,11 @@ Fixes:
 
 ## ZET-U Mod Suite (zetu-suite)
 
+### 0.1.5 (2026-12-11)
+
+- Fixed the Expedition Plan member count header showing `(8/4)` instead of `(8/8)` on Update 4 Beta (`DS_B.0.4.38`, arm64).
+- Kept 5-to-8-unit Inventory, Status, and Skill windows clear of Update 4's new Combat Log panel, Filter tab, and right-side quest list.
+
 ### 0.1.4 (2026-12-11)
 
 - Mac: verified and enabled for Update 4 Beta (DS_B.0.4.38, build 27316807) alongside DS_B.0.4.29 (build 25846389).
@@ -462,6 +472,10 @@ Fixes:
 - First release: the Volume sliders and Mute buttons of the Sound settings change the sound at once, at the title screen and in a world.
 
 ## Multi-unit view (multi-bar)
+
+### 0.1.3 (2026-12-11)
+
+- Switched HUD view lookups to the loader's cached view lookup service (`dsl_view_find`), eliminating scene-search bursts when selecting multiple units.
 
 ### 0.1.2 (2026-12-11)
 

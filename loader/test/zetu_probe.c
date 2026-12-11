@@ -190,6 +190,15 @@ static void do_rects(void) {
     }
     Obj al = live("Refactor.UI", "AlertUIView");
     put_array("alert", al, "AlertUIView", "_orderedElements", 1);
+    Obj cl = live("Refactor.UI", "CombatLogUIView");
+    if (cl) {
+        int32_t ob = fofs("Refactor.UI", "CombatLogUIView", "_logBox"), of = fofs("Refactor.UI", "CombatLogUIView", "_filterTab");
+        void *m_gt = msig(H->find_class("UnityEngine", "GameObject"), "get_transform", 0);
+        if (m_gt) {
+            if (ob >= 0) { Obj g = AT(cl, ob, Obj); if (g && MC(m_inh, uint8_t, Obj)(g, m_inh)) put_rect("combatlog", 0, MC(m_gt, Obj, Obj)(g, m_gt), cl); }
+            if (of >= 0) { Obj g = AT(cl, of, Obj); if (g && MC(m_inh, uint8_t, Obj)(g, m_inh)) put_rect("combatlog", 1, MC(m_gt, Obj, Obj)(g, m_gt), cl); }
+        }
+    }
     Obj ci = live("Refactor.UI", "CampaignInfoView");
     if (ci) {
         void *mf = msig(H->find_class("UnityEngine", "Transform"), "Find", 1);

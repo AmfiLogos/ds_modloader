@@ -192,7 +192,7 @@
    "method": "export il2cpp_init",
    "platforms": {
     "mac-arm64": {
-     "rva": "0x6f8a6c",
+     "rva": "0x731494",
      "export": "il2cpp_init"
     },
     "win-x64": {
@@ -211,7 +211,7 @@
    "method": "export il2cpp_init_utf16",
    "platforms": {
     "mac-arm64": {
-     "rva": "0x6f8aa0",
+     "rva": "0x7314c8",
      "export": "il2cpp_init_utf16"
     },
     "win-x64": {
@@ -6628,6 +6628,23 @@
   {
    "owner": "zetu-suite",
    "kind": "detour",
+   "method": "Refactor.UI.ExpeditionPlanView$$SetUnits",
+   "platforms": {
+    "mac-arm64": {
+     "rva": "0xee16f0"
+    },
+    "win-x64": {
+     "rva": "0xbeca20"
+    }
+   },
+   "active": "setting max_units not 4 (default 4: not installed)",
+   "label": "zetu-suite ExpeditionPlanView.SetUnits",
+   "source": "ds_modloader:loader/modules/zetu-suite/zetu_ui.c",
+   "key": "zetu-suite|zetu_ui.c|my_plan_setunits|"
+  },
+  {
+   "owner": "zetu-suite",
+   "kind": "detour",
    "method": "Refactor.UI.SubUI_ExpeditionPlanLowerPanel$$OnSetUnit",
    "platforms": {
     "mac-arm64": {
@@ -6640,7 +6657,7 @@
    "active": "setting max_units not 4 (default 4: not installed)",
    "label": "zetu-suite SubUI_ExpeditionPlanLowerPanel.OnSetUnit",
    "source": "ds_modloader:loader/modules/zetu-suite/zetu_ui.c",
-   "key": "zetu-suite|zetu_ui.c|my_lower_setunit|"
+   "key": "zetu-suite|zetu_ui.c|my_on_set_unit|"
   },
   {
    "owner": "sound-fix",

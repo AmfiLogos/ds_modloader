@@ -228,7 +228,13 @@ static void rt_anchor(Obj rt, float x0, float y0, float x1, float y1, float px, 
 }
 static Rect rt_rect(Obj rt) { return u_alive(rt) ? MC(M.rt_rect, Rect, Obj, void *)(rt, M.rt_rect) : (Rect){ 0, 0, 0, 0 }; }
 static Obj get_comp(Obj c, void *k) { return u_alive(c) && k ? MC(M.comp_get, Obj, Obj, Obj, void *)(c, type_of(k), M.comp_get) : NULL; }
-static Obj find_any(void *k) { return k ? MC(M.obj_find, Obj, Obj, int32_t, void *)(type_of(k), E.find_inactive_incl, M.obj_find) : NULL; }
+static Obj find_any_flags(void *k, int flags) {
+    if (!k) return NULL;
+    if (H->api_version >= 3 && H->ui && DSL_UI_HAS(H->ui, view_find))
+        return dsl_view_find(H->ui, k, flags);
+    return MC(M.obj_find, Obj, Obj, int32_t, void *)(type_of(k), E.find_inactive_incl, M.obj_find);
+}
+static Obj find_any(void *k) { return find_any_flags(k, DSL_VIEW_INACTIVE | DSL_VIEW_WORLD); }
 static void set_name(Obj o, const char *n) { if (u_alive(o)) MC(M.obj_set_name, void, Obj, Obj, void *)(o, str(n), M.obj_set_name); }
 static void img_sprite(Obj img, Obj spr) { if (u_alive(img)) MC(M.img_sprite, void, Obj, Obj, void *)(img, spr, M.img_sprite); }
 static void img_fill(Obj img, float v) { if (u_alive(img)) MC(M.img_fill, void, Obj, float, void *)(img, v, M.img_fill); }
@@ -378,7 +384,7 @@ static CardStatus g_cs[MAXB];
 static uintptr_t h_parts;
 static Obj parts_get(void) {
     Obj v = gc_get(h_parts);
-    if (!u_alive(v)) { v = find_any(K.parts); set_handle(&h_parts, v); }
+    if (!u_alive(v)) { v = find_any_flags(K.parts, DSL_VIEW_INACTIVE | DSL_VIEW_WORLD | DSL_VIEW_NOW); set_handle(&h_parts, v); }
     return u_alive(v) ? v : NULL;
 }
 static void make_status(int k, Obj panelTr) {

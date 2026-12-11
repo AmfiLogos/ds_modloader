@@ -20,7 +20,7 @@ Real breaks the run catches:
 import json, os, re, shutil, subprocess, sys, time
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
 import lrig as r
-X = 'W'; I = r.idir(X)
+X = os.environ.get('MB_COPY', 'W'); I = r.idir(X)
 LB = os.path.dirname(HERE)
 H = os.path.expanduser('~')
 DS_BUILD = os.environ.get('DS_BUILD') or (open(os.path.join(I, '.build')).read().strip() if os.path.exists(os.path.join(I, '.build')) else '25846389')
@@ -260,6 +260,8 @@ def flow():
     other = [e for e in S['exceptions'] if not (stock_env and e[1] == env)]
     log('exceptions: %d, from %s: %d (stock key gave it too: %s)' % (len(S['exceptions']), env, len(S['exceptions']) - len(other), stock_env))
     check('no exception in player.log (except the one the stock key gives in a hidden copy)', not other, other[:4])
+    sr = [l for l in dlog().splitlines() if 'SCAN-RULE multi-bar ' in l]
+    check('no SCAN-RULE line for multi-bar in dsload.log', not sr, sr[:3])
     return S
 
 

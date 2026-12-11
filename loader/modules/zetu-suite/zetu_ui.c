@@ -13,9 +13,9 @@
 //   - region step, the selected units' portraits: SubUI_SelectRegionUI._bottomtransferUnitImages and
 //     _bottomtransferUnitSelectedOutlines (List<Image>), same time;
 //   - region step, the count "Expedition Members (n/4)": the "/4" is a literal of SubUI_SelectRegionUI.SetUnit (and
-//     " (0/4)" of InitOnActivate; the multiplayer module hooks both), and every call of SetUnit is followed by
-//     SubUI_ExpeditionPlanLowerPanel.OnSetUnit (InitOnActivate too, before its SetUnit), so the text is rewritten
-//     to "/N" after that;
+//     " (0/4)" of InitOnActivate; the multiplayer module hooks both). Hooking ExpeditionPlanView.SetUnits(List<Guid>)
+//     runs right after SetUnit (and works on arm64 builds where SubUI_ExpeditionPlanLowerPanel.OnSetUnit is inlined),
+//     so the text is rewritten to "/N" after that;
 //   - result screen: DungeonResultView._portraitUIList (List<SubUI_DungeonResultPortrait>), before SetPlayerData; with
 //     5..8 units the portraits go in two lines (4 + the rest, centred) at the stock size and the window grows by one
 //     line (its top part moves up and its bottom part down by half a line each).
@@ -423,7 +423,9 @@ static void my_plan_init(ZObj view, ZObj a, ZObj b, ZObj c, ZObj d, ZObj e, ZObj
     o_plan_init(view, a, b, c, d, e, f, g, h, mi);
 }
 
-/* "(n/4)" -> "(n/N)" in the count text of the region step, after every SetUnit (LowerPanel.OnSetUnit follows each) */
+/* "(n/4)" -> "(n/N)" in the count text of the region step. Build 25846389 inlines ExpeditionPlanView.SetUnits into its
+   callers while keeping SubUI_ExpeditionPlanLowerPanel.OnSetUnit out-of-line; build 27316807 inlines OnSetUnit into
+   SetUnits while keeping SetUnits out-of-line. Hooking both with a re-entrancy guard handles every build cleanly. */
 static void fix_count_text(void) {
     ZObj (*hget)(uintptr_t) = H->il2cpp_fn("il2cpp_gchandle_get_target");
     ZObj tx = s_sel_h && hget ? hget(s_sel_h) : NULL;
@@ -445,10 +447,22 @@ static void fix_count_text(void) {
         }
     static int miss; if (miss++ < 3) H->log(ME, "count text: no \"/%d)\" in it (%d chars)", party_stock, n);
 }
-static void (*o_lower_setunit)(ZObj, int32_t, const void *);
-static void my_lower_setunit(ZObj lower, int32_t count, const void *mi) {
-    o_lower_setunit(lower, count, mi);
+static int s_in_setunits;
+static void (*o_on_set_unit)(ZObj, int32_t, const void *);
+static void my_on_set_unit(ZObj lower, int32_t count, const void *mi) {
+    o_on_set_unit(lower, count, mi);
+    if (!s_in_setunits) {
+        fix_count_text();
+        static int said; if (said++ < 40) H->log(ME, "expedition: %d selected", count);
+    }
+}
+static void (*o_plan_setunits)(ZObj, ZObj, const void *);
+static void my_plan_setunits(ZObj view, ZObj units, const void *mi) {
+    s_in_setunits++;
+    o_plan_setunits(view, units, mi);
+    s_in_setunits--;
     fix_count_text();
+    int count = list_count(units);
     static int said; if (said++ < 40) H->log(ME, "expedition: %d selected", count);
 }
 /* ------------------------------------------------------------------------------------------------ result screen */
@@ -555,7 +569,9 @@ static zwin zw[3] = { { .view = "EntityInventoryUI", .panel = "EntityInventoryPa
                       { .view = "EntityStatusUI", .panel = "EntityStatusPanelUI" },
                       { .view = "EntitySkillUI", .panel = "EntitySkillPanelUI" } };
 static void *zk_v3, *zm_corners, *zm_lossy, *zm_screen_w, *zm_screen_h, *zk_hlg, *zk_alert_view, *zk_info_view, *zk_summary_view;
-static uintptr_t zh_alert, zh_clock, zh_card;                   /* the alert rows' column, the pause / speed row, the unit card */
+static void *zk_combatlog_view, *zk_quest_view, *zm_go_tr, *zm_go_inh;
+static int32_t zf_clog_box = -1, zf_clog_filter = -1, zf_quest_rect = -1, zf_quest_gen = -1;
+static uintptr_t zh_alert, zh_clock, zh_card, zh_clog, zh_quest;  /* alerts, pause/speed row, unit card, combat log, quests */
 static void z_corners(ZObj rt, ZV3 out[4]) {                   /* world corners = screen pixels (overlay canvas) */
     ZObj a = ZI.array_new(zk_v3, 4);
     ZCALL(zm_corners, void, ZObj, ZObj)(rt, a, zm_corners);
@@ -599,6 +615,18 @@ static ZObj hud_part(uintptr_t *h, void *k, const char *path) {
     }
     return t && z_active(t) ? t : NULL;
 }
+static ZObj hud_view(uintptr_t *h, void *k) {
+    if (!k) return NULL;
+    ZObj v = zh_get(*h);
+    if (!v) { v = z_find_live(k); zh_set(h, v); }
+    return v && z_active(v) ? v : NULL;
+}
+static int z_go_active_inh(ZObj go) {
+    return z_alive(go) && zm_go_inh && ZCALL(zm_go_inh, uint8_t, ZObj)(go, zm_go_inh);
+}
+static ZObj z_go_tr(ZObj go) {
+    return z_alive(go) && zm_go_tr ? ZCALL(zm_go_tr, ZObj, ZObj)(go, zm_go_tr) : NULL;
+}
 static void fit_window(int w) {
     zwin *z = &zw[w];
     ZObj (*hget)(uintptr_t) = H->il2cpp_fn("il2cpp_gchandle_get_target");
@@ -631,6 +659,30 @@ static void fit_window(int w) {
         ZObj al = hud_part(&zh_alert, zk_alert_view, "ViewPort/AlertContent"), ck = hud_part(&zh_clock, zk_info_view, "SubUI_CampaignClockUI");
         ZV3 c[4];
         if (al) { z_corners(al, c); if (c[0].x - margin < right) { right = c[0].x - margin; snprintf(why, sizeof why, ", left of the alerts"); } }
+        ZObj cl = hud_view(&zh_clog, zk_combatlog_view);
+        if (cl) {
+            ZObj gos[2] = { zf_clog_box >= 0 ? ZAT(cl, zf_clog_box, ZObj) : NULL, zf_clog_filter >= 0 ? ZAT(cl, zf_clog_filter, ZObj) : NULL };
+            int clamped = 0;
+            for (int i = 0; i < 2; i++) {
+                if (!z_go_active_inh(gos[i])) continue;
+                ZObj tr = z_go_tr(gos[i]);
+                if (!tr || !z_isa(tr, zk_rect)) continue;
+                z_corners(tr, c);
+                if (c[2].x - c[0].x > 4 && c[0].x > sw * 0.4f && c[0].x - margin < right) { right = c[0].x - margin; clamped = 1; }
+            }
+            if (clamped) strncat(why, ", left of the combat log", sizeof why - strlen(why) - 1);
+        }
+        ZObj qv = hud_view(&zh_quest, zk_quest_view);
+        if (qv && zf_quest_rect >= 0 && zf_quest_gen >= 0 && list_count(ZAT(qv, zf_quest_gen, ZObj)) > 0) {
+            ZObj qr = ZAT(qv, zf_quest_rect, ZObj);
+            if (qr && z_isa(qr, zk_rect)) {
+                z_corners(qr, c);
+                if (c[2].x - c[0].x > 4 && c[0].x > sw * 0.5f && c[0].x - margin < right) {
+                    right = c[0].x - margin;
+                    strncat(why, ", left of the quests", sizeof why - strlen(why) - 1);
+                }
+            }
+        }
         if (ck) { z_corners(ck, c); if (top > c[0].y - 2) { top = c[0].y - 2; strncat(why, ", under the pause / speed row", sizeof why - strlen(why) - 1); } }
         float s1 = (right - tl_x) / w1, sh1 = (top - bottom) / ph;
         if (sh1 < s1) s1 = sh1;
@@ -641,8 +693,12 @@ static void fit_window(int w) {
         ZObj cd = hud_part(&zh_card, zk_summary_view, "Panel");
         float lc = 0, sc2 = 0;                                  /* beside the unit card */
         if (cd) { z_corners(cd, c); lc = c[2].x + margin; sc2 = (right - lc) / w2; if (sh2 < sc2) sc2 = sh2; if (sc2 > 1) sc2 = 1; }
+        float ps0 = ZCALL(zm_lossy, ZV3, ZObj)(z_parent(row), zm_lossy).x;
+        float sh0 = (float)((int32_t (*)(const void *))*(void **)zm_screen_h)(zm_screen_h);
+        float uim = (sh0 > 0 && ps0 > 0) ? ps0 / (sh0 / 1080.0f) : 1.0f;
+        if (uim < 1.0f) uim = 1.0f;
         if (s1 >= UW_ONE_ROW_MIN || (s1 >= s2 && s1 >= sc2)) s = s1;
-        else if (cd && sc2 >= UW_TWO_ROW_MIN) { s = sc2; rows = 2; cols = c2; tl_x = lc; strncat(why, ", right of the unit card", sizeof why - strlen(why) - 1); }
+        else if (cd && sc2 * uim >= UW_TWO_ROW_MIN) { s = sc2; rows = 2; cols = c2; tl_x = lc; strncat(why, ", right of the unit card", sizeof why - strlen(why) - 1); }
         else { s = s2; rows = 2; cols = c2; }
     }
     if (rows == 2) {                                            /* two rows: the layout group off, the panels placed here */
@@ -760,6 +816,19 @@ static int zetu_ui_init(void) {
     zk_hlg = H->find_class("UnityEngine.UI", "HorizontalLayoutGroup");
     zk_alert_view = H->find_class(ui, "AlertUIView"); zk_info_view = H->find_class(ui, "CampaignInfoView");   /* missing: no limit */
     zk_summary_view = H->find_class(ui, "EntitySummaryUIView");
+    zk_combatlog_view = H->find_class(ui, "CombatLogUIView");   /* 27316807+ only: NULL on 25846389 */
+    zk_quest_view = H->find_class(ui, "QuestUIView");
+    { void *k_go = H->find_class("UnityEngine", "GameObject");
+      zm_go_tr = zmi_sig(k_go, "get_transform", 0, NULL);
+      zm_go_inh = zmi_sig(k_go, "get_activeInHierarchy", 0, NULL); }
+    if (zk_combatlog_view) {
+        zf_clog_box = H->field_offset(zk_combatlog_view, "_logBox");
+        zf_clog_filter = H->field_offset(zk_combatlog_view, "_filterTab");
+    }
+    if (zk_quest_view) {
+        zf_quest_rect = H->field_offset(zk_quest_view, "_rect");
+        zf_quest_gen = H->field_offset(zk_quest_view, "_generated");
+    }
     for (int i = 0; i < 3; i++) {
         void *kv = H->find_class(ui, zw[i].view);
         zw[i].k_panel = H->find_class(ui, zw[i].panel);
@@ -777,7 +846,8 @@ static int zetu_ui_init(void) {
         || hook_named(ui, "EntitySkillUIPresenter", "RefreshSelectedEntityUI", 1, (void *)my_skill_refresh, (void **)&o_skill_refresh))
         return 26;
     if (hook_named(ui, "ExpeditionPlanView", "Init", 8, (void *)my_plan_init, (void **)&o_plan_init)
-        || hook_named(ui, "SubUI_ExpeditionPlanLowerPanel", "OnSetUnit", 1, (void *)my_lower_setunit, (void **)&o_lower_setunit)
+        || hook_named(ui, "ExpeditionPlanView", "SetUnits", 1, (void *)my_plan_setunits, (void **)&o_plan_setunits)
+        || hook_named(ui, "SubUI_ExpeditionPlanLowerPanel", "OnSetUnit", 1, (void *)my_on_set_unit, (void **)&o_on_set_unit)
         || hook_named(ui, "DungeonResultView", "SetPlayerData", 4, (void *)my_result_set, (void **)&o_result_set))
         return 23;
     H->log(ME, "expedition UI: %d unit panels, portraits and result portraits; count text /%d; unit windows %d panels", s_max_units, s_max_units, s_max_units);
