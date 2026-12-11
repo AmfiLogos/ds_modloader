@@ -49,17 +49,42 @@ nice -n 19 clang -arch arm64 $CF -D_DARWIN_C_SOURCE -dynamiclib -framework AppKi
   -install_name @rpath/multiplayer.dylib -Isdk -I$V/src -I$V/win/math -DDSMATH_DEFAULT_ON=1 \
   -o $M/multiplayer.dylib.tmp modules/multiplayer/mp_module.c $srcs $V/win/math/build/libdsmath_arm64.a -lz
 put $M/multiplayer.dylib
+MAC_ONLY_ON=0; [[ -n ${MAC_ONLY:-} && ${MAC_ONLY:-0} != 0 ]] && MAC_ONLY_ON=1
+if [[ -n ${MP_BUILDS:-} ]]; then
+  MBUILDS=(${=MP_BUILDS//,/ })
+else
+  MBUILDS=($(python3 -c 'import json,sys; print(" ".join(json.load(open(sys.argv[1])).get("game_builds") or ["25846389"]))' modules/multiplayer/mod.json))
+fi
 DR=${MP_DET_RANGES:-$MP_REPO/build/det_ranges.tsv}
 cp $DR $M/det_ranges.tsv.tmp; mv -f $M/det_ranges.tsv.tmp $M/det_ranges.tsv
+DR_DIR=${DR:h}
+for b in $MBUILDS; do
+  if [[ -f $DR_DIR/det_ranges_${b}.tsv ]]; then
+    cp $DR_DIR/det_ranges_${b}.tsv $M/det_ranges_${b}.tsv.tmp
+    mv -f $M/det_ranges_${b}.tsv.tmp $M/det_ranges_${b}.tsv
+  fi
+done
 cp modules/multiplayer/mod.json $M/mod.json
-if [[ -d $V/rva ]]; then mkdir -p $M/rva; cp $V/rva/*.tsv $M/rva/; fi       # address tables of other game versions (src/rig_rv.c)
+if [[ -d $V/rva ]]; then       # address tables of other game versions (src/rig_rv.c)
+  mkdir -p $M/rva
+  if (( MAC_ONLY_ON )); then rvas=($V/rva/*_mac*.tsv(N)); else rvas=($V/rva/*.tsv(N)); fi
+  (( ${#rvas} )) && cp $rvas $M/rva/
+fi
 print -r -- "$SHA" > $M/PINNED_COMMIT
 zsh modules/copy_lang.sh $MP_REPO $SHA $M                          # its translations (repo lang/*.json) when the pin has them
 # the hub / PvP map files next to the module, as modules/build_mods.sh puts them in what ships (ds_multiplayer maps/README.md:
 # not in git): without them every hub test on this build fails on "no map" (bringcards_pair through HM_BUILD, 2026-10-25)
-maps=(${MP_MAPS:-$MP_REPO/maps}/hub_*.json(N) ${MP_MAPS:-$MP_REPO/maps}/base_*.json(N))
-(( ${#maps} )) || echo "multiplayer: no map files in ${MP_MAPS:-$MP_REPO/maps}: hub tests on this build fail on \"no map\"" >&2
-for f in $maps; do cp $f $M/; done
+MAPS=${MP_MAPS:-$MP_REPO/maps}
+for b in $MBUILDS; do
+  for k in hub base; do
+    if [[ -f $MAPS/${k}_$b.json ]]; then
+      cp $MAPS/${k}_$b.json $M/${k}_$b.json.tmp
+      mv -f $M/${k}_$b.json.tmp $M/${k}_$b.json
+    else
+      echo "multiplayer: map file $MAPS/${k}_$b.json missing: hub tests on build $b fail on \"no map\"" >&2
+    fi
+  done
+done
 echo "built $M from ds_multiplayer $SHA (${#mpsrc} files)"
 # custom-modes: its own repo (github.com/AmfiLogos/ds_custommodes), ONE pinned commit (cm_pin.txt, or CM_PIN=<commit/tag>),
 # exported read-only into build/cmpin/<sha>/; headers from the multiplayer pin above (MP_SRC). CM_REPO = a local clone.
@@ -79,7 +104,8 @@ echo "built build/mods/custom-modes from ds_custommodes $CSHA"
 G=build/mods/gcd-cdr; mkdir -p $G/rva
 nice -n 19 clang -arch arm64 $CF -Isdk -dynamiclib -install_name @rpath/gcd-cdr.dylib -o $G/gcd-cdr.dylib.tmp modules/gcd-cdr/gcd_cdr.c
 put $G/gcd-cdr.dylib
-cp modules/gcd-cdr/mod.json $G/; cp modules/gcd-cdr/rva/*.tsv $G/rva/
+cp modules/gcd-cdr/mod.json $G/
+if (( MAC_ONLY_ON )); then cp modules/gcd-cdr/rva/*_mac*.tsv $G/rva/; else cp modules/gcd-cdr/rva/*.tsv $G/rva/; fi
 echo "built $G"
 
 # zetu-suite (ZET-U Mod Suite): one source, every hook by il2cpp name (no per-build table)
@@ -126,14 +152,39 @@ echo "built $LS"
 
 # hell-difficulty: code half + table half (hell_data.c rebuilds the Hell table bundle from the player's stock one and the
 # delta rva/<build>_mac_tables.dsdelta; without the delta the module turns Hell off). The delta is made from the stock
-# Mac table bundle (game file, read only; HELL_STOCK_MAC) by modules/hell-difficulty/tools/hell_delta.py, as build_mods.sh does.
+# Mac table bundle (game file, read only; HELL_STOCK_MAC / HELL_STOCK_MAC_<build> / HELL_STOCK_DIR) by
+# modules/hell-difficulty/tools/hell_delta.py, as build_mods.sh does.
 E=build/mods/hell-difficulty; mkdir -p $E/rva
 nice -n 19 clang -arch arm64 $CF -Isdk -dynamiclib -install_name @rpath/hell-difficulty.dylib -o $E/hell-difficulty.dylib.tmp modules/hell-difficulty/hell.c
 put $E/hell-difficulty.dylib
-cp modules/hell-difficulty/mod.json $E/; cp modules/hell-difficulty/rva/*.tsv $E/rva/
-HM=${HELL_STOCK_MAC:-$HOME/DungeonSettlers_HellDifficulty/b25846389/stock/table_assets_all_ee685f7db1494c1e6bf42e948951b8dc.bundle}
-if [[ -f $HM ]] && nice -n 19 /usr/local/bin/python3 modules/hell-difficulty/tools/hell_delta.py "$HM" $E/rva/25846389_mac_tables.dsdelta | tail -1; then :
-else echo "WARNING: no Hell table delta (stock Mac table bundle $HM missing): Hell stays off with this build" >&2; fi
+cp modules/hell-difficulty/mod.json $E/
+if (( MAC_ONLY_ON )); then cp modules/hell-difficulty/rva/*_mac*.tsv $E/rva/; else cp modules/hell-difficulty/rva/*.tsv $E/rva/; fi
+if [[ -n ${HELL_BUILDS:-} ]]; then
+  HBUILDS=(${=HELL_BUILDS//,/ })
+else
+  HBUILDS=($(python3 -c 'import json,sys; print(" ".join(json.load(open(sys.argv[1])).get("game_builds") or ["25846389"]))' modules/hell-difficulty/mod.json))
+fi
+hell_stock_mac() {   # build
+  local b=$1 p="" v="HELL_STOCK_MAC_${1}" root cands
+  p=${(P)v}
+  if [[ -z $p && ( $b == 25846389 || ${#HBUILDS} -eq 1 ) ]]; then p=${HELL_STOCK_MAC:-}; fi
+  if [[ -z $p ]]; then
+    root=${HELL_STOCK_DIR:-$HOME/DungeonSettlers_HellDifficulty}
+    if [[ $b == 25846389 ]]; then
+      p="$root/b25846389/stock/table_assets_all_ee685f7db1494c1e6bf42e948951b8dc.bundle"
+    else
+      cands=("$root/b${b}/stock/mac"/table_assets_all_*.bundle(N))
+      (( ! ${#cands} )) && cands=("$root/b${b}/stock"/table_assets_all_*.bundle(N))
+      (( ${#cands} )) && p=$cands[1]
+    fi
+  fi
+  print -r -- "$p"
+}
+for b in $HBUILDS; do
+  HM=$(hell_stock_mac $b)
+  if [[ -n $HM && -f $HM ]] && nice -n 19 /usr/local/bin/python3 modules/hell-difficulty/tools/hell_delta.py "$HM" $E/rva/${b}_mac_tables.dsdelta | tail -1; then :
+  else echo "WARNING: no Hell table delta for build $b (stock Mac table bundle ${HM:-<none>} missing): Hell stays off on build $b" >&2; fi
+done
 echo "built $E"
 
 # floor-logger (API 1, unchanged binary)

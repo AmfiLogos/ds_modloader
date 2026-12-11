@@ -29,16 +29,20 @@ if ! (cd $T/$P/DsmpBridge && nice -n 19 $DN build -c Release -o $B > $BL 2>&1); 
 fi
 [[ -f $B/DsmpBridge.dll ]] || { echo "dsmp-bridge: build failed (no DsmpBridge.dll)" >&2; exit 1; }
 VER=$(sed -n 's:.*<Version>\(.*\)</Version>.*:\1:p' $T/$P/DsmpBridge/DsmpBridge.csproj | head -1)
-for s in mac win; do
+MAC_ONLY_ON=0; [[ -n ${MAC_ONLY:-} && ${MAC_ONLY:-0} != 0 ]] && MAC_ONLY_ON=1
+SIDES=(mac win); (( MAC_ONLY_ON )) && SIDES=(mac)
+for s in $SIDES; do
   [[ -d $OUT/$s/dsmp-bridge ]] && { mkdir -p $OUT/old; mv $OUT/$s/dsmp-bridge $OUT/old/dsmp-bridge-$s-$(date +%Y%m%d-%H%M%S); }
   mkdir -p $OUT/$s/dsmp-bridge; cp $B/DsmpBridge.dll $OUT/$s/dsmp-bridge/
 done
-python3 - $MD/dsmp-bridge/mod.json $OUT "$VER" <<'PY'
-import hashlib, json, sys
+MAC_ONLY=${MAC_ONLY:-} python3 - $MD/dsmp-bridge/mod.json $OUT "$VER" <<'PY'
+import hashlib, json, os, sys
 src, out, ver = sys.argv[1:4]
+mac_only = os.environ.get("MAC_ONLY", "") not in ("", "0")
+sides = ("mac",) if mac_only else ("mac", "win")
 m = json.load(open(src, encoding="utf-8")); m["version"] = ver
 m["platforms"] = {"any": {"files": {"DsmpBridge.dll": hashlib.sha256(open(f"{out}/mac/dsmp-bridge/DsmpBridge.dll", "rb").read()).hexdigest()}}}
 t = json.dumps(m, indent=1, ensure_ascii=False) + "\n"
-for s in ("mac", "win"): open(f"{out}/{s}/dsmp-bridge/mod.json", "w", encoding="utf-8").write(t)
+for s in sides: open(f"{out}/{s}/dsmp-bridge/mod.json", "w", encoding="utf-8").write(t)
 PY
 echo "built dsmp-bridge $VER (any: DsmpBridge.dll $(shasum -a 256 $OUT/mac/dsmp-bridge/DsmpBridge.dll | cut -c1-12)) from ${SHA:0:7}"

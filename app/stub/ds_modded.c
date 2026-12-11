@@ -58,6 +58,7 @@ static void logf_(const char *fmt, ...) {
 
 /* the loader's auto-update parts built into this stub (they log through dsl_log) */
 #include "../../loader/src/dsl_internal.h"
+#include "../../loader/src/dsl_builds.h"       /* DSL_BUILDS: game builds supported by this kit */
 #include "../../loader/src/dsl_bie_cfg.h"      /* BepInEx.cfg: no BepInEx console */
 #include "../../loader/src/dsl_deps.h"         /* mod.json requires / optional / conflicts: the loader's rule */
 void dsl_log(const char *fmt, ...) {
@@ -453,10 +454,228 @@ static void copy_json_write(const char *cj, const char *build, const char *play,
     if (write_atomic(cj, txt) != 0) logf_("cannot write %s (%s)", cj, strerror(errno));
 }
 
+/* Minimal Valve KeyValues (acf / vdf) token reader (same grammar as core/src/steam.rs):
+   returns '"' (string copied to out), '{', '}', 0 (EOF), or -1 (syntax error). */
+static int vdf_tok(const char **pp, char *out, size_t cap) {
+    const char *p = *pp;
+    for (;;) {
+        while (*p == ' ' || *p == '\t' || *p == '\r' || *p == '\n') p++;
+        if (p[0] == '/' && p[1] == '/') { while (*p && *p != '\n') p++; continue; }
+        break;
+    }
+    if (!*p) { *pp = p; return 0; }
+    if (*p == '{' || *p == '}') { *pp = p + 1; return *p; }
+    if (*p != '"') { *pp = p; return -1; }
+    p++;
+    size_t n = 0;
+    while (*p && *p != '"') {
+        char c = *p++;
+        if (c == '\\') {
+            if (!*p) { *pp = p; return -1; }
+            char e = *p++;
+            c = e == 'n' ? '\n' : e == 't' ? '\t' : e;
+        }
+        if (out && cap && n + 1 < cap) out[n++] = c;
+    }
+    if (*p != '"') { *pp = p; return -1; }
+    if (out && cap) out[n] = 0;
+    *pp = p + 1;
+    return '"';
+}
+static int vdf_skip_obj(const char **pp) {
+    char tmp[64]; int depth = 1;
+    while (depth > 0) {
+        int t = vdf_tok(pp, tmp, sizeof tmp);
+        if (t <= 0) return -1;
+        if (t == '{') depth++;
+        else if (t == '}') depth--;
+    }
+    return 0;
+}
+/* Read Steam's appmanifest_2798330.acf in one Steam library folder (read only).
+   Returns: 1 = installed & ready (StateFlags == 4, not staging an update; buildid in out),
+            0 = not installed in this library (try other libraries),
+           -1 = installed here, but Steam is updating/staging or manifest lacks a ready state. */
+static int steam_read_acf(const char *lib, char *out, size_t cap) {
+    char p[PATH_MAX]; snprintf(p, sizeof p, "%s/steamapps/appmanifest_2798330.acf", lib);
+    char *txt = slurp(p); if (!txt) return 0;
+    const char *cur = txt;
+    char k[256], v[PATH_MAX];
+    char bid[128] = "", flags[32] = "", target[128] = "", instdir[256] = "Dungeon Settlers";
+    int in_app = 0, bad = 0;
+    for (;;) {
+        int t = vdf_tok(&cur, k, sizeof k);
+        if (t == 0) break;
+        if (t != '"') { bad = 1; break; }
+        int nt = vdf_tok(&cur, v, sizeof v);
+        if (nt == '{') {
+            if (!strcmp(k, "AppState")) {
+                in_app = 1;
+                for (;;) {
+                    int tk = vdf_tok(&cur, k, sizeof k);
+                    if (tk == '}') break;
+                    if (tk != '"') { bad = 1; break; }
+                    int tv = vdf_tok(&cur, v, sizeof v);
+                    if (tv == '{') { if (vdf_skip_obj(&cur) != 0) { bad = 1; break; } }
+                    else if (tv == '"') {
+                        if (!strcmp(k, "buildid")) snprintf(bid, sizeof bid, "%s", v);
+                        else if (!strcmp(k, "StateFlags")) snprintf(flags, sizeof flags, "%s", v);
+                        else if (!strcmp(k, "TargetBuildID")) snprintf(target, sizeof target, "%s", v);
+                        else if (!strcmp(k, "installdir") && *v) snprintf(instdir, sizeof instdir, "%s", v);
+                    } else { bad = 1; break; }
+                }
+                break;
+            } else if (vdf_skip_obj(&cur) != 0) { bad = 1; break; }
+        } else if (nt != '"') { bad = 1; break; }
+    }
+    free(txt);
+    if (bad || !in_app) return 0;
+    if (!instdir[0] || strstr(instdir, "..") || strchr(instdir, '/')) return 0;
+    char gapp[PATH_MAX]; snprintf(gapp, sizeof gapp, "%s/steamapps/common/%s/DungeonSettlers.app", lib, instdir);
+    if (!exists(gapp)) return 0;
+    int staging = target[0] && strcmp(target, "0") != 0 && strcmp(target, bid) != 0;
+    if (!bid[0] || strcmp(flags, "4") != 0 || staging) {
+        logf_("copy: Steam manifest %s not ready (StateFlags=%s, buildid=%s, TargetBuildID=%s)",
+              p, flags[0] ? flags : "?", bid[0] ? bid : "?", target[0] ? target : "?");
+        return -1;
+    }
+    snprintf(out, cap, "%s", bid);
+    return 1;
+}
+/* Steam's installed ready buildid (main library first, then steamapps/libraryfolders.vdf). 1 = ready, 0 = none/updating. */
+static int steam_ready_build(char *out, size_t cap) {
+    char root[PATH_MAX]; snprintf(root, sizeof root, "%s/Library/Application Support/Steam", home);
+    int r = steam_read_acf(root, out, cap);
+    if (r != 0) return r > 0;
+    char vdf[PATH_MAX]; snprintf(vdf, sizeof vdf, "%s/steamapps/libraryfolders.vdf", root);
+    char *txt = slurp(vdf); if (!txt) return 0;
+    const char *cur = txt;
+    char k[256], v[PATH_MAX];
+    int found = 0;
+    for (;;) {
+        int t = vdf_tok(&cur, k, sizeof k);
+        if (t <= 0) break;
+        if (t != '"') break;
+        int nt = vdf_tok(&cur, v, sizeof v);
+        if (nt == '{' && !strcmp(k, "libraryfolders")) {
+            for (;;) {
+                int tk = vdf_tok(&cur, k, sizeof k);
+                if (tk != '"') break;
+                int tv = vdf_tok(&cur, v, sizeof v);
+                if (tv != '{') { if (tv != '"') break; continue; }
+                char lpath[PATH_MAX] = "";
+                for (;;) {
+                    int ek = vdf_tok(&cur, k, sizeof k);
+                    if (ek == '}') break;
+                    if (ek != '"') { found = -1; break; }
+                    int ev = vdf_tok(&cur, v, sizeof v);
+                    if (ev == '{') { if (vdf_skip_obj(&cur) != 0) { found = -1; break; } }
+                    else if (ev == '"') { if (!strcmp(k, "path")) snprintf(lpath, sizeof lpath, "%s", v); }
+                    else { found = -1; break; }
+                }
+                if (found < 0) break;
+                if (lpath[0] && strcmp(lpath, root) != 0) {
+                    r = steam_read_acf(lpath, out, cap);
+                    if (r != 0) { found = r; break; }
+                }
+            }
+            break;
+        } else if (nt == '{') {
+            if (vdf_skip_obj(&cur) != 0) break;
+        } else if (nt != '"') break;
+    }
+    free(txt);
+    return found > 0;
+}
+
+static int kit_supports_build(const char *build) {
+    if (!build || !*build) return 0;
+    for (size_t i = 0; i < sizeof DSL_BUILDS / sizeof DSL_BUILDS[0]; i++)
+        if (DSL_BUILDS[i].build && !strcmp(DSL_BUILDS[i].build, build)) return 1;
+    return 0;
+}
+static int jstr_in(const JNode *arr, const char *s) {
+    if (!arr) return -1;
+    if (arr->t == JN_STR) return !strcmp(arr->str, s) || !strcmp(arr->str, "*");
+    if (arr->t != JN_ARR) return -1;
+    for (JNode *c = arr->child; c; c = c->next)
+        if (c->t == JN_STR && (!strcmp(c->str, s) || !strcmp(c->str, "*"))) return 1;
+    return 0;
+}
+static int default_off(const char *j);
+/* Same build rule as the loader (loader/src/dsl_main.c): game_builds/game_build (absent = build-agnostic, "*" = any)
+   plus a mac-arm64 table file when mod.json declares "tables" / "hooks". */
+static int mod_supports_build(const char *mdir, const char *build) {
+    char mj[PATH_MAX]; snprintf(mj, sizeof mj, "%s/mod.json", mdir);
+    char *mt = slurp(mj); if (!mt) return 0;
+    JNode *m = json_parse(mt); free(mt);
+    if (!m) return 0;
+    int ok = 1;
+    JNode *gb = json_get(m, "game_builds"); if (!gb) gb = json_get(m, "game_build");
+    if (jstr_in(gb, build) == 0) ok = 0;
+    if (ok) {
+        JNode *tb = json_get(m, "tables"); if (!tb) tb = json_get(m, "hooks");
+        if (tb && tb->t == JN_OBJ) {
+            const char *rel = json_str(json_get(tb, build), "mac-arm64");
+            if (!rel || !*rel || rel[0] == '/' || strstr(rel, "..")) ok = 0;
+            else {
+                char tp[PATH_MAX]; snprintf(tp, sizeof tp, "%s/%s", mdir, rel);
+                if (!exists(tp)) ok = 0;
+            }
+        }
+    }
+    json_free(m);
+    return ok;
+}
+/* 1 = every enabled mod in active.json (or every default-on mod if active.json does not exist yet) supports build. */
+static int active_mods_support_build(const char *root, const char *data, const char *build, char *blocker, size_t bcap) {
+    blocker[0] = 0;
+    char act[PATH_MAX], mods[PATH_MAX];
+    snprintf(act, sizeof act, "%s/Mods/active.json", data);
+    snprintf(mods, sizeof mods, "%s/loader/mods", root);
+    if (exists(act)) {
+        char *t = slurp(act); JNode *j = t ? json_parse(t) : NULL; free(t);
+        JNode *en = json_get(j, "enabled");
+        if (!j || !en || en->t != JN_ARR) {
+            json_free(j); snprintf(blocker, bcap, "(unreadable active.json)"); return 0;
+        }
+        int ok = 1;
+        for (JNode *c = en->child; c; c = c->next) {
+            if (c->t != JN_STR || !valid_id(c->str)) continue;
+            char md[PATH_MAX]; snprintf(md, sizeof md, "%s/%s", mods, c->str);
+            if (!exists(md)) continue;
+            if (!mod_supports_build(md, build)) { snprintf(blocker, bcap, "%s", c->str); ok = 0; break; }
+        }
+        json_free(j);
+        return ok;
+    }
+    struct dirent **ents = NULL; int ne = scandir(mods, &ents, NULL, alphasort);
+    int ok = 1;
+    for (int i = 0; i < ne; i++) {
+        const char *n = ents[i]->d_name;
+        if (ok && n[0] != '.' && valid_id(n)) {
+            char mj[PATH_MAX]; snprintf(mj, sizeof mj, "%s/%s/mod.json", mods, n);
+            char *mt = slurp(mj);
+            if (mt) {
+                int off = default_off(mt); free(mt);
+                if (!off) {
+                    char md[PATH_MAX]; snprintf(md, sizeof md, "%s/%s", mods, n);
+                    if (!mod_supports_build(md, build)) { snprintf(blocker, bcap, "%s", n); ok = 0; }
+                }
+            }
+        }
+        free(ents[i]);
+    }
+    free(ents);
+    return ok;
+}
+
 /* 3. the play copy: the remembered one (pinned) or a new one made by dsml-helper. running = a game of this install runs
-   (its copy is not changed then) */
-static int game_copy(const char *app, const char *root, const char *profile, int running, char *play, size_t pcap,
-                     char *build, size_t bcap) {
+   (its copy is not changed then). When !running and Steam has a newer/different ready build that both this kit
+   (DSL_BUILDS) and every enabled mod in active.json support, fall through to dsml-helper prepare to create/switch to
+   the new build's copy while leaving the previous games/<old_build>/ folder intact. */
+static int game_copy(const char *app, const char *root, const char *profile, const char *data, int running, char *play,
+                     size_t pcap, char *build, size_t bcap) {
     char cj[PATH_MAX]; snprintf(cj, sizeof cj, "%s/copy.json", profile);
     char starter[PATH_MAX], ssha[65] = "";
     snprintf(starter, sizeof starter, "%s/Contents/MacOS/dsml-start", app);
@@ -467,8 +686,22 @@ static int game_copy(const char *app, const char *root, const char *profile, int
         char id[16] = "", js[72] = "";
         int id_ok = jtop(j, "ident", id, sizeof id) && !strcmp(id, COPY_IDENT);
         int st_ok = !ssha[0] || (jtop(j, "starter", js, sizeof js) && !strcmp(js, ssha));
-        if (exists(exe) && id_ok && st_ok) { free(j); return 0; }
         if (exists(exe)) {
+            if (!running) {
+                char sbuild[128] = "";
+                if (steam_ready_build(sbuild, sizeof sbuild) && strcmp(sbuild, build) != 0) {
+                    char blocker[128] = "";
+                    if (!kit_supports_build(sbuild)) {
+                        logf_("copy: Steam has build %s (not supported by this kit): staying pinned on %s", sbuild, build);
+                    } else if (!active_mods_support_build(root, data, sbuild, blocker, sizeof blocker)) {
+                        logf_("copy: Steam has build %s, but enabled mod %s does not support it: staying pinned on %s", sbuild, blocker, build);
+                    } else {
+                        logf_("copy: Steam updated %s -> %s (supported by kit and enabled mods): preparing new copy", build, sbuild);
+                        goto prepare_new;
+                    }
+                }
+            }
+            if (id_ok && st_ok) { free(j); return 0; }
             /* copy made before the Local Network identity (macOS blocked it on the local network without asking), or
                without this app's starter (a start from its Dock icon ran the game without mods) */
             free(j);
@@ -483,6 +716,7 @@ static int game_copy(const char *app, const char *root, const char *profile, int
         }
         logf_("remembered copy %s is gone: making a new one", play);
     }
+prepare_new:
     free(j);
     char helper[PATH_MAX], icon[PATH_MAX];
     snprintf(helper, sizeof helper, "%s/Contents/MacOS/dsml-helper", app);
@@ -853,7 +1087,7 @@ int main(int argc, char **argv) {
     if (sync_loader(app, root)) return 1;
     user_mods(app, root);
     char play[PATH_MAX], build[128];
-    if (game_copy(app, root, profile, running, play, sizeof play, build, sizeof build)) return 1;
+    if (game_copy(app, root, profile, data, running, play, sizeof play, build, sizeof build)) return 1;
 
     /* first run: COPY the normal game's settings and records (read only). Not its Saves: the loader lists the game's own
        save folder and plays those worlds in place (DSML_GAME_SAVES below, loader/src/dsl_saves.c) */
