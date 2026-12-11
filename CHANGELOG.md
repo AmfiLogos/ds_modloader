@@ -4,6 +4,15 @@ What changed in each version, newest first. Downloads: the GitHub releases of th
 
 ## Dungeon Settlers Modded (kit)
 
+### 0.1.34 (2026-12-11)
+
+- Mac: adds support for Update 4 Beta (DS_B.0.4.38, Steam build 27316807) while keeping full support for DS_B.0.4.29 (build 25846389).
+- Mac: the app now automatically switches to Steam's updated game build once both the mod loader and all of your enabled mods support it, while keeping your previous build's copy intact. If Steam updates to a build that is not yet supported, your game stays safely on your pinned copy.
+- Updated the mod loader for Update 4 Beta's save header layout, save flow, and hover card sizes, with dynamic field lookups so both builds run cleanly.
+- Bundled mods updated for Update 4 Beta on Mac: Hell difficulty 0.1.8 (including Abyss trophy rewards), Multi-unit view 0.1.2 (updated status-effect layout), Global cooldown fix 0.1.8 and Sound settings fix 0.1.2 (stand down cleanly on Update 4 Beta where the game now fixes both natively, while remaining active on DS_B.0.4.29), Weapon skill slot 0.2.1, Locked Slots 0.1.3, Live building HP 0.1.1, and ZET-U Mod Suite 0.1.4.
+- Multiplayer 0.1.33: full Mac dual-build support for Update 4 Beta (lockstep, orders, Foreign Expedition hub and PvP maps, UI, and dynamic deterministic math) alongside DS_B.0.4.29.
+- Units Laboratory 0.1.52: full Mac dual-build support for Update 4 Beta (save formats, hover cards, 7 new sub skill trees, and updated unit/card/wiki tables) alongside DS_B.0.4.29.
+
 ### 0.1.33 (2026-12-07)
 
 - Crash reports and in-game bug reports now send to `crashrep.dungeonsettlers.wiki` (the old Vercel address had stopped accepting reports). Privacy scrubbing now also strips JSON-escaped Windows user paths and dash-separated MAC addresses.
@@ -354,6 +363,10 @@ Fixes:
 
 ## Global cooldown fix (gcd-cdr)
 
+### 0.1.8 (2026-12-11)
+
+- Mac: adds support for Update 4 Beta (DS_B.0.4.38, build 27316807) alongside DS_B.0.4.29 (build 25846389). Because Update 4 Beta fixes global cooldown reduction natively, the mod stands down cleanly on that build so cooldown reduction is never applied twice, while staying active on DS_B.0.4.29.
+
 ### 0.1.7 (2026-10-25)
 
 - It is now a fix: with the v0.1.26 mod loader it shows on the new Fixes tab of the Mods window, with "On in all worlds" (on by default).
@@ -382,6 +395,10 @@ Fixes:
 
 ## Hell difficulty (hell-difficulty)
 
+### 0.1.8 (2026-12-11)
+
+- Mac: adds support for Update 4 Beta (DS_B.0.4.38, build 27316807) alongside DS_B.0.4.29 (build 25846389), including updated game patches, Hell table deltas, Abyss trophy reward support, and dynamic recruit lookups.
+
 ### 0.1.7 (2026-10-20)
 
 - A new game with combat difficulty Hell no longer stays on the loading screen.
@@ -409,6 +426,10 @@ Fixes:
 
 ## ZET-U Mod Suite (zetu-suite)
 
+### 0.1.4 (2026-12-11)
+
+- Mac: verified and enabled for Update 4 Beta (DS_B.0.4.38, build 27316807) alongside DS_B.0.4.29 (build 25846389).
+
 ### 0.1.3 (2026-10-25)
 
 - Supplies step with 6 to 8 units: the units show in pages of 4 at the game's own size. Two buttons in the title bar, "1-4" and "5-8", change the page. With 5 units, one row.
@@ -428,6 +449,10 @@ Fixes:
 
 ## Sound settings fix (sound-fix)
 
+### 0.1.2 (2026-12-11)
+
+- Mac: adds support for Update 4 Beta (DS_B.0.4.38, build 27316807) alongside DS_B.0.4.29 (build 25846389). Because Update 4 Beta fixes the volume and mute bug natively, the mod stands down cleanly on that build while remaining active on DS_B.0.4.29.
+
 ### 0.1.1 (2026-10-25)
 
 - It is now a fix: with the v0.1.26 mod loader it shows on the new Fixes tab of the Mods window. It is the same in all worlds. The game code of the fix is the same.
@@ -438,6 +463,10 @@ Fixes:
 
 ## Multi-unit view (multi-bar)
 
+### 0.1.2 (2026-12-11)
+
+- Mac: adds support for Update 4 Beta (DS_B.0.4.38, build 27316807) alongside DS_B.0.4.29 (build 25846389), reading status-effect and skill-use struct sizes dynamically so unit cards stay safe across game updates.
+
 ### 0.1.1 (2026-10-26)
 
 - The unit cards keep one size when you select or unselect units. Before, they grew or shrank each time the number of selected units changed (2, 3 or 4). They now always have the size that lets 4 cards fit across your screen, and they change only when you change the window size or the UI Scale.
@@ -447,6 +476,10 @@ Fixes:
 - First release: select 2 to 4 of your units and each one gets its own card at the bottom of the screen, with its portrait, name, mood and status bars, behaviour buttons (F/G/H), status effects, item slot and its full skill bar.
 
 ## Weapon skill slot (weapon-slot)
+
+### 0.2.1 (2026-12-11)
+
+- Mac: verified and enabled for Update 4 Beta (DS_B.0.4.38, build 27316807) alongside DS_B.0.4.29 (build 25846389).
 
 ### 0.2.0 (2026-11-02)
 
@@ -466,6 +499,10 @@ Fixes:
 
 ## Locked Slots (locked-slots)
 
+### 0.1.3 (2026-12-11)
+
+- Mac: verified and enabled for Update 4 Beta (DS_B.0.4.38, build 27316807) alongside DS_B.0.4.29 (build 25846389).
+
 ### 0.1.2 (2026-10-25)
 
 - The lock is now a small white padlock with a thin dark edge, about half the old size, in the slot's top-left corner. It grows and shrinks with the slot and the UI Scale.
@@ -477,6 +514,10 @@ Fixes:
 - First release: right-click a slot in a unit's inventory and choose "Keep on return". A small lock shows on the slot, and what is in it stays with the unit when it comes back to the settlement.
 
 ## Live building HP (live-hp)
+
+### 0.1.1 (2026-12-11)
+
+- Mac: verified and enabled for Update 4 Beta (DS_B.0.4.38, build 27316807) alongside DS_B.0.4.29 (build 25846389).
 
 ### 0.1.0 (2026-10-25)
 

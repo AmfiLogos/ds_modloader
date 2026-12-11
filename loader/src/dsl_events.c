@@ -211,6 +211,25 @@ static uintptr_t call_ret(const void *fn, size_t n, const void *callee) {
 static void (*o_activate)(Obj, const void *), (*o_deactivate)(Obj, const void *);
 static void h_activate(Obj self, const void *mi) { o_activate(self, mi); on_shown(self); }
 static void h_deactivate(Obj self, const void *mi) { o_deactivate(self, mi); on_hidden(self); }
+#if defined(__aarch64__)
+/* 1 = direct arm64 BL to callee appears in [fn, fn+n); detects build 27316807+ where the view containers inlined
+   UI_Base.InitOnCreateUI / Activate / Deactivate (same records-check fallback as Windows ICF). */
+static int has_bl_arm64(const void *fn, size_t n, const void *callee) {
+    if (!fn || !callee) return 0;
+    uintptr_t a = (uintptr_t)fn, tgt = (uintptr_t)callee;
+    if (!dsl_text_hi || a < dsl_ga_base || a >= dsl_ga_base + dsl_text_hi) return 1;
+    if (a + n > dsl_ga_base + dsl_text_hi) n = (size_t)(dsl_ga_base + dsl_text_hi - a);
+    const uint32_t *p = (const uint32_t *)fn;
+    for (size_t i = 0; i < n / 4; i++) {
+        uint32_t w = p[i];
+        if ((w & 0xFC000000u) != 0x94000000u) continue;
+        int32_t imm = (int32_t)(w & 0x03FFFFFFu);
+        if (imm & 0x02000000) imm -= 0x04000000;
+        if (a + i * 4 + (intptr_t)imm * 4 == tgt) return 1;
+    }
+    return 0;
+}
+#endif
 #endif
 
 /* il2cpp ready, after dsl_reg_ready (the kit and dsl_view are up), before the modules' init (main thread) */
@@ -237,7 +256,7 @@ void dsl_events_install(void) {
     void *a_deact = dsl_find_method_address("Refactor.UI", "UI_Base", "Deactivate", 0);
     void *a_cpop = dsl_find_method_address("Refactor.UI", "PopUpViewContainer", "ClearOnSceneMove", 0);
     void *a_csta = dsl_find_method_address("Refactor.UI", "StaticViewContainer", "ClearOnSceneMove", 0);
-    int ok_act = a_act != NULL, ok_deact = a_deact != NULL;
+    int ok_init = a_init != NULL, ok_act = a_act != NULL, ok_deact = a_deact != NULL;
 #ifdef _WIN32
     void *a_pav = dsl_find_method_address("Refactor.UI", "PopUpViewContainer", "ActivateView", 1);
     void *a_pdv = dsl_find_method_address("Refactor.UI", "PopUpViewContainer", "DeactivateView", 1);
@@ -245,8 +264,21 @@ void dsl_events_install(void) {
     ret_deact = a_pdv && a_deact ? call_ret(a_pdv, 0x400, a_deact) : 0;
     if (!ret_act) { ok_act = 0; dsl_log("events: the call of UI_Base.Activate in PopUpViewContainer.ActivateView not found: popups shown by the records check"); }
     if (!ret_deact) { ok_deact = 0; dsl_log("events: the call of UI_Base.Deactivate in PopUpViewContainer.DeactivateView not found: popups hidden by the records check"); }
+#elif defined(__aarch64__)
+    void *a_pav = dsl_find_method_address("Refactor.UI", "PopUpViewContainer", "ActivateView", 1);
+    void *a_pdv = dsl_find_method_address("Refactor.UI", "PopUpViewContainer", "DeactivateView", 1);
+    void *a_sav = dsl_find_method_address("Refactor.UI", "StaticViewContainer", "ActivateView", 1);
+    if (ok_init && ((a_pav && !has_bl_arm64(a_pav, 0x600, a_init)) || (a_sav && !has_bl_arm64(a_sav, 0x480, a_init)))) {
+        ok_init = 0; dsl_log("events: UI_Base.InitOnCreateUI inlined in view containers: views created by the records check");
+    }
+    if (ok_act && a_pav && !has_bl_arm64(a_pav, 0x600, a_act)) {
+        ok_act = 0; dsl_log("events: UI_Base.Activate inlined in PopUpViewContainer.ActivateView: popups shown by the records check");
+    }
+    if (ok_deact && a_pdv && !has_bl_arm64(a_pdv, 0x380, a_deact)) {
+        ok_deact = 0; dsl_log("events: UI_Base.Deactivate inlined in PopUpViewContainer.DeactivateView: popups hidden by the records check");
+    }
 #endif
-    hk_init = a_init && !dsl_hook_m(DSL_OWNER_LOADER, a_init, (void *)h_init, (void **)&o_init, "loader events UI_Base.InitOnCreateUI", "Refactor.UI.UI_Base.InitOnCreateUI/1");
+    hk_init = ok_init && !dsl_hook_m(DSL_OWNER_LOADER, a_init, (void *)h_init, (void **)&o_init, "loader events UI_Base.InitOnCreateUI", "Refactor.UI.UI_Base.InitOnCreateUI/1");
     hk_act = ok_act && !dsl_hook_m(DSL_OWNER_LOADER, a_act, (void *)h_activate, (void **)&o_activate, "loader events UI_Base.Activate", "Refactor.UI.UI_Base.Activate/0");
     hk_deact = ok_deact && !dsl_hook_m(DSL_OWNER_LOADER, a_deact, (void *)h_deactivate, (void **)&o_deactivate, "loader events UI_Base.Deactivate", "Refactor.UI.UI_Base.Deactivate/0");
     hk_clr_pop = a_cpop && !dsl_hook_m(DSL_OWNER_LOADER, a_cpop, (void *)h_clr_pop, (void **)&o_clr_pop, "loader events PopUpViewContainer.ClearOnSceneMove", "Refactor.UI.PopUpViewContainer.ClearOnSceneMove/0");

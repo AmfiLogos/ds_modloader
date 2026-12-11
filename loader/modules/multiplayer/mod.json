@@ -1,14 +1,15 @@
 {
  "id": "multiplayer",
  "name": "Multiplayer",
- "version": "0.1.32",
+ "version": "0.1.33",
  "category": "feature",
  "author": "AmfiLogos",
  "kind": "code",
  "api": 2,
  "sim": true,
  "game_builds": [
-  "25846389"
+  "25846389",
+  "27316807"
  ],
  "platforms": {
   "mac-arm64": {

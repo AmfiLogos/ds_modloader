@@ -131,7 +131,8 @@ mkdir -p "$ROOT/loader/mods/fake-bie"; print -r -- '{"id":"fake-bie","version":"
 print -r -- '{"enabled":["multiplayer","fake-bie"],"order":["multiplayer","fake-bie"]}' > "$D/Mods/active.json"
 ML="$HOME/Library/Logs/DungeonSettlersModded.log"; mo=$(( $(stat -f %z "$ML" 2>/dev/null || echo 0) + 1 ))   # the log is append-mode: read only this run's bytes
 t0=$(now); OUTB=$(stub 2>&1); t1=$(now); print -r -- "$OUTB" > "$T/dry_bie.txt"
-B="$ROOT/bepinex/mac-arm64/0.1.0"
+BIE_VER=$(sed -n 's/^VER=//p' "$REPO/app/bepinex/install_bepinex.sh" | head -1)
+B="$ROOT/bepinex/mac-arm64/$BIE_VER"
 check "BepInEx installed" test -f "$B/libdoorstop.dylib" -a -f "$B/dotnet/libcoreclr.dylib"
 check "no quarantine on BepInEx" sh -c "! xattr -lr '$B' | grep -q quarantine"
 check "DYLD: dsload then Doorstop" grep -qxF "ENV DYLD_INSERT_LIBRARIES=$ROOT/loader/dsload.dylib:$B/libdoorstop.dylib" "$T/dry_bie.txt"

@@ -2,7 +2,7 @@
  "id": "gcd-cdr",
  "name": "Global cooldown fix",
  "short_name": "Global cooldown fix",
- "version": "0.1.7",
+ "version": "0.1.8",
  "author": "AmfiLogos",
  "kind": "code",
  "category": "fix",

@@ -7,8 +7,8 @@
   "mac-arm64",
   "win-x64"
  ],
- "mp_pin": "68ee9370db6ae7cc78adca261dbe61f09d9029fd",
- "cm_pin": "e376754c2cb75efb4abe3c6cf5b3e2772c41f393",
+ "mp_pin": "6c947c5b7873f51665274824c88a0a4b7d67a2b6",
+ "cm_pin": "49553fb81c00909c83b7c87e2172f14a8cc7125b",
  "fields": {
   "owner": "loader or the mod id",
   "kind": "detour (the first instructions jump to our code; the original stays callable) or patch (instruction bytes changed in place)",
@@ -5410,7 +5410,7 @@
    "active": "always (module loaded)",
    "label": "custom-modes SaveLoadHelper.DeserializeCampaignSaveDataSafely",
    "source": "ds_custommodes:fights/tf_worlds.c",
-   "key": "custom-modes|tf_worlds.c|h_deser|"
+   "key": "custom-modes|tf_worlds.c|d_hook|"
   },
   {
    "owner": "custom-modes",
@@ -5427,7 +5427,7 @@
    "active": "always (module loaded)",
    "label": "custom-modes SaveLoadHelper.SaveOutGameRecord",
    "source": "ds_custommodes:fights/tf_worlds.c",
-   "key": "custom-modes|tf_worlds.c|h_saveog|"
+   "key": "custom-modes|tf_worlds.c|og_hook|"
   },
   {
    "owner": "custom-modes",

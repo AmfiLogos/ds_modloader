@@ -2,7 +2,7 @@
 
 What we are working on, what comes next, and where you can help.
 
-Updated: 2026-12-07
+Updated: 2026-12-11
 
 Dungeon Settlers Modded is made of three repos. Each item below is listed once, in the repo that does the work:
 

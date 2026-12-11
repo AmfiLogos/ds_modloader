@@ -117,7 +117,7 @@ DSL_EXPORT int dsl_module_load(const DSLHost *host, DSLPlugin *self) {
 
 DSL_EXPORT int dsl_module_early(const DSLHost *host, DSLPlugin *self) {
     ds_base = host->ga_base;
-    rig_log("GameAssembly %s mapped at %p (build %s)", host->ga_path(), (void*)ds_base, RIG_BUILD);
+    rig_log("GameAssembly %s mapped at %p (build %s)", host->ga_path(), (void*)ds_base, host->game_build ? host->game_build : RIG_BUILD);
     int bad = 0;
     bad |= rig_hook(0xD1B648, (void*)my_update, (void**)&o_update, "MainFlow.Update");
     bad |= rig_hook(0x507B74C, (void*)my_pdp, (void**)&o_pdp, "Application.get_persistentDataPath");
