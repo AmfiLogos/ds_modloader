@@ -65,6 +65,7 @@ static Obj mf;
 #define fade live_fade()                                 /* MainFlow, ScreenFadeEffectView (from their Awake) */
 static void (*o_mf_awake)(Obj, const void *), (*o_fade_awake)(Obj, const void *);
 static int32_t off_scene = -1, off_boot = -1, off_eq = -1, off_set = -1, off_sl = -1, off_ts = -1, off_lc = -1;
+static int32_t off_sl_cnt = 0x10, off_ts_run = 0x14, off_set_spd = 0x10, off_spd_val = 0x10;
 static void *(*obj_new)(void *klass); static void *(*str_new)(const char *);
 static void (*eq_add)(Obj, Obj, const void *);
 static void *k_load, *k_setspeed, *k_chgspeed;
@@ -217,13 +218,13 @@ static int scene(void) { return (mf && off_scene >= 0) ? AT(mf, off_scene, int32
 static int boot_ready(void) { return (mf && off_boot >= 0) ? AT(mf, off_boot, uint8_t) : 0; }
 static int busy(void) {
     if (!mf) return 1;
-    Obj sl = off_sl >= 0 ? AT(mf, off_sl, Obj) : NULL; if (sl && AT(sl, 0x10, int32_t) > 0) return 1;      /* SceneLoader._loadCount */
-    Obj ts = off_ts >= 0 ? AT(mf, off_ts, Obj) : NULL; if (ts && AT(ts, 0x14, uint8_t)) return 1;          /* MapTransitionState.IsTransitionRunning */
+    Obj sl = off_sl >= 0 ? AT(mf, off_sl, Obj) : NULL; if (sl && off_sl_cnt >= 0 && AT(sl, off_sl_cnt, int32_t) > 0) return 1;      /* SceneLoader._loadCount */
+    Obj ts = off_ts >= 0 ? AT(mf, off_ts, Obj) : NULL; if (ts && off_ts_run >= 0 && AT(ts, off_ts_run, uint8_t)) return 1;          /* MapTransitionState.IsTransitionRunning */
     Obj lc = off_lc >= 0 ? AT(mf, off_lc, Obj) : NULL; if (lc && lc_loading && lc_loading(lc, NULL)) return 1;
     return 0;
 }
-static Obj speed_obj(void) { Obj s = (mf && off_set >= 0) ? AT(mf, off_set, Obj) : NULL; return s ? AT(s, 0x10, Obj) : NULL; }   /* CampaignSettingContainer.GameSpeedSetting */
-static int game_speed(void) { Obj g = speed_obj(); return g ? AT(g, 0x10, int32_t) : -1; }
+static Obj speed_obj(void) { Obj s = (mf && off_set >= 0) ? AT(mf, off_set, Obj) : NULL; return s && off_set_spd >= 0 ? AT(s, off_set_spd, Obj) : NULL; }   /* CampaignSettingContainer.GameSpeedSetting */
+static int game_speed(void) { Obj g = speed_obj(); return g && off_spd_val >= 0 ? AT(g, off_spd_val, int32_t) : -1; }
 static void queue(Obj ev) { Obj eq = (mf && off_eq >= 0) ? AT(mf, off_eq, Obj) : NULL; if (eq && ev) eq_add(eq, ev, NULL); }
 static void set_speed(int s) {
     if (!obj_new) return;
@@ -1034,6 +1035,13 @@ void dsl_soft_install(void) {
         off_set = foff(kmf, "_campaignSetting"); off_sl = foff(kmf, "_sceneLoader"); off_ts = foff(kmf, "_mapTransitionState");
         off_lc = foff(kmf, "_mapLoadingChecker"); off_us = foff(kmf, "_userSetting");
     }
+    { void *ksl = dsl_find_class("Refactor.Main", "SceneLoader"), *kts = dsl_find_class("Refactor.Main", "MapTransitionState");
+      void *kcs = dsl_find_class("Refactor.Main", "CampaignSettingContainer"), *kgsp = dsl_find_class("Refactor.Main", "GameSpeedSetting");
+      int32_t o;
+      if (ksl && (o = dsl_field_offset(ksl, "_loadCount")) >= 0) off_sl_cnt = o;
+      if (kts && (o = dsl_field_offset(kts, "<IsTransitionRunning>k__BackingField")) >= 0) off_ts_run = o;
+      if (kcs && (o = dsl_field_offset(kcs, "<GameSpeedSetting>k__BackingField")) >= 0) off_set_spd = o;
+      if (kgsp && (o = dsl_field_offset(kgsp, "_gameSpeed")) >= 0) off_spd_val = o; }
     { void *ku = klass("Refactor.Main", "UserSettingContainer"), *kg = klass("Refactor.Setting", "GraphicSetting"), *kd = klass("Refactor.Setting", "GraphicSettingData");
       off_gs = ku ? foff(ku, "GraphicSetting") : -1; off_gsd = kg ? foff(kg, "GraphicSettingData") : -1; off_vse = kd ? foff(kd, "VSyncEnabled") : -1; }
     eq_add = meth("Refactor.Main", "EventQueue", "AddEvent", 1);

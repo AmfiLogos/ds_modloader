@@ -31,13 +31,16 @@ void *il2cpp_string_new(const char *s) { FStr *f = calloc(1, sizeof *f); while (
 typedef struct { void *k, *m; int32_t state; } FIter;
 int fake_cancel_calls; char fake_cancel_text[128];
 void *CLEH_LoadCampaign(void *self, FStr *name, const void *mi) { FIter *it = calloc(1, sizeof *it); return it; }
+static int fake_hdr_shift(void) { const char *s = getenv("FAKE_HDR_SHIFT"); return s && *s ? atoi(s) : 0; }
 int CLEH_TryGetSaveHeader(void *self, FStr *name, uint8_t *hdr, void **set, const void *mi) {
     if (!name || name->len < 5) return 0;
-    for (int i = 0; i < 16; i++) hdr[i] = (uint8_t)(name->c[4] == '1' ? 0x11 : 0x22);   /* save1 -> 11111111-1111-..., save2 -> 22222222-... */
-    /* FAKE_LEVELS="c1,m1;c2,m2": the combat / management levels of save1 / save2 (CampaignSaveHeader +0x64 / +0x68); none = 0 */
+    int sh = fake_hdr_shift();
+    if (sh > 0) memset(hdr, 0xA5, (size_t)sh); /* non-zero prefix (like CombatLogFormatVersion at 0x0 on build 27316807) */
+    for (int i = 0; i < 16; i++) hdr[sh + i] = (uint8_t)(name->c[4] == '1' ? 0x11 : 0x22);   /* save1 -> 11111111-1111-..., save2 -> 22222222-... */
+    /* FAKE_LEVELS="c1,m1;c2,m2": the combat / management levels of save1 / save2 (CampaignSaveHeader +0x64 / +0x68, shifted by sh); none = 0 */
     const char *lv = getenv("FAKE_LEVELS"); int c[2] = { 0, 0 }, m[2] = { 0, 0 };
     if (lv) sscanf(lv, "%d,%d;%d,%d", &c[0], &m[0], &c[1], &m[1]);
-    int k = name->c[4] == '1' ? 0 : 1; *(int32_t *)(hdr + 0x64) = c[k]; *(int32_t *)(hdr + 0x68) = m[k];
+    int k = name->c[4] == '1' ? 0 : 1; *(int32_t *)(hdr + sh + 0x64) = c[k]; *(int32_t *)(hdr + sh + 0x68) = m[k];
     return 1;
 }
 void CLEH_CancelIronModeLoad(void *self, FStr *notice, FStr *log, const void *mi) {
@@ -78,7 +81,10 @@ void *il2cpp_class_get_field_from_name(FakeClass *k, const char *name) {
     for (int i = 0; i < k->nf; i++) if (!strcmp(k->fields[i].name, name)) return &k->fields[i];
     return NULL;
 }
-size_t il2cpp_field_get_offset(FakeField *f) { return (size_t)f->offset; }
+size_t il2cpp_field_get_offset(FakeField *f) {
+    if (f >= hdr_fields && f < hdr_fields + 3) return (size_t)(f->offset + fake_hdr_shift());
+    return (size_t)f->offset;
+}
 
 void fake_transfer(void *sim, int safe) { if (safe) DBS_OnEnterSafeFloor(sim, NULL); else DBS_OnEnterNonSafeFloor(sim, NULL); }
 void fake_tick(void *sim) { DBS_Tick(sim, NULL); }

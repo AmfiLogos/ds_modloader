@@ -45,6 +45,23 @@ DSL_EXPORT int dsl_plugin_init(const DSLHost *host, DSLPlugin *self) {
     const char *ns = "Refactor.Component", *cls = "SkillComponent";
     void *k = H->find_class(ns, cls);
     if (!k) { H->log(ME, "class %s.%s not found", ns, cls); return 2; }
+    /* DS_B.0.4.38 (build 27316807) removed _globalCooldownValue and SetGlobalCooldown/0 and fixed
+       TickEventApplier.Apply(GlobalCooldownApplyData) to pass SkillCooldownCalculator.GetAdjustedGlobalCooldown
+       directly to SkillComponent.AddGlobalCooldown(float) (and weapon swap via GetAdjustedWeaponSwapGlobalCooldown).
+       No hook is needed there (hooking again would double-apply cooldown reduction). */
+    if (!H->find_method(k, "SetGlobalCooldown", 0)) {
+        void *add_gcd = H->find_method(k, "AddGlobalCooldown", 1);
+        void *calc_k = H->find_class("Refactor.Combat", "SkillCooldownCalculator");
+        void *adj_gcd = calc_k ? H->find_method(calc_k, "GetAdjustedGlobalCooldown", 1) : NULL;
+        if (add_gcd && adj_gcd) {
+            H->log(ME, "build %s already applies cooldown reduction to global cooldown natively; no hook needed",
+                   host->game_build ? host->game_build : "?");
+            return 0;
+        }
+        H->log(ME, "missing: SetGlobalCooldown/0 and native AddGlobalCooldown/1 (%p) / GetAdjustedGlobalCooldown/1 (%p)",
+               add_gcd, adj_gcd);
+        return 3;
+    }
     off_owner = H->field_offset(k, "_owner");
     off_value = H->field_offset(k, "_globalCooldownValue");
     void *mf = H->find_method(k, "SetGlobalCooldown", 1);

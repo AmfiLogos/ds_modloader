@@ -39,10 +39,15 @@ static int hexbytes(const char *s, uint8_t *out, int max) {
     return s[0] ? -1 : n;
 }
 
-static int is_hell(void *recruit_helper) {           /* this+0x30 _campaignSetting, +0x20 CampaignStartSetting, +0x1C _combatDifficulty */
-    void *cs = recruit_helper ? *(void **)((char *)recruit_helper + 0x30) : NULL;
-    void *st = cs ? *(void **)((char *)cs + 0x20) : NULL;
-    return st && *(int32_t *)((char *)st + 0x1C) == 5;
+static int32_t off_campaign_setting = 0x30;          /* RecruitHelper._campaignSetting */
+static int32_t off_start_setting = 0x20;             /* CampaignSettingContainer.<CampaignStartSetting>k__BackingField */
+static int32_t off_combat_diff = 0x1C;               /* CampaignStartSetting._combatDifficulty */
+
+static int is_hell(void *recruit_helper) {
+    if (!recruit_helper || off_campaign_setting < 0 || off_start_setting < 0 || off_combat_diff < 0) return 0;
+    void *cs = *(void **)((char *)recruit_helper + off_campaign_setting);
+    void *st = cs ? *(void **)((char *)cs + off_start_setting) : NULL;
+    return st && *(int32_t *)((char *)st + off_combat_diff) == 5;
 }
 static int has_staff(void *s) {                      /* il2cpp string: length @0x10, UTF-16 chars @0x14 */
     if (!s) return 0;
@@ -135,6 +140,22 @@ static void *my_getenv(void *self, int32_t difficulty, const void *mi) {
 }
 
 DSL_EXPORT int dsl_plugin_init(const DSLHost *host, DSLPlugin *self) {
+    {
+        void *k_rh = host->find_class("Refactor.Main.Event", "RecruitHelper");
+        void *k_cs = host->find_class("Refactor.Main", "CampaignSettingContainer");
+        void *k_st = host->find_class("Refactor.Main", "CampaignStartSetting");
+        int32_t o_cs = k_rh ? host->field_offset(k_rh, "_campaignSetting") : -1;
+        int32_t o_st = k_cs ? host->field_offset(k_cs, "<CampaignStartSetting>k__BackingField") : -1;
+        int32_t o_cd = k_st ? host->field_offset(k_st, "_combatDifficulty") : -1;
+        if (o_cs < 0 || o_st < 0 || o_cd < 0) {
+            host->log(self, "Hell recruit offsets missing (_campaignSetting=%d CampaignStartSetting=%d _combatDifficulty=%d): Hell OFF",
+                      o_cs, o_st, o_cd);
+            return 15;
+        }
+        off_campaign_setting = o_cs;
+        off_start_setting = o_st;
+        off_combat_diff = o_cd;
+    }
     int r = hell_tables_init(host, self);
     if (r) { host->log(self, "Hell tables failed (%d): Hell OFF", r); return r; }
     if (host->hook_method(self, "Refactor.Main.Event", "EnvironmentAffectHelper", "GetNewEnvironmet", 1, (void *)my_getenv, (void **)&o_getenv)) {

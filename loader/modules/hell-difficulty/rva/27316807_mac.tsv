@@ -1,0 +1,6 @@
+# Hell difficulty, GameAssembly arm64 build 27316807 (DS_B.0.4.38): functions used by the module.
+# Verified from dump_27316807 + GA_arm64_27316807.dylib disassembly (DetermineInitialEquipments +0xA0 bl ParseItems, return +0xA4).
+# name <TAB> rva
+RecruitHelper.DetermineInitialEquipments	0xe5cca0
+RecruitHelper.ParseItems	0xe60944
+DetermineInitialEquipments.ParseItems_return	0xe5cd44

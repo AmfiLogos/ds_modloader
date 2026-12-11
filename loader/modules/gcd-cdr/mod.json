@@ -9,7 +9,8 @@
  "api": 2,
  "sim": true,
  "game_builds": [
-  "25846389"
+  "25846389",
+  "27316807"
  ],
  "platforms": {
   "mac-arm64": {
@@ -23,6 +24,9 @@
   "25846389": {
    "mac-arm64": "rva/25846389_mac.tsv",
    "win-x64": "rva/25846389_win.tsv"
+  },
+  "27316807": {
+   "mac-arm64": "rva/27316807_mac.tsv"
   }
  },
  "requires": [

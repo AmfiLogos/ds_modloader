@@ -60,6 +60,7 @@ static struct {
     size_t (*field_get_offset)(void *);
     void *(*field_get_type)(void *);
     void (*field_static_get_value)(void *, void *);
+    int32_t (*class_value_size)(void *, uint32_t *);
     void *(*object_get_class)(Obj);
     uint8_t (*class_is_assignable_from)(void *, void *);   /* C bool: low byte only (T2) */
     void *(*object_get_virtual_method)(Obj, void *);
@@ -135,7 +136,7 @@ static int enum_v(void *k, const char *name, int dflt) {
 
 /* ======================================================================================== names */
 static struct {                                   /* classes */
-    void *qsp, *qsui, *dc8, *slot, *itemslot, *pceh, *ev_useqs, *ev_tbo, *drag, *esv, *esus, *opt, *dc13, *affui, *parts,
+    void *qsp, *qsui, *dc8, *slot, *itemslot, *pceh, *ev_useqs, *ev_tbo, *drag, *esv, *esus, *opt, *dc13, *affui, *affholder, *parts,
          *dc43, *pusp, *civp, *unit, *inmap, *rmd, *pdh, *tooltip, *usmc, *cmp, *cdm, *skillbase, *askill, *execres, *vsd,
          *entcomp, *complist, *dastext, *uibase, *image, *hlg, *object, *transform, *sysui, *statutil, *func_mood,
          *dict_is, *bo_array_elem, *vecext;
@@ -166,7 +167,7 @@ static struct {                                   /* field offsets */
     int32_t esv_portrait, esv_name, esv_status, esv_opt, esv_aff, esv_tabs, esus_head, esus_body, parts_energy, parts_moods;
     int32_t opt_btns, opt_toggle, opt_task, opt_poss, opt_keys, dc13_index, dc13_this, inmap_rt, rmd_player, pdh_units,
             tip_type, dc43_unit, usmc_infos, civp_sel, civp_cm, civp_pud, civp_showing, civp_temp, unit_guid, skill_key,
-            ent_components, usi_user, usi_skill;
+            ent_components, usi_user, usi_skill, usi_size, aff_key, aff_size;
 } O;
 static struct {                                   /* enum values, by name (defaults = build 25846389) */
     int ct_status, ct_info, ct_affecter, ct_skill, st_hh, st_hb, st_en, st_hu, st_str, st_mhh, st_mhb, st_men, st_mhu,
@@ -466,8 +467,9 @@ static void make_affecters(int k, Obj panelTr, float leftX, float widthV, float 
 static uint32_t aff_sig(Obj list) {                              /* FNV-1a over count + every Key (UTF-16) */
     uint32_t h = 2166136261u; int n = list_n(list);
     h = (h ^ (uint32_t)n) * 16777619u;
-    for (int i = 0; i < n; i++) {
-        Obj key = AT(AT(list, 0x10, char *) + 0x20 + 0x18 * i, 0, Obj);   /* AffecterHolder {Key, Stack, Duration, InitialDuration} */
+    char *arr = list ? AT(list, 0x10, char *) : NULL;
+    for (int i = 0; arr && i < n && (uintptr_t)i < AT(arr, 0x18, uintptr_t); i++) {
+        Obj key = AT(arr + 0x20 + (size_t)O.aff_size * (size_t)i + (size_t)O.aff_key, 0, Obj);   /* AffecterHolder.Key */
         int len = key ? AT(key, 0x10, int32_t) : 0; const uint16_t *ch = key ? (const uint16_t *)((char *)key + 0x14) : NULL;
         for (int j = 0; j < len; j++) h = (h ^ ch[j]) * 16777619u;
         h = (h ^ 0xFFFF) * 16777619u;
@@ -777,8 +779,9 @@ static void hk_useskill(Obj p, Obj data, const void *mi) {
         Obj ctx = icall_o(cm, M.cm_ctx), usc = ctx ? icall_o(ctx, M.ctxc_usm) : NULL, infos = usc ? icall_o(usc, M.usm_infos) : NULL;
         Obj pud = AT(p, O.qsp_pud, Obj), qsv = pud ? icall_o(pud, M.pud_qsv) : NULL;
         void *gi = vm(qsv, M.qsv_index);
-        for (int i = 0; i < list_n(infos); i++) {
-            char *info = AT(infos, 0x10, char *) + 0x20 + 3 * sizeof(void *) * i;   /* UseSkillInfo {SkillUser, UseSkill, UseItem} */
+        char *info_arr = infos ? AT(infos, 0x10, char *) : NULL;
+        for (int i = 0; info_arr && i < list_n(infos) && (uintptr_t)i < AT(info_arr, 0x18, uintptr_t); i++) {
+            char *info = info_arr + 0x20 + (size_t)O.usi_size * (size_t)i;   /* UseSkillInfo {SkillUser, UseSkill, UseItem} */
             Obj user = AT(info, O.usi_user, Obj), skill = AT(info, O.usi_skill, Obj);
             for (int k = 0; k < n_active; k++) {
                 if (unit_k(k) != user || !skill) continue;
@@ -1025,6 +1028,7 @@ static int resolve(void) {
     IFN(class_from_type, "il2cpp_class_from_type"); IFN(class_get_type, "il2cpp_class_get_type"); IFN(type_get_object, "il2cpp_type_get_object");
     IFN(class_get_field_from_name, "il2cpp_class_get_field_from_name"); IFN(field_get_offset, "il2cpp_field_get_offset");
     IFN(field_get_type, "il2cpp_field_get_type"); IFN(field_static_get_value, "il2cpp_field_static_get_value");
+    IFN(class_value_size, "il2cpp_class_value_size");
     IFN(object_get_class, "il2cpp_object_get_class"); IFN(class_is_assignable_from, "il2cpp_class_is_assignable_from");
     IFN(object_get_virtual_method, "il2cpp_object_get_virtual_method"); IFN(object_new, "il2cpp_object_new");
     IFN(array_new, "il2cpp_array_new"); IFN(string_new, "il2cpp_string_new"); IFN(value_box, "il2cpp_value_box");
@@ -1097,6 +1101,13 @@ static int resolve(void) {
     /* ---- card: summary view, party portrait parts, status, affecters, portrait */
     K.esv = kls("Refactor.UI", "EntitySummaryUIView"); K.esus = kls("Refactor.UI", "EntitySummaryUnitStatusUI");
     K.parts = kls("Refactor.UI", "SubUI_UnitShortCutParts"); K.affui = kls("Refactor.UI", "EntitySummaryAffecterUI");
+    K.affholder = kls("Refactor.Component", "AffecterHolder");
+    O.aff_key = fo(K.affholder, "Key") - 0x10;
+    O.aff_size = K.affholder ? IL.class_value_size(K.affholder, NULL) : 0;
+    if (O.aff_key < 0 || O.aff_size < O.aff_key + (int32_t)sizeof(void *)) {
+        H->log(ME, "multi-bar: AffecterHolder layout changed (key %d, size %d)", O.aff_key, O.aff_size);
+        n_missing++;
+    }
     O.esv_portrait = fo(K.esv, "_imgPortrait"); O.esv_name = fo(K.esv, "_txtName"); O.esv_status = fo(K.esv, "_playerStatusUI");
     O.esv_opt = fo(K.esv, "_optionUI"); O.esv_aff = fo(K.esv, "_affecetUI"); O.esv_tabs = fo(K.esv, "_toggleButtons");
     O.esus_head = fo(K.esus, "_imgTotalHeadHealthHeart"); O.esus_body = fo(K.esus, "_imgTotalBodyHealthHeart");
@@ -1158,7 +1169,11 @@ static int resolve(void) {
     E.upd_notice = enum_v(kls("Refactor.View", "UpdateType"), "ShowExecutionResultNotice", 1140);
     void *kusi = kls("Refactor", "UseSkillInfo");
     O.usi_user = fo(kusi, "SkillUser") - 0x10; O.usi_skill = fo(kusi, "UseSkill") - 0x10;   /* value type: offsets count the box header */
-    if (O.usi_user != 0 || O.usi_skill != (int32_t)sizeof(void *)) { H->log(ME, "multi-bar: UseSkillInfo layout changed (%d, %d)", O.usi_user, O.usi_skill); n_missing++; }
+    O.usi_size = kusi ? IL.class_value_size(kusi, NULL) : 0;
+    if (O.usi_user != 0 || O.usi_skill != (int32_t)sizeof(void *) || O.usi_size < O.usi_skill + (int32_t)sizeof(void *)) {
+        H->log(ME, "multi-bar: UseSkillInfo layout changed (%d, %d, size %d)", O.usi_user, O.usi_skill, O.usi_size);
+        n_missing++;
+    }
 
     /* ---- interfaces */
     K.i_sel = kls("Refactor", "ISelectReader"); K.i_cm = kls("Refactor", "IControlModeReader"); K.i_ctxc = kls("Refactor", "IControlModeContextContainer");

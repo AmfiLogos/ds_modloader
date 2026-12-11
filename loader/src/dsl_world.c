@@ -59,18 +59,32 @@ static void guid_text(const uint8_t *b, char *out) {
              *(const uint32_t*)b, *(const uint16_t*)(b + 4), *(const uint16_t*)(b + 6), b[8], b[9], b[10], b[11], b[12], b[13], b[14], b[15]);
 }
 
-/* a save header's combat / management level (CampaignSaveHeader, a value type: field offsets by name, from CampaignGuid at 0);
-   dsl_rows.c uses it too. 0 = the fields are not known. */
+/* a save header's CampaignGuid and combat / management levels (CampaignSaveHeader, a value type: il2cpp field offsets
+   include the 0x10 boxed object header, so unboxed offset = field_offset - 0x10; e.g. CampaignGuid is 0x0 on 25846389
+   and 0x8 on 27316807 after CombatLogFormatVersion was inserted). dsl_rows.c uses these too. */
+static int32_t hdr_off_guid = -2, hdr_off_c = -2, hdr_off_m = -2;
+static void hdr_offsets_init(void) {
+    if (hdr_off_guid != -2) return;
+    void *k = dsl_find_class("Refactor", "CampaignSaveHeader");
+    int32_t g = k ? dsl_field_offset(k, "CampaignGuid") : -1;
+    int32_t a = k ? dsl_field_offset(k, "CombatDifficulty") : -1;
+    int32_t b = k ? dsl_field_offset(k, "ManagementDifficulty") : -1;
+    hdr_off_guid = g >= 0x10 ? g - 0x10 : -1;
+    hdr_off_c = a >= 0x10 ? a - 0x10 : -1;
+    hdr_off_m = b >= 0x10 ? b - 0x10 : -1;
+    if (hdr_off_guid < 0 || hdr_off_c < 0 || hdr_off_m < 0)
+        dsl_log("world check: save header fields not found (guid %d c %d m %d)", hdr_off_guid, hdr_off_c, hdr_off_m);
+}
+int dsl_hdr_guid(const uint8_t *hdr, char out[40]) {
+    hdr_offsets_init();
+    if (!hdr || hdr_off_guid < 0 || hdr_off_guid + 16 > 0x100) return 0;
+    guid_text(hdr + hdr_off_guid, out);
+    return 1;
+}
 int dsl_hdr_levels(const uint8_t *hdr, int *c, int *m) {
-    static int32_t oc = -2, om = -2;
-    if (oc == -2) {
-        void *k = dsl_find_class("Refactor", "CampaignSaveHeader");
-        int32_t g = k ? dsl_field_offset(k, "CampaignGuid") : -1, a = k ? dsl_field_offset(k, "CombatDifficulty") : -1, b = k ? dsl_field_offset(k, "ManagementDifficulty") : -1;
-        oc = g >= 0 && a > g ? a - g : -1; om = g >= 0 && b > g ? b - g : -1;
-        if (oc < 0 || om < 0) dsl_log("world check: save header difficulty fields not found");
-    }
-    if (oc < 0 || om < 0 || oc + 4 > 0x100 || om + 4 > 0x100) return 0;
-    *c = *(const int32_t *)(hdr + oc); *m = *(const int32_t *)(hdr + om);
+    hdr_offsets_init();
+    if (!hdr || hdr_off_c < 0 || hdr_off_m < 0 || hdr_off_c + 4 > 0x100 || hdr_off_m + 4 > 0x100) return 0;
+    *c = *(const int32_t *)(hdr + hdr_off_c); *m = *(const int32_t *)(hdr + hdr_off_m);
     return 1;
 }
 
@@ -108,7 +122,8 @@ static void *my_load(void *self, void *name, const void *mi) {
     if (!mine || !*mine) mine = json_str(s, "modset");
     uint8_t hdr[0x100] = {0}; void *set = NULL;
     if (!try_header || !try_header(self, name, hdr, &set, NULL)) { dsl_log("world check: no header for %s: the game handles it", nm); json_free(s); return it; }
-    char g[40]; guid_text(hdr, g);
+    char g[40];
+    if (!dsl_hdr_guid(hdr, g)) { dsl_log("world check: save header guid field missing for %s: load allowed", nm); json_free(s); return it; }
     { int lc, lm; if (dsl_hdr_levels(hdr, &lc, &lm)) dsl_world_note_level(g, lc, lm); }   /* custom difficulty: by its level */
     dsl_world_hello(g);                                                  /* a host's multiplayer set: as this world uses it */
     dsl_saves_loading(nm, g);                                            /* a game world: its next saves go to the game's folder */

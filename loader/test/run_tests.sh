@@ -207,6 +207,9 @@ check "game without Hell running: worlds not on Hell load, although registered w
 print -r -- '{"world":null,"modset":"aaa","rule":"mods","worlds":{}}' > "$OUT/session_hell.json"
 r=$(run DYLD_INSERT_LIBRARIES="$FW/dsload.dylib" DSML_SESSION="$OUT/session_hell.json" FAKE_LEVELS="5,1;4,1")
 check "game without Hell running: an unregistered world on Hell is refused (flow K asks with Hell), an unregistered level-4 world loads" '[[ "$r" == *"WORLD save1_state=-2 save2_state=0 cancels=1"* ]] && log | grep -q "not registered, on a custom difficulty that does not run here" && log | grep -q "REFUSED save1 (world 11111111-1111-1111-1111-111111111111): the world.s mod set early-mod+hellmod"'
+# shifted CampaignSaveHeader (+0x8 prefix, as build 27316807 CombatLogFormatVersion at 0x0): both guid and difficulty levels read at field_offset - 0x10
+r=$(run DYLD_INSERT_LIBRARIES="$FW/dsload.dylib" DSML_SESSION="$OUT/session_hell.json" FAKE_HDR_SHIFT=8 FAKE_LEVELS="5,1;4,1")
+check "shifted CampaignSaveHeader (+0x8, build 27316807 layout): guid and difficulty levels still match" '[[ "$r" == *"WORLD save1_state=-2 save2_state=0 cancels=1"* ]] && log | grep -q "REFUSED save1 (world 11111111-1111-1111-1111-111111111111): the world.s mod set early-mod+hellmod"'
 mv "$OUT/profile.json.keep" "$M/profile.json"; mv "$M/hellmod" "$OUT/hellmod.off"
 
 print "== T1s test copies are silent, the owner's game is not (src/dsl_soft.c silent_install)"

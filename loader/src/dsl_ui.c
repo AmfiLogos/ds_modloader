@@ -1231,7 +1231,7 @@ static const Guid TIP_ID = { 0x64736c7569746970ull, 0x0000000000000003ull };   /
 static uintptr_t h_tip_shown_target, h_tip_etc;
 static int tip_shown; static Obj tip_test_target; static char tip_cur_title[160];
 static Obj tooltip_view(void) { return dsl_view_get(K.TooltipUI, DSL_VIEW_INACTIVE | DSL_VIEW_NOW); }   /* asked on a hover */
-static int tip_ok(void) { return m_tt_show && m_tt_hide && m_tb_id && f_etc_title >= 0 && f_etc_desc >= 0 && ctx_size > 0 && ctx_size <= 0xC0 && f_ctx_hidehold >= 0 && f_ctx_hidehold < ctx_size; }
+static int tip_ok(void) { return m_tt_show && m_tt_hide && m_tb_id && f_etc_title >= 0 && f_etc_desc >= 0 && ctx_size > 0 && ctx_size <= 0x100 && f_ctx_hidehold >= 0 && f_ctx_hidehold < ctx_size; }
 /* the tooltip window never takes a click while it shows our text (the stock screen clamp can push it over the element,
    e.g. a title button low on the screen); the window is pooled, so stock tooltips get their raycasts back on hide */
 static void tip_blocks(Obj etc, int on) {
@@ -1331,7 +1331,7 @@ static void tip_choose(float w, float h, float *ox, float *otop) {
 static void tip_card_rect(float r[4]) { Obj etc = hget(h_tip_etc); if (!etc || !rect_screen(etc, r)) r[0] = r[1] = r[2] = r[3] = 0; }
 static void tip_show_at(TipE *e, V2 pos) {
     Obj v = tooltip_view(); if (!v) return;
-    struct { uint8_t b[0xC0]; } ctx; memset(&ctx, 0, sizeof ctx); ctx.b[f_ctx_hidehold] = 1;   /* HideHoldLayout */
+    struct { uint8_t b[0x100]; } ctx; memset(&ctx, 0, sizeof ctx); ctx.b[f_ctx_hidehold] = 1;   /* HideHoldLayout */
     CALL(m_tt_show, void, Obj, Guid, int, Obj, V2, int, __typeof__(ctx))(v, TIP_ID, 0, str(BASE_KEY), pos, 0, ctx, m_tt_show);
     tip_shown = 1; hset(&h_tip_shown_target, e->target);
     snprintf(tip_cur_title, sizeof tip_cur_title, "%s", e->title);

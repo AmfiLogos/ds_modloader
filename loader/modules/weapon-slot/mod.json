@@ -12,7 +12,8 @@
  "vanilla_plus": true,
  "default_on": false,
  "game_builds": [
-  "25846389"
+  "25846389",
+  "27316807"
  ],
  "platforms": {
   "mac-arm64": {

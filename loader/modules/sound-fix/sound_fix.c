@@ -1,6 +1,6 @@
 // Sound settings fix (mod id sound-fix): the Options window's volume sliders and mute buttons change the sound at once,
 // as a dsload code module (runtime hooks, GameAssembly file unchanged). Client only: sound is local, nothing of the
-// game state changes. Every game call by il2cpp name (Mac and Windows); build 25846389 (DS_B.0.4.29).
+// game state changes. Every game call by il2cpp name (Mac and Windows); builds 25846389 (DS_B.0.4.29) and 27316807 (DS_B.0.4.38).
 //
 // The stock bug: the Options window (Refactor.UI.SubUI_SoundSetting, a prefab of the Addressables bundle uiprefab_assets_all)
 // writes the slider value to ITS reference of the audio mixer DSAudioMixer. Addressables put a copy of that mixer into
@@ -67,6 +67,13 @@ static int hook_named(const char *ns, const char *cls, const char *m, int argc, 
 
 DSL_EXPORT int dsl_plugin_init(const DSLHost *host, DSLPlugin *self) {
     H = host; ME = self;                               /* API 1 functions only */
+    /* Build 27316807+ (DS_B.0.4.38) fixes the stock bug natively: UserSettingEventHandler dispatches
+       UpdateType.SoundSetting_Changed -> FXPresenter.OnSoundSettingChanged -> SoundManager.RefreshSoundSetting. */
+    void *k_fxp = H->find_class("Refactor.FX", "FXPresenter");
+    if (k_fxp && H->find_method(k_fxp, "OnSoundSettingChanged", 1)) {
+        H->log(ME, "game applies sound settings natively (FXPresenter.OnSoundSettingChanged): standing down");
+        return 0;
+    }
     void *(*parent)(void *) = H->il2cpp_fn("il2cpp_class_get_parent");
     void *(*field)(void *, const char *) = H->il2cpp_fn("il2cpp_class_get_field_from_name");
     void (*cinit)(void *) = H->il2cpp_fn("il2cpp_runtime_class_init");

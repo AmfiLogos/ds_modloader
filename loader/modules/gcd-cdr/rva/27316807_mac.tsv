@@ -1,0 +1,7 @@
+# Per-build table, GameAssembly arm64 build 27316807 (DS_B.0.4.38). name <TAB> rva.
+# Verified from dump_27316807 + CooldownCondition.<OnSuccessCondition>d__2.MoveNext (0x8FD230).
+# Note: build 27316807 fixes global cooldown CDR natively (SkillComponent.AddGlobalCooldown + SkillCooldownCalculator),
+# so gcd_cdr.c runs as a clean no-op on 27316807; table kept populated for loader table-presence check.
+EntityExtensions.GetComponent<object>	0x19D4090
+slot.GetComponent<StatusReader>	0x6A35CC8
+il2cpp_codegen_initialize_runtime_metadata	0x734124

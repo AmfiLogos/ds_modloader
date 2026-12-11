@@ -1148,10 +1148,11 @@ static int row_add(DSLPlugin *self, const DSLLoadRow *r) { return dsl_rows_add(d
 static int row_filter(DSLPlugin *self, const DSLLoadFilter *f) { return dsl_rows_filter(dsl_plugin_name(self), f); }
 
 /* ------------------------------------------------------------------ the open world: register it; flow K */
+static int32_t off_clan = -1, off_cguid = -1;
 static int world_guid(char *out) {                                     /* ClanDataContainer.CampaignGuid of the open world */
-    Obj mf = mainflow(); if (!mf || off_cd < 0) return 0;
-    Obj cd = AT(mf, off_cd, Obj), cl = cd ? AT(cd, 0x50, Obj) : NULL; if (!cl) return 0;
-    const uint8_t *b = (const uint8_t *)cl + 0x10; int any = 0; for (int i = 0; i < 16; i++) any |= b[i];
+    Obj mf = mainflow(); if (!mf || off_cd < 0 || off_clan < 0 || off_cguid < 0) return 0;
+    Obj cd = AT(mf, off_cd, Obj), cl = cd ? AT(cd, off_clan, Obj) : NULL; if (!cl) return 0;
+    const uint8_t *b = (const uint8_t *)cl + off_cguid; int any = 0; for (int i = 0; i < 16; i++) any |= b[i];
     if (!any) return 0;
     snprintf(out, 40, "%08x-%04x-%04x-%02x%02x-%02x%02x%02x%02x%02x%02x",
              *(const uint32_t *)b, *(const uint16_t *)(b + 4), *(const uint16_t *)(b + 6), b[8], b[9], b[10], b[11], b[12], b[13], b[14], b[15]);
@@ -1322,15 +1323,27 @@ static void test_frame(void) {
     else if (c && !strcmp(c, "toggles")) { void dsl_rows_test_toggles(int); JNode *o = json_get(j, "on"); dsl_rows_test_toggles(o && o->t == JN_BOOL ? o->b : 1); }
     else if (c && !strcmp(c, "world_set")) dsl_world_set_mods(json_str(j, "guid"), ids, n);
     else if (c && !strcmp(c, "change")) { void dsl_rows_test_change(int); dsl_rows_test_change((int)(json_get(j, "row") ? json_get(j, "row")->num : 0)); }
-    else if (c && !strcmp(c, "save_file")) {                           /* the game's own manual save: CampaignSaveLoader.Save */
+    else if (c && !strcmp(c, "save_file")) {                           /* the game's own manual save: CampaignSaveLoader.Save (3 params on 25846389, 4 with lease=null on 27316807) */
         void *kmf = dsl_find_class("Refactor.Main", "MainFlow"); int32_t ol = kmf ? dsl_field_offset(kmf, "_campaignSaveLoader") : -1;
         void *kl = dsl_find_class("Refactor", "CampaignSaveLoader");
-        void *ms = kl ? dsl_find_method(kl, "Save", 3) : NULL;
+        void *ms3 = kl ? dsl_find_method(kl, "Save", 3) : NULL;
+        void *ms4 = !ms3 && kl ? dsl_find_method(kl, "Save", 4) : NULL;
         Obj (*snew)(const char *) = dsl_ga_sym("il2cpp_string_new");
         Obj mf = mainflow(), ld = mf && ol >= 0 ? AT(mf, ol, Obj) : NULL; const char *nm = json_str(j, "name") ? json_str(j, "name") : "Manual";
-        uint8_t (*sv)(Obj, Obj, uint8_t, Obj, const void *) = ms ? dsl_method_address(ms) : NULL;
-        int ok = ld && sv && snew ? sv(ld, snew(nm), 0, snew(nm), ms) : -1;
-        if (ok == 0) ok = sv(ld, snew(nm), 1, snew(nm), ms) ? 2 : 0;    /* Ironman worlds take only the autosave kind (as the multiplayer save does) */
+        int ok = -1;
+        if (ld && snew && ms3) {
+            uint8_t (*sv3)(Obj, Obj, uint8_t, Obj, const void *) = dsl_method_address(ms3);
+            if (sv3) {
+                ok = sv3(ld, snew(nm), 0, snew(nm), ms3);
+                if (ok == 0) ok = sv3(ld, snew(nm), 1, snew(nm), ms3) ? 2 : 0;    /* Ironman worlds take only the autosave kind */
+            }
+        } else if (ld && snew && ms4) {
+            uint8_t (*sv4)(Obj, Obj, uint8_t, Obj, Obj, const void *) = dsl_method_address(ms4);
+            if (sv4) {
+                ok = sv4(ld, snew(nm), 0, snew(nm), NULL, ms4);                   /* lease=null: Save acquires & releases its own lease */
+                if (ok == 0) ok = sv4(ld, snew(nm), 1, snew(nm), NULL, ms4) ? 2 : 0;
+            }
+        }
         dsl_log("reg test: save_file %s: %s", nm, ok < 0 ? "FAILED (names)" : ok == 2 ? "saved (Ironman: autosave kind)" : ok ? "saved" : "the game refused");
     }
     else if (c && !strcmp(c, "draft")) dsl_mods_draft(ids, json_get(j, "drop") ? -1 : n);
@@ -1443,6 +1456,9 @@ void dsl_reg_ready(DSLHost *h) {
     dsl_rows_install();
     void *kmf = dsl_find_class("Refactor.Main", "MainFlow");
     if (kmf) { off_scene = dsl_field_offset(kmf, "_currentScene"); off_cd = dsl_field_offset(kmf, "_campaignData"); off_cset = dsl_field_offset(kmf, "_campaignSetting"); }
+    { void *kcd = dsl_find_class("Refactor.Main", "CampaignDataContainer"), *kcl = dsl_find_class("Refactor", "ClanDataContainer");
+      off_clan = kcd ? dsl_field_offset(kcd, "ClanDataContainer") : 0x50; if (off_clan < 0) off_clan = 0x50;
+      off_cguid = kcl ? dsl_field_offset(kcl, "<CampaignGuid>k__BackingField") : 0x10; if (off_cguid < 0) off_cguid = 0x10; }
     { void *kc = dsl_find_class("Refactor.Main", "CampaignSettingContainer"), *ks = dsl_find_class("Refactor.Main", "CampaignStartSetting");
       if (kc) off_start = dsl_field_offset(kc, "<CampaignStartSetting>k__BackingField");
       if (ks) { off_lc = dsl_field_offset(ks, "_combatDifficulty"); off_lm = dsl_field_offset(ks, "_managementDifficulty"); }

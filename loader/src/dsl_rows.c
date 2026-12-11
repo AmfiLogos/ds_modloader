@@ -69,7 +69,7 @@ static uint8_t (*try_header)(Obj self, Obj name, void *hdr, Obj *set, const void
 static Obj (*str_new)(const char *);
 static void *(*obj_class)(Obj);
 static uintptr_t (*gc_new)(Obj, int); static Obj (*gc_get)(uintptr_t); static void (*gc_free)(uintptr_t);
-static int32_t mf_handler = -1;
+static int32_t mf_handler = -1, eh_load = -1;
 static int32_t o_parent = -1;                            /* SaveLoadView._saveSlotParent (the hidden-worlds lines) */
 static int32_t o_pview = -1;                             /* SaveLoadPresenter.<View>k__BackingField (its SaveLoadView) */
 static int32_t o_issel = -1;                             /* SubUI_SaveFileButton._isSelected (the selected save) */
@@ -106,6 +106,8 @@ void dsl_rows_install(void) {
     o_issel = fo(k_btn, "_isSelected"); unselect_all = ma(k_slv, "UnselectAllSlots", 0); lock_buttons = ma(k_slv, "LockLoadButtons", 0);
     o_bcount = fo(k_case, "_buttonCount"); case_refresh = ma(k_case, "RefreshSize", 0);
     void *kh = cls("Refactor.Main.Event", "CampaignLoadingEventHandler"); try_header = ma(kh, "TryGetSaveHeader", 3);
+    void *keh = cls("Refactor.Main.Event", "EventHandler"); eh_load = keh ? fo(keh, "<CampaignLoadingEventHandler>k__BackingField") : 0x28;
+    if (eh_load < 0) eh_load = 0x28;
     void *kmf = cls("Refactor.Main", "MainFlow"); mf_handler = fo(kmf, "_eventHandler");
     str_new = dsl_ga_sym("il2cpp_string_new"); obj_class = dsl_ga_sym("il2cpp_object_get_class");
     gc_new = dsl_ga_sym("il2cpp_gchandle_new"); gc_get = dsl_ga_sym("il2cpp_gchandle_get_target"); gc_free = dsl_ga_sym("il2cpp_gchandle_free");
@@ -138,23 +140,23 @@ static void jesc_(char *out, size_t n, const char *s) {                   /* tes
     }
     out[k] = 0;
 }
-static void guid_text(const uint8_t *b, char *out) {
-    snprintf(out, 40, "%08x-%04x-%04x-%02x%02x-%02x%02x%02x%02x%02x%02x",
-             *(const uint32_t *)b, *(const uint16_t *)(b + 4), *(const uint16_t *)(b + 6), b[8], b[9], b[10], b[11], b[12], b[13], b[14], b[15]);
-}
 
 /* save name -> guid (headers read once per name) */
 #define MAXS 256
 static struct { char name[256], guid[40]; } SG[MAXS]; static int nsg;
+int dsl_hdr_guid(const uint8_t *hdr, char out[40]);
+int dsl_hdr_levels(const uint8_t *hdr, int *c, int *m);
 static const char *guid_of_save(const char *name) {
     for (int i = 0; i < nsg; i++) if (!strcmp(SG[i].name, name)) return SG[i].guid;
-    Obj mf = dsl_soft_mainflow(), h = mf ? AT(mf, mf_handler, Obj) : NULL, lh = h ? AT(h, 0x28, Obj) : NULL;   /* EventHandler +0x28 = CampaignLoadingEventHandler */
+    Obj mf = dsl_soft_mainflow(), h = mf ? AT(mf, mf_handler, Obj) : NULL, lh = h && eh_load >= 0 ? AT(h, eh_load, Obj) : NULL;
     if (!lh) return NULL;
     uint8_t hdr[0x100] = {0}; Obj set = NULL;
     if (!try_header(lh, str_new(name), hdr, &set, NULL)) return NULL;
+    char g[40];
+    if (!dsl_hdr_guid(hdr, g)) return NULL;
     int i = nsg < MAXS ? nsg++ : MAXS - 1;
-    snprintf(SG[i].name, sizeof SG[i].name, "%s", name); guid_text(hdr, SG[i].guid);
-    { int dsl_hdr_levels(const uint8_t *hdr, int *c, int *m); int c, m;   /* custom difficulty: a world uses Hell only on Hell */
+    snprintf(SG[i].name, sizeof SG[i].name, "%s", name); snprintf(SG[i].guid, sizeof SG[i].guid, "%s", g);
+    { int c, m;   /* custom difficulty: a world uses Hell only on Hell */
       if (dsl_hdr_levels(hdr, &c, &m)) dsl_world_note_level(SG[i].guid, c, m); }
     return SG[i].guid;
 }
