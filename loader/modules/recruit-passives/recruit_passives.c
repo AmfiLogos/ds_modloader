@@ -2,7 +2,11 @@
 // 1. Shows each candidate's passive sub-skill trees on Recruitment candidate cards (SubUI_CandidateCard) in full-size
 //    framed slots, with an optional (default-ON, live-toggleable) compact row of smaller framed Active weapon slots
 //    aligned directly underneath — keeping both Active and Passive rows intact on the right-hand detail panel.
-// 2. Replaces all 17 passive sub-skill tree icons (12x12) and all 17 passive-tree Inscription badges (24x24 green
+// 2. Fixes passive sub-skill tree display order (SkillTreeDisplayOrder.CopyOrderedSubSkillTrees) so Update 4's new
+//    trees (Wildfire, Ranger, Frost, Evergreen, Repel) sort in exact weapon-family order matching Active trees
+//    (Sword -> Greatsword -> Shield -> Blunt -> Spear -> Bow -> Fire -> Water -> Nature), and pairs matching weapon
+//    families into the same vertical columns on Recruitment cards so every passive sits directly above its weapon.
+// 3. Replaces all 17 passive sub-skill tree icons (12x12) and all 17 passive-tree Inscription badges (24x24 green
 //    Uncommon diamonds) across the entire game: clean bright parent icons for the 9 original passive trees (no grey
 //    dimming or circle overlay), and custom pixel-art icons matching the game's palette for the 8 new passive trees
 //    (including straight 45-degree Spear Wall for Repel). Maps build 25846389's Unbreakable -> Fortitude.
@@ -25,8 +29,10 @@ typedef struct { float r, g, b, a; } Color;
 #define AHDR 0x20                                        /* il2cpp array header: klass, monitor, bounds, max_length */
 #define VANILLA_PPU 16.0f                                /* stock SKILLTREE_* and AFFECTER_*Inscription Sprite PPU */
 #define MAX_CARDS 64
+#define MAX_ENUM 64
 
 static struct {
+    void *(*object_get_class)(Obj);
     void *(*class_get_parent)(void *);
     void *(*class_get_field_from_name)(void *, const char *);
     size_t (*field_get_offset)(void *);
@@ -55,11 +61,14 @@ static struct {
 static struct {
     void *object, *comp, *go, *tr, *rt, *img, *graphic, *hlg, *rectoff;
     void *tex, *texture, *sprite, *color32;
-    void *card, *holder, *slot, *loader;
+    void *card, *holder, *slot, *order, *loader;
 } K;
 
 static struct {
-    int32_t cached_ptr, card_holder, card_price, holder_main, holder_sub, slot_icon;
+    int32_t cached_ptr, card_holder, card_price;
+    int32_t holder_main, holder_sub, holder_ord_main, holder_ord_sub;
+    int32_t slot_icon;
+    int32_t list_items, list_size;
 } O;
 
 static struct {
@@ -69,17 +78,26 @@ static struct {
     void *tr_parent, *tr_find, *tr_count, *tr_child;
     void *rt_setpos, *rt_setsize;
     void *gr_color, *hlg_spacing, *hlg_padding, *ro_left;
+    void *slot_set;
 } M;
 
 static struct {
     int32_t rgba32, point, clamp, keep;
 } E;
 
+/* ---- dynamic enum-to-family & canonical-order tables (build-agnostic: 25846389 + 27316807) ---- */
+static int32_t main_fam[MAX_ENUM];
+static int32_t main_rank[MAX_ENUM];
+static const char *main_name[MAX_ENUM];
+static int32_t sub_fam[MAX_ENUM];
+static int32_t sub_rank[MAX_ENUM];
+static const char *sub_name[MAX_ENUM];
+
 static uintptr_t h_st_sprites[RP_ST_COUNT];
 static uintptr_t h_insc_sprites[RP_INSC_COUNT];
 static uintptr_t h_cards[MAX_CARDS];
 static int n_cards;
-static unsigned n_card_swaps, n_st_hits, n_insc_hits;
+static unsigned n_card_swaps, n_card_pairs, n_order_fixes, n_st_hits, n_insc_hits;
 
 /* ---- il2cpp lookup helpers ---- */
 static int32_t foff(void *k, const char *name) {
@@ -181,6 +199,84 @@ static Obj tr_find(Obj tr, const char *name) {
     void *a[1] = { s };
     return invoke(M.tr_find, tr, a);
 }
+
+static void init_list_offsets(Obj list) {
+    if (O.list_items >= 0 && O.list_size >= 0) return;
+    if (!list) return;
+    void *kl = I.object_get_class(list);
+    if (!kl) return;
+    O.list_items = foff(kl, "_items");
+    O.list_size  = foff(kl, "_size");
+}
+
+static void init_tree_tables(void) {
+    for (int i = 0; i < MAX_ENUM; i++) {
+        main_fam[i] = -1; main_rank[i] = 1000 + i; main_name[i] = NULL;
+        sub_fam[i]  = -1; sub_rank[i]  = 1000 + i; sub_name[i]  = NULL;
+    }
+    /* Weapon family order follows MainSkillTreeType canonically */
+    static const struct { const char *name; int fam; int rank; } MAIN_SPEC[] = {
+        { "Sword",       0,  0 },
+        { "Greatsword",  1,  1 },
+        { "Dagger",      2,  2 },
+        { "Shield",      3,  3 },
+        { "Blunt",       4,  4 },
+        { "Axe",         5,  5 },
+        { "Spear",       6,  6 },
+        { "Bow",         7,  7 },
+        { "Crossbow",    8,  8 },
+        { "FireMagic",   9,  9 },
+        { "WaterMagic", 10, 10 },
+        { "NatureMagic",11, 11 },
+    };
+    for (size_t i = 0; i < sizeof(MAIN_SPEC) / sizeof(MAIN_SPEC[0]); i++) {
+        int32_t v = enum_v("Refactor", "MainSkillTreeType", MAIN_SPEC[i].name, -1);
+        if (v >= 0 && v < MAX_ENUM) {
+            main_fam[v]  = MAIN_SPEC[i].fam;
+            main_rank[v] = MAIN_SPEC[i].rank;
+            main_name[v] = MAIN_SPEC[i].name;
+        }
+    }
+    /* Passive sub-skill trees mapped to the EXACT weapon family order above */
+    static const struct { const char *name; int fam; int rank; } SUB_SPEC[] = {
+        { "Logging",      -1,  0 },
+        { "Mining",       -1,  1 },
+        { "Cooking",      -1,  2 },
+        { "Crafting",     -1,  3 },
+        { "Construction", -1,  4 },
+        { "Research",     -1,  5 },
+        { "Warrior",       0,  6 },
+        { "Fortitude",     0,  7 },
+        { "Unbreakable",   0,  7 },  /* build 25846389 name for Fortitude */
+        { "Execution",     1,  8 },
+        { "Berserker",     1,  9 },
+        { "Guardian",      3, 10 },
+        { "Fortress",      4, 11 },
+        { "Concussion",    4, 12 },
+        { "Stake",         6, 13 },
+        { "Repel",         6, 14 },
+        { "Blitz",         7, 15 },
+        { "Ranger",        7, 16 },
+        { "Burst",         9, 17 },
+        { "Wildfire",      9, 18 },
+        { "Tide",         10, 19 },
+        { "Frost",        10, 20 },
+        { "Harmony",      11, 21 },
+        { "Evergreen",    11, 22 },
+    };
+    for (size_t i = 0; i < sizeof(SUB_SPEC) / sizeof(SUB_SPEC[0]); i++) {
+        int32_t v = enum_v("Refactor", "SubSkillTreeType", SUB_SPEC[i].name, -1);
+        if (v >= 0 && v < MAX_ENUM) {
+            sub_fam[v]  = SUB_SPEC[i].fam;
+            sub_rank[v] = SUB_SPEC[i].rank;
+            sub_name[v] = SUB_SPEC[i].name;
+        }
+    }
+}
+
+static int32_t rank_of_sub(int32_t v) { return (v >= 0 && v < MAX_ENUM) ? sub_rank[v] : 2000 + v; }
+static int32_t fam_of_sub(int32_t v)  { return (v >= 0 && v < MAX_ENUM) ? sub_fam[v] : -1; }
+static int32_t fam_of_main(int32_t v) { return (v >= 0 && v < MAX_ENUM) ? main_fam[v] : -1; }
 
 /* ---- fast ASCII decode of Il2CppString ---- */
 static int ilstr_ascii(Obj s, char *out, size_t cap) {
@@ -289,7 +385,7 @@ static int find_insc_key(const char *key) {
     return -1;
 }
 
-/* ---- Option A card layout (Passives full-size + smaller framed Actives underneath, live toggleable) ---- */
+/* ---- Option A card layout + 1-to-1 weapon-family column matching ---- */
 static void track_card(Obj card) {
     if (!alive(card)) return;
     int free_slot = -1;
@@ -306,6 +402,95 @@ static void track_card(Obj card) {
     }
 }
 
+static void set_slot_name(Obj slot, const char *name) {
+    if (!alive(slot)) return;
+    Obj s = name ? I.string_new(name) : NULL;
+    void *a[1] = { s };
+    invoke(M.slot_set, slot, a);
+}
+
+static void align_card_columns(Obj card, int show_act, int force) {
+    if (!alive(card)) return;
+    Obj holder = AT(card, O.card_holder, Obj);
+    if (!alive(holder)) return;
+    Obj main_list = AT(holder, O.holder_ord_main, Obj);
+    Obj sub_list  = AT(holder, O.holder_ord_sub, Obj);
+    Obj main_slots = AT(holder, O.holder_main, Obj);
+    Obj sub_slots  = AT(holder, O.holder_sub, Obj);
+    if (!main_list || !sub_list || !main_slots || !sub_slots) return;
+
+    init_list_offsets(main_list);
+    if (O.list_items < 0 || O.list_size < 0) return;
+
+    int32_t nm = AT(main_list, O.list_size, int32_t);
+    int32_t ns = AT(sub_list, O.list_size, int32_t);
+    Obj m_arr = AT(main_list, O.list_items, Obj);
+    Obj s_arr = AT(sub_list, O.list_items, Obj);
+    if (!m_arr || !s_arr) return;
+    if (nm < 0) nm = 0;
+    if (ns < 0) ns = 0;
+    if ((uintptr_t)nm > arr_len(m_arr)) nm = (int32_t)arr_len(m_arr);
+    if ((uintptr_t)ns > arr_len(s_arr)) ns = (int32_t)arr_len(s_arr);
+
+    int max_m = (int)arr_len(main_slots);
+    int max_s = (int)arr_len(sub_slots);
+    if (max_m > 8) max_m = 8;
+    if (max_s > 8) max_s = 8;
+    if (nm > max_m) nm = max_m;
+    if (ns > max_s) ns = max_s;
+
+    int32_t mv[8], sv[8];
+    for (int i = 0; i < nm; i++) mv[i] = AT(m_arr, AHDR + i * 4, int32_t);
+    for (int i = 0; i < ns; i++) sv[i] = AT(s_arr, AHDR + i * 4, int32_t);
+
+    int32_t om[8], os[8];
+    int nm_out = 0, ns_out = 0;
+    if (!show_act) {
+        /* When actives are hidden, show passives in pure canonical weapon-family order */
+        for (int i = 0; i < nm; i++) om[nm_out++] = mv[i];
+        for (int i = 0; i < ns; i++) os[ns_out++] = sv[i];
+    } else {
+        /* Pair matching weapon families into the same vertical column first (in canonical weapon-family order),
+           then place any remaining unmatched actives and passives in canonical order to the right. */
+        int used_m[8] = {0}, used_s[8] = {0};
+        for (int i = 0; i < nm; i++) {
+            int32_t mf = fam_of_main(mv[i]);
+            if (mf < 0) continue;
+            for (int j = 0; j < ns; j++) {
+                if (!used_s[j] && fam_of_sub(sv[j]) == mf) {
+                    used_m[i] = 1; used_s[j] = 1;
+                    om[nm_out++] = mv[i];
+                    os[ns_out++] = sv[j];
+                    break;
+                }
+            }
+        }
+        for (int i = 0; i < nm; i++) if (!used_m[i]) om[nm_out++] = mv[i];
+        for (int j = 0; j < ns; j++) if (!used_s[j]) os[ns_out++] = sv[j];
+    }
+
+    int changed = force;
+    for (int i = 0; i < nm_out; i++) if (om[i] != mv[i]) changed = 1;
+    for (int i = 0; i < ns_out; i++) if (os[i] != sv[i]) changed = 1;
+    if (!changed) return;
+
+    /* Verify every enum name is known before rewriting slots so we never drop an unknown future tree */
+    for (int i = 0; i < nm_out; i++) if (om[i] < 0 || om[i] >= MAX_ENUM || !main_name[om[i]]) return;
+    for (int i = 0; i < ns_out; i++) if (os[i] < 0 || os[i] >= MAX_ENUM || !sub_name[os[i]]) return;
+
+    for (int i = 0; i < max_s; i++) {
+        Obj slot = AT(sub_slots, AHDR + i * (int)sizeof(Obj), Obj);
+        set_slot_name(slot, i < ns_out ? sub_name[os[i]] : NULL);
+    }
+    for (int i = 0; i < max_m; i++) {
+        Obj slot = AT(main_slots, AHDR + i * (int)sizeof(Obj), Obj);
+        set_slot_name(slot, i < nm_out ? main_name[om[i]] : NULL);
+    }
+    if (++n_card_pairs <= 5) {
+        H->log(ME, "card columns paired (%d passives / %d actives, #%u)", ns_out, nm_out, n_card_pairs);
+    }
+}
+
 static void apply_card_layout(Obj card, int show_act) {
     if (!alive(card)) return;
     Obj holder = AT(card, O.card_holder, Obj);
@@ -319,7 +504,7 @@ static void apply_card_layout(Obj card, int show_act) {
     Obj price_txt_tr = alive(price_txt) ? comp_tr(price_txt) : tr_find(ctr, "Txt_PriceValue");
 
     if (show_act) {
-        /* Option A: keep exact 96px card height, nudge price +6px up, Passives full 32x32, Actives 20x20 below */
+        /* Option A: keep exact 96px card height, nudge price +6px up, Passives full 32x32, Actives 22x22 below */
         set_rt_pos(price_icon_tr, 136.0f, 33.0f);
         set_rt_pos(price_txt_tr, 192.9f, -17.0f);
         set_rt_pos(htr, 189.0f, -1.0f);
@@ -346,7 +531,7 @@ static void setup_card_slots(Obj card) {
     /* 1. Route the original 3 full-size slots (32x32, icon 24x24) to Passive sub-skill trees */
     AT(holder, O.holder_sub, Obj) = main_arr;
 
-    /* 2. Clone holder GameObject as sibling RP_ActiveHolder with 3 smaller framed slots (20x20, icon 12x12) */
+    /* 2. Clone holder GameObject as sibling RP_ActiveHolder with 3 smaller framed slots (22x22, icon 16x16) */
     Obj ctr = comp_tr(card);
     Obj hgo = comp_go(holder);
     Obj act_arr = NULL;
@@ -357,7 +542,6 @@ static void setup_card_slots(Obj card) {
             Obj aname = I.string_new("RP_ActiveHolder");
             if (aname) { void *a_nm[1] = { aname }; invoke(M.obj_name, ago, a_nm); }
             Obj atr = go_tr(ago);
-            /* Remove duplicated SubUI_RecruitSkillTreeHolder script so only layout + 3 SkillTreeSlots remain */
             Obj dup_holder = get_comp(atr, K.holder);
             if (alive(dup_holder)) {
                 void *a_d[1] = { dup_holder };
@@ -378,7 +562,6 @@ static void setup_card_slots(Obj card) {
                     invoke(M.ro_left, pad, a_pl);
                 }
             }
-            /* Collect the 3 cloned SkillTreeSlot children and size them cleanly to 22x22 frame / 16x16 crisp icon */
             Obj cnt_box = invoke(M.tr_count, atr, NULL);
             int32_t nch = cnt_box ? *(int32_t *)I.object_unbox(cnt_box) : 0;
             Obj slots[8];
@@ -422,20 +605,52 @@ static void on_setting_changed(void *ud, const char *id) {
     int show = show_actives_on();
     for (int i = 0; i < n_cards; i++) {
         Obj c = h_cards[i] ? I.gch_target(h_cards[i]) : NULL;
-        if (alive(c)) apply_card_layout(c, show);
+        if (alive(c)) {
+            apply_card_layout(c, show);
+            align_card_columns(c, show, 1);
+        }
     }
     H->log(ME, "setting show_actives -> %d (updated active candidate cards)", show);
 }
 
 /* ---- runtime hooks ---- */
+static void (*o_copy_sub)(Obj self, Obj source, Obj destination, const void *mi);
+static void h_copy_sub(Obj self, Obj source, Obj destination, const void *mi) {
+    o_copy_sub(self, source, destination, mi);
+    if (!destination) return;
+    init_list_offsets(destination);
+    if (O.list_items < 0 || O.list_size < 0) return;
+    int32_t n = AT(destination, O.list_size, int32_t);
+    Obj items = AT(destination, O.list_items, Obj);
+    if (!items || n <= 1 || (uintptr_t)n > arr_len(items)) return;
+    /* Insertion sort in-place by exact weapon-family canonical rank (fixes Repel/Ranger/Wildfire/Frost/Evergreen order) */
+    int32_t *a = (int32_t *)((char *)items + AHDR);
+    int moved = 0;
+    for (int32_t i = 1; i < n; i++) {
+        int32_t key = a[i], rk = rank_of_sub(key);
+        int32_t j = i - 1;
+        while (j >= 0 && rank_of_sub(a[j]) > rk) {
+            a[j + 1] = a[j];
+            j--;
+            moved = 1;
+        }
+        a[j + 1] = key;
+    }
+    if (moved && ++n_order_fixes <= 5) {
+        H->log(ME, "fixed passive skill tree display order (%d trees, #%u)", n, n_order_fixes);
+    }
+}
+
 static void (*o_card_set)(Obj self, Obj candidate, const void *mi);
 static void h_card_set(Obj self, Obj candidate, const void *mi) {
+    int show = show_actives_on();
     if (alive(self)) {
         setup_card_slots(self);
         track_card(self);
-        apply_card_layout(self, show_actives_on());
+        apply_card_layout(self, show);
     }
     o_card_set(self, candidate, mi);
+    if (alive(self)) align_card_columns(self, show, 0);
 }
 
 static Obj (*o_load_icon)(Obj self, Obj path, Obj default_icon, const void *mi);
@@ -503,7 +718,10 @@ static Obj h_load_affecter_skill(Obj self, Obj key, const void *mi) {
 /* ---- entry point ---- */
 DSL_EXPORT int dsl_plugin_init(const DSLHost *host, DSLPlugin *self) {
     H = host; ME = self;
+    O.list_items = -1;
+    O.list_size  = -1;
 #define FN(v, n) *(void **)&I.v = H->il2cpp_fn(n)
+    FN(object_get_class, "il2cpp_object_get_class");
     FN(class_get_parent, "il2cpp_class_get_parent");
     FN(class_get_field_from_name, "il2cpp_class_get_field_from_name");
     FN(field_get_offset, "il2cpp_field_get_offset");
@@ -548,20 +766,24 @@ DSL_EXPORT int dsl_plugin_init(const DSLHost *host, DSLPlugin *self) {
     K.card    = H->find_class("Refactor.UI", "SubUI_CandidateCard");
     K.holder  = H->find_class("Refactor.UI", "SubUI_RecruitSkillTreeHolder");
     K.slot    = H->find_class("Refactor.UI", "SkillTreeSlot");
+    K.order   = H->find_class("Refactor.UI", "SkillTreeDisplayOrder");
     K.loader  = H->find_class("Refactor.Addressable", "GameResourceLoader");
     if (!K.object || !K.comp || !K.go || !K.tr || !K.rt || !K.img || !K.graphic || !K.hlg || !K.rectoff
-        || !K.tex || !K.texture || !K.sprite || !K.color32 || !K.card || !K.holder || !K.slot || !K.loader) {
+        || !K.tex || !K.texture || !K.sprite || !K.color32 || !K.card || !K.holder || !K.slot || !K.order || !K.loader) {
         H->log(ME, "a required game class was not found");
         return 3;
     }
 
-    O.cached_ptr  = foff(K.object, "m_CachedPtr");
-    O.card_holder = foff(K.card, "_skillTreeHolder");
-    O.card_price  = foff(K.card, "_recruitPrice");
-    O.holder_main = foff(K.holder, "_mainSkillTreeSlots");
-    O.holder_sub  = foff(K.holder, "_subSkillTreeSlots");
-    O.slot_icon   = foff(K.slot, "_imgSkillTreeIcon");
-    if (O.cached_ptr < 0 || O.card_holder < 0 || O.card_price < 0 || O.holder_main < 0 || O.holder_sub < 0 || O.slot_icon < 0) return 4;
+    O.cached_ptr      = foff(K.object, "m_CachedPtr");
+    O.card_holder     = foff(K.card, "_skillTreeHolder");
+    O.card_price      = foff(K.card, "_recruitPrice");
+    O.holder_main     = foff(K.holder, "_mainSkillTreeSlots");
+    O.holder_sub      = foff(K.holder, "_subSkillTreeSlots");
+    O.holder_ord_main = foff(K.holder, "_orderedMainSkillTrees");
+    O.holder_ord_sub  = foff(K.holder, "_orderedSubSkillTrees");
+    O.slot_icon       = foff(K.slot, "_imgSkillTreeIcon");
+    if (O.cached_ptr < 0 || O.card_holder < 0 || O.card_price < 0 || O.holder_main < 0 || O.holder_sub < 0
+        || O.holder_ord_main < 0 || O.holder_ord_sub < 0 || O.slot_icon < 0) return 4;
 
     M.tex_ctor    = msig(K.tex, ".ctor", 4, "Int32,Int32,TextureFormat,Boolean");
     M.tex_set     = msig(K.tex, "SetPixels32", 1, "Color32[]");
@@ -588,10 +810,11 @@ DSL_EXPORT int dsl_plugin_init(const DSLHost *host, DSLPlugin *self) {
     M.hlg_spacing = msig(K.hlg, "set_spacing", 1, "Single");
     M.hlg_padding = msig(K.hlg, "get_padding", 0, NULL);
     M.ro_left     = msig(K.rectoff, "set_left", 1, "Int32");
+    M.slot_set    = msig(K.slot, "SetSkillTree", 1, "String");
     if (!M.tex_ctor || !M.tex_set || !M.tex_apply || !M.tex_filter || !M.tex_wrap || !M.spr_create || !M.obj_hide
         || !M.obj_inst || !M.obj_destroy || !M.comp_go || !M.comp_tr || !M.comp_get || !M.go_active || !M.go_tr
         || !M.tr_find || !M.tr_count || !M.tr_child || !M.rt_setpos || !M.rt_setsize || !M.gr_color
-        || !M.hlg_spacing || !M.hlg_padding || !M.ro_left) {
+        || !M.hlg_spacing || !M.hlg_padding || !M.ro_left || !M.slot_set) {
         return 5;
     }
 
@@ -599,26 +822,31 @@ DSL_EXPORT int dsl_plugin_init(const DSLHost *host, DSLPlugin *self) {
     E.point  = enum_v("UnityEngine", "FilterMode", "Point", 0);
     E.clamp  = enum_v("UnityEngine", "TextureWrapMode", "Clamp", 1);
     E.keep   = enum_v("UnityEngine", "HideFlags", "DontUnloadUnusedAsset", 32);
+    init_tree_tables();
 
-    int r = H->hook_method(ME, "Refactor.UI", "SubUI_CandidateCard", "SetCard", 1,
-                           (void *)h_card_set, (void **)&o_card_set);
-    if (r) { H->log(ME, "hook SubUI_CandidateCard.SetCard failed (%d)", r); return 6; }
+    int r = H->hook_method(ME, "Refactor.UI", "SkillTreeDisplayOrder", "CopyOrderedSubSkillTrees", 2,
+                           (void *)h_copy_sub, (void **)&o_copy_sub);
+    if (r) { H->log(ME, "hook SkillTreeDisplayOrder.CopyOrderedSubSkillTrees failed (%d)", r); return 6; }
+
+    r = H->hook_method(ME, "Refactor.UI", "SubUI_CandidateCard", "SetCard", 1,
+                       (void *)h_card_set, (void **)&o_card_set);
+    if (r) { H->log(ME, "hook SubUI_CandidateCard.SetCard failed (%d)", r); return 7; }
 
     r = H->hook_method(ME, "Refactor.Addressable", "GameResourceLoader", "LoadIcon", 2,
                        (void *)h_load_icon, (void **)&o_load_icon);
-    if (r) { H->log(ME, "hook GameResourceLoader.LoadIcon failed (%d)", r); return 7; }
+    if (r) { H->log(ME, "hook GameResourceLoader.LoadIcon failed (%d)", r); return 8; }
 
     r = H->hook_method(ME, "Refactor.Addressable", "GameResourceLoader", "LoadAffecterIcon", 1,
                        (void *)h_load_affecter, (void **)&o_load_affecter);
-    if (r) { H->log(ME, "hook GameResourceLoader.LoadAffecterIcon failed (%d)", r); return 8; }
+    if (r) { H->log(ME, "hook GameResourceLoader.LoadAffecterIcon failed (%d)", r); return 9; }
 
     r = H->hook_method(ME, "Refactor.Addressable", "GameResourceLoader", "LoadAffecterIconWithSkill", 1,
                        (void *)h_load_affecter_skill, (void **)&o_load_affecter_skill);
-    if (r) { H->log(ME, "hook GameResourceLoader.LoadAffecterIconWithSkill failed (%d)", r); return 9; }
+    if (r) { H->log(ME, "hook GameResourceLoader.LoadAffecterIconWithSkill failed (%d)", r); return 10; }
 
     if (DSL_HAS(H, settings_on_change)) H->settings_on_change(ME, on_setting_changed, NULL);
 
-    H->log(ME, "recruit-passives ready (4 hooks: 17 passive icons + 17 inscription badges + Option A Recruit cards, show_actives=%d)",
+    H->log(ME, "recruit-passives ready (5 hooks: 17 passive icons + 17 inscription badges + Option A paired Recruit cards, show_actives=%d)",
            show_actives_on());
     return 0;
 }

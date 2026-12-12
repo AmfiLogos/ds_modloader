@@ -55,6 +55,7 @@ locked-slots	locked_slots.c	my_reg	Refactor.Control.InteractionOptionControl$$Re
 locked-slots	locked_slots.c	my_show	Refactor.UI.InteractionOptionUI$$Show/1(InteractionOption)	active: always (mod enabled)
 locked-slots	locked_slots.c	my_setitem	Refactor.UI.ItemSlotUI$$SetItem/2	active: always (mod enabled)
 locked-slots	locked_slots.c	my_tip	Refactor.UI.Tooltip_Item$$Show/1	active: always (mod enabled)
+recruit-passives	recruit_passives.c	h_copy_sub	-	active: always (mod enabled)
 recruit-passives	recruit_passives.c	h_card_set	-	active: always (mod enabled)
 recruit-passives	recruit_passives.c	h_load_icon	-	active: always (mod enabled)
 recruit-passives	recruit_passives.c	h_load_affecter	-	active: always (mod enabled)

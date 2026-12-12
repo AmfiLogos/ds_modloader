@@ -7318,6 +7318,23 @@
   {
    "owner": "recruit-passives",
    "kind": "detour",
+   "method": "Refactor.UI.SkillTreeDisplayOrder$$CopyOrderedSubSkillTrees",
+   "platforms": {
+    "mac-arm64": {
+     "rva": "0xf28f4c"
+    },
+    "win-x64": {
+     "rva": "0xc34120"
+    }
+   },
+   "active": "always (mod enabled)",
+   "label": "recruit-passives SkillTreeDisplayOrder.CopyOrderedSubSkillTrees",
+   "source": "ds_modloader:loader/modules/recruit-passives/recruit_passives.c",
+   "key": "recruit-passives|recruit_passives.c|h_copy_sub|"
+  },
+  {
+   "owner": "recruit-passives",
+   "kind": "detour",
    "method": "Refactor.UI.SubUI_CandidateCard$$SetCard",
    "platforms": {
     "mac-arm64": {
