@@ -848,7 +848,7 @@ def pick_method(label, names, plats):
     if len(mac) == 1: return mac[0]
     return None
 
-OWN_ORDER = {"loader": 0, "multiplayer": 1, "custom-modes": 2, "gcd-cdr": 3, "hell-difficulty": 4, "zetu-suite": 5, "sound-fix": 6, "live-hp": 7, "weapon-slot": 8, "locked-slots": 9}
+OWN_ORDER = {"loader": 0, "multiplayer": 1, "custom-modes": 2, "gcd-cdr": 3, "hell-difficulty": 4, "zetu-suite": 5, "sound-fix": 6, "live-hp": 7, "weapon-slot": 8, "locked-slots": 9, "recruit-passives": 10}
 
 def src_name(s):
     f = s["file"]

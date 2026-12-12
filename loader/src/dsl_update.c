@@ -62,6 +62,7 @@ static const struct { const char *id, *repo; } MOD_REPOS[] = {
     { "zetu-suite", "AmfiLogos/ds_modloader" }, { "sound-fix", "AmfiLogos/ds_modloader" },
     { "live-hp", "AmfiLogos/ds_modloader" }, { "multi-bar", "AmfiLogos/ds_modloader" },
     { "weapon-slot", "AmfiLogos/ds_modloader" }, { "locked-slots", "AmfiLogos/ds_modloader" },
+    { "recruit-passives", "AmfiLogos/ds_modloader" },
     { "dsmp-bridge", "AmfiLogos/ds_multiplayer" },     /* hidden library for BepInEx mods: installed with the mods that need it */
 };
 

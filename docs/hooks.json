@@ -7263,6 +7263,74 @@
    "label": "multi-bar SkillSlotUI.OnDrop",
    "source": "ds_modloader:loader/modules/multi-bar/multi_bar.c",
    "key": "multi-bar|multi_bar.c|hk_drop|"
+  },
+  {
+   "owner": "recruit-passives",
+   "kind": "detour",
+   "method": "Refactor.Addressable.GameResourceLoader$$LoadAffecterIcon",
+   "platforms": {
+    "mac-arm64": {
+     "rva": "0xe5f094"
+    },
+    "win-x64": {
+     "rva": "0xb65aa0"
+    }
+   },
+   "active": "always (mod enabled)",
+   "label": "recruit-passives GameResourceLoader.LoadAffecterIcon",
+   "source": "ds_modloader:loader/modules/recruit-passives/recruit_passives.c",
+   "key": "recruit-passives|recruit_passives.c|h_load_affecter|"
+  },
+  {
+   "owner": "recruit-passives",
+   "kind": "detour",
+   "method": "Refactor.Addressable.GameResourceLoader$$LoadAffecterIconWithSkill",
+   "platforms": {
+    "mac-arm64": {
+     "rva": "0xe5f290"
+    },
+    "win-x64": {
+     "rva": "0xb65880"
+    }
+   },
+   "active": "always (mod enabled)",
+   "label": "recruit-passives GameResourceLoader.LoadAffecterIconWithSkill",
+   "source": "ds_modloader:loader/modules/recruit-passives/recruit_passives.c",
+   "key": "recruit-passives|recruit_passives.c|h_load_affecter_skill|"
+  },
+  {
+   "owner": "recruit-passives",
+   "kind": "detour",
+   "method": "Refactor.Addressable.GameResourceLoader$$LoadIcon",
+   "platforms": {
+    "mac-arm64": {
+     "rva": "0xe5ef88"
+    },
+    "win-x64": {
+     "rva": "0xb65c20"
+    }
+   },
+   "active": "always (mod enabled)",
+   "label": "recruit-passives GameResourceLoader.LoadIcon",
+   "source": "ds_modloader:loader/modules/recruit-passives/recruit_passives.c",
+   "key": "recruit-passives|recruit_passives.c|h_load_icon|"
+  },
+  {
+   "owner": "recruit-passives",
+   "kind": "detour",
+   "method": "Refactor.UI.SubUI_CandidateCard$$SetCard",
+   "platforms": {
+    "mac-arm64": {
+     "rva": "0xf281d4"
+    },
+    "win-x64": {
+     "rva": "0xc34b50"
+    }
+   },
+   "active": "always (mod enabled)",
+   "label": "recruit-passives SubUI_CandidateCard.SetCard",
+   "source": "ds_modloader:loader/modules/recruit-passives/recruit_passives.c",
+   "key": "recruit-passives|recruit_passives.c|h_card_set|"
   }
  ],
  "notes": []

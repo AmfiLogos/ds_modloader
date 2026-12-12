@@ -372,3 +372,7 @@ multi-bar	detour	Refactor.UI.QuickSlotUIPresenter$$RefreshOnInventoryChanged	0xf
 multi-bar	detour	Refactor.UI.QuickSlotUIPresenter$$RefreshOnSelect	0xf22bfc	0xc23330	always	multi-bar QuickSlotUIPresenter.RefreshOnSelect	ds_modloader:loader/modules/multi-bar/multi_bar.c
 multi-bar	detour	Refactor.UI.QuickSlotUIPresenter$$RefreshOnSkillChanged	0xf2396c	0xc23840	always	multi-bar QuickSlotUIPresenter.RefreshOnSkillChanged	ds_modloader:loader/modules/multi-bar/multi_bar.c
 multi-bar	detour	Refactor.UI.SkillSlotUI$$OnDrop	0xf246b8	0xc26290	always	multi-bar SkillSlotUI.OnDrop	ds_modloader:loader/modules/multi-bar/multi_bar.c
+recruit-passives	detour	Refactor.Addressable.GameResourceLoader$$LoadAffecterIcon	0xe5f094	0xb65aa0	always (mod enabled)	recruit-passives GameResourceLoader.LoadAffecterIcon	ds_modloader:loader/modules/recruit-passives/recruit_passives.c
+recruit-passives	detour	Refactor.Addressable.GameResourceLoader$$LoadAffecterIconWithSkill	0xe5f290	0xb65880	always (mod enabled)	recruit-passives GameResourceLoader.LoadAffecterIconWithSkill	ds_modloader:loader/modules/recruit-passives/recruit_passives.c
+recruit-passives	detour	Refactor.Addressable.GameResourceLoader$$LoadIcon	0xe5ef88	0xb65c20	always (mod enabled)	recruit-passives GameResourceLoader.LoadIcon	ds_modloader:loader/modules/recruit-passives/recruit_passives.c
+recruit-passives	detour	Refactor.UI.SubUI_CandidateCard$$SetCard	0xf281d4	0xc34b50	always (mod enabled)	recruit-passives SubUI_CandidateCard.SetCard	ds_modloader:loader/modules/recruit-passives/recruit_passives.c

@@ -150,6 +150,13 @@ put $LS/locked-slots.dylib
 cp modules/locked-slots/mod.json $LS/
 echo "built $LS"
 
+# recruit-passives (Recruit Passives & Icons): one source, every hook by il2cpp name (no per-build table)
+RP=build/mods/recruit-passives; mkdir -p $RP
+nice -n 19 clang -arch arm64 $CF -Isdk -dynamiclib -install_name @rpath/recruit-passives.dylib -o $RP/recruit-passives.dylib.tmp modules/recruit-passives/recruit_passives.c
+put $RP/recruit-passives.dylib
+cp modules/recruit-passives/mod.json $RP/
+echo "built $RP"
+
 # hell-difficulty: code half + table half (hell_data.c rebuilds the Hell table bundle from the player's stock one and the
 # delta rva/<build>_mac_tables.dsdelta; without the delta the module turns Hell off). The delta is made from the stock
 # Mac table bundle (game file, read only; HELL_STOCK_MAC / HELL_STOCK_MAC_<build> / HELL_STOCK_DIR) by

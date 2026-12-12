@@ -13,7 +13,7 @@ if [[ -n ${OUTDIR:-} ]]; then OLDDIR="$OUTDIR/old"; else OUTDIR="$HERE/build"; O
 NAME="Dungeon Settlers Modded"; APP="$OUTDIR/$NAME.app"
 BIE_VER=$(sed -n 's/^VER=//p' "$HERE/bepinex/install_bepinex.sh" | head -1)
 ML_VER=$(sed -n 's/^VER=//p' "$HERE/melon/install_melon.sh" | head -1)
-MODS=(multiplayer custom-modes gcd-cdr hell-difficulty zetu-suite sound-fix live-hp multi-bar weapon-slot locked-slots)
+MODS=(multiplayer custom-modes gcd-cdr hell-difficulty zetu-suite sound-fix live-hp multi-bar weapon-slot locked-slots recruit-passives)
 die() { echo "ERROR: $*" >&2; exit 1; }
 [[ -n $BIE_VER ]] || die "cannot read VER from app/bepinex/install_bepinex.sh"
 [[ -n $ML_VER ]] || die "cannot read VER from app/melon/install_melon.sh"

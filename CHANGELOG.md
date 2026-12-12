@@ -4,6 +4,12 @@ What changed in each version, newest first. Downloads: the GitHub releases of th
 
 ## Dungeon Settlers Modded (kit)
 
+### 0.1.37 (2026-12-12)
+
+- Added **Recruit Passives & Icons** (`recruit-passives 0.1.0`, client-only Vanilla+ mod, dual-build `25846389` + `27316807`):
+  - Recruitment candidate cards now display each candidate's passive sub-skill trees instead of active weapon trees (hiding unused slots when a unit has fewer than 3 passives), while the right-hand detail panel keeps both Active and Passive rows.
+  - Upgraded all 17 passive sub-skill tree icons (`12×12`) and all 17 green Uncommon passive-tree Inscription badges (`24×24`) across the entire game: clean bright parent icons for the 9 original passive trees (no grey dimming or circle overlay) and custom pixel-art icons matching the game's palette for the 8 second/new passive trees (Fortitude, Berserker, Concussion, Repel, Ranger, Wildfire, Frost, Evergreen).
+
 ### 0.1.36 (2026-12-11)
 
 - Added an "Unlock Devastation" switch in the Mods window under Global settings (off by default, vanilla rules). Turning it on lets you pick Devastation difficulty on the New Game screen without clearing Very Hard first, without changing your save profile.

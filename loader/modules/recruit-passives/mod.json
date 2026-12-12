@@ -1,0 +1,78 @@
+{
+ "id": "recruit-passives",
+ "name": "Recruit Passives & Icons",
+ "short_name": "Recruit passives",
+ "version": "0.1.0",
+ "author": "AmfiLogos",
+ "kind": "code",
+ "api": 2,
+ "scope": "client",
+ "sim": false,
+ "save_dependent": false,
+ "vanilla_plus": true,
+ "default_on": false,
+ "game_builds": [
+  "25846389",
+  "27316807"
+ ],
+ "platforms": {
+  "mac-arm64": {
+   "entry": "recruit-passives.dylib"
+  },
+  "win-x64": {
+   "entry": "recruit-passives.dll"
+  }
+ },
+ "requires": [
+  "loader>=2.0.0"
+ ],
+ "conflicts": [],
+ "description": "Shows passive sub-skill trees on Recruitment candidate cards instead of active weapon trees (while keeping both Active and Passive rows in the detail panel), and upgrades all 17 passive tree icons and Inscription badges across the game: clean parent icons for the 9 original trees, and custom pixel-art icons for the 8 new trees.",
+ "i18n": {
+  "fr": {
+   "name": "Passifs en recrutement & icônes",
+   "short_name": "Passifs recrutement",
+   "description": "Affiche les arbres de compétences passives sur les cartes de candidats dans la fenêtre de recrutement au lieu des arbres actifs (tout en gardant actifs et passifs dans le panneau de détails), et améliore les 17 icônes d'arbres passifs et d'inscriptions dans tout le jeu : icônes parentes propres pour les 9 arbres d'origine et nouvelles icônes pixel-art pour les 8 nouveaux arbres."
+  },
+  "de": {
+   "name": "Passive bei Rekrutierung & Symbole",
+   "short_name": "Rekrut-Passive",
+   "description": "Zeigt auf den Kandidatenkarten der Rekrutierung passive Unter-Fertigkeitsbäume statt aktiver Waffenbäume (während das Detailfeld weiterhin aktive und passive Zeilen zeigt) und verbessert alle 17 passiven Baum- und Inschriftensymbole im ganzen Spiel: klare Basissymbole für die 9 alten Bäume und neue Pixel-Art-Symbole für die 8 neuen Bäume."
+  },
+  "es": {
+   "name": "Pasivas en reclutamiento e iconos",
+   "short_name": "Pasivas reclut.",
+   "description": "Muestra los árboles de habilidades pasivas en las tarjetas de candidatos de reclutamiento en lugar de los árboles activos (manteniendo ambas filas en el panel de detalles) y mejora los 17 iconos de árboles pasivos e inscripciones en todo el juego: iconos limpios para los 9 árboles originales y nuevos iconos pixel-art para los 8 nuevos árboles."
+  },
+  "pt-BR": {
+   "name": "Passivas no recrutamento e ícones",
+   "short_name": "Passivas recrut.",
+   "description": "Mostra as árvores de habilidades passivas nos cartões de candidatos do recrutamento em vez das árvores ativas (mantendo ativas e passivas no painel de detalhes) e melhora os 17 ícones de árvores passivas e inscrições em todo o jogo: ícones limpos para as 9 árvores originais e novos ícones pixel-art para as 8 novas árvores."
+  },
+  "ru": {
+   "name": "Пассивы в найме и иконки",
+   "short_name": "Пассивы найма",
+   "description": "Показывает пассивные ветки навыков на карточках кандидатов в окне найма вместо активных веток оружия (сохраняя обе строки на панели подробностей) и обновляет все 17 иконок пассивных веток и начертаний по всей игре: чистые базовые иконки для 9 старых веток и новые пиксельные иконки для 8 новых веток."
+  },
+  "ja": {
+   "name": "採用パッシブ表示＆アイコン改善",
+   "short_name": "採用パッシブ",
+   "description": "採用画面の候補者カードにアクティブ武器ツリーの代わりにパッシブサブスキルツリーを表示し（詳細パネルでは両方維持）、ゲーム全体で全17種のパッシブツリーと刻印バッジのアイコンを刷新します。元の9種は装飾なしの親アイコン、新規8種は専用ドット絵アイコンになります。"
+  },
+  "ko": {
+   "name": "영입 패시브 표시 및 아이콘 개선",
+   "short_name": "영입 패시브",
+   "description": "영입 창의 후보 카드에 액티브 무기 트리 대신 패시브 서브 스킬 트리를 표시하고(상세 패널에서는 둘 다 유지), 게임 전체의 패시브 트리 17종과 각인 배지 아이콘을 개선합니다. 기존 9종은 깔끔한 상위 아이콘, 신규 8종은 전용 도트 아이콘으로 교체됩니다."
+  },
+  "zh-Hans": {
+   "name": "招募被动显示与图标优化",
+   "short_name": "招募被动图标",
+   "description": "在招募候选人卡片上显示被动子技能树而非主动武器树（右侧详情面板仍保留主动与被动两行），并升级全游戏17个被动技能树与铭文图标：原有9个树采用干净的父级图标，新增8个树采用专属像素图标。"
+  },
+  "zh-Hant": {
+   "name": "招募被動顯示與圖示最佳化",
+   "short_name": "招募被動圖示",
+   "description": "在招募候選人卡片上顯示被動子技能樹而非主動武器樹（右側詳情面板仍保留主動與被動兩行），並升級全遊戲17個被動技能樹與銘文圖示：原有9個樹採用乾淨的父級圖示，新增8個樹採用專屬像素圖示。"
+  }
+ }
+}
