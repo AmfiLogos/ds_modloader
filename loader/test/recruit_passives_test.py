@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""Recruit Passives & Icons (mod recruit-passives) live verification on hidden muted copies (27316807 and 25846389).
+"""Recruit Passives & Icons (standalone mod recruit-passives) live verification on hidden muted copies (27316807 and 25846389).
 
 Checks:
-  1. Mod loads with all 4 IL2CPP name-based hooks and zero errors on the target build.
+  1. Standalone mod loads with all 4 IL2CPP name-based hooks and zero errors on the target build.
   2. Client-only mod loads a vanilla save cleanly (no mod-set mismatch).
-  3. Opening the Recruitment window routes candidate cards to passive sub-skill trees,
+  3. Opening the Recruitment window configures Option A (3 passive slots + 3 mini framed active slots),
      overrides passive tree icons (12x12) and inscription badges (24x24), and produces zero Unity exceptions.
-  4. Saves real in-game Recruitment window screenshot for visual + Google Decision review.
+  4. Saves real in-game Recruitment screenshots (initial + rerolled on W) for visual + Google Decision review.
 """
 import os, sys, time, signal, shutil, threading
 
@@ -17,7 +17,7 @@ import l1_test as T, l1_v13_test as V
 sys.argv = _ORIG_ARGV
 
 
-def run_copy(copy_id, out_dir):
+def run_copy(copy_id, out_dir, do_reroll=False):
     r = T.r
     os.makedirs(out_dir, exist_ok=True)
     T.OUT = out_dir
@@ -33,9 +33,8 @@ def run_copy(copy_id, out_dir):
     os.makedirs(T.SDIR, exist_ok=True)
     V.install()
     r.install_lang(copy_id)
-    # Also ensure recruit-passives is copied into T.I/mods from loader/build/mods_all/mac (or loader/build/mods)
     lb = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-    src_rp = os.path.join(lb, "build", "mods_all", "mac", "recruit-passives")
+    src_rp = os.path.join(lb, "build", "standalone_rp", "recruit-passives")
     if not os.path.isdir(src_rp):
         src_rp = os.path.join(lb, "build", "mods", "recruit-passives")
     dst_rp = os.path.join(T.I, "mods", "recruit-passives")
@@ -59,15 +58,25 @@ def run_copy(copy_id, out_dir):
         T.wait(lambda s: s.get("scene") == 2 and not s.get("busy"), f"{copy_id} world", 120)
         time.sleep(2.5)
         r.send(copy_id, {"cmd": "ord_inject", "ev": "ShowPopUpRequested", "i32@16": 8}, timeout=20, connect_wait=0)
-        time.sleep(3.5)
+        time.sleep(3.0)
 
-        rig_shot = os.path.join(T.I, f"recruit_live_{copy_id}.png")
+        rig_shot = os.path.join(T.I, f"recruit_optA_{copy_id}.png")
         sh = r.send(copy_id, {"cmd": "mpm_shot", "how": "backbuffer", "path": rig_shot}, timeout=20, connect_wait=0)
-        out_shot = os.path.join(out_dir, f"recruit_live_{copy_id}.png")
+        out_shot = os.path.join(out_dir, f"recruit_optA_{copy_id}.png")
         if os.path.exists(rig_shot):
             shutil.copy2(rig_shot, out_shot)
         results["shot"] = out_shot if os.path.exists(out_shot) else None
         results["shot_resp"] = sh
+
+        if do_reroll:
+            r.send(copy_id, {"cmd": "ord_inject", "ev": "RecruitCandidatesRefreshRequested"}, timeout=20, connect_wait=0)
+            time.sleep(2.5)
+            rig_shot2 = os.path.join(T.I, f"recruit_optA_reroll_{copy_id}.png")
+            r.send(copy_id, {"cmd": "mpm_shot", "how": "backbuffer", "path": rig_shot2}, timeout=20, connect_wait=0)
+            out_shot2 = os.path.join(out_dir, f"recruit_optA_reroll_{copy_id}.png")
+            if os.path.exists(rig_shot2):
+                shutil.copy2(rig_shot2, out_shot2)
+            results["shot_reroll"] = out_shot2 if os.path.exists(out_shot2) else None
 
         dlog_path = os.path.join(T.I, "dsload.log")
         if not os.path.exists(dlog_path):
@@ -80,14 +89,14 @@ def run_copy(copy_id, out_dir):
         exc_lines = [ln for ln in plog.splitlines() if "Exception" in ln and "DllNotFoundException" not in ln]
         results["rp_lines"] = rp_lines
         results["ready"] = any("recruit-passives ready (4 hooks" in ln for ln in rp_lines)
-        results["swapped"] = any("routed to passive sub-skill trees" in ln for ln in rp_lines)
+        results["configured"] = any("3 passive slots + 3 mini active slots" in ln for ln in rp_lines)
         results["st_override"] = any("skill tree icon override:" in ln for ln in rp_lines)
         results["insc_override"] = any("inscription icon override" in ln for ln in rp_lines)
         results["exceptions"] = exc_lines[:10]
         print(f"=== {copy_id} SUMMARY ===", flush=True)
         for k, v in results.items():
             print(f"  {k}: {v}", flush=True)
-        ok = results["ready"] and results["swapped"] and results["st_override"] and results["shot"] is not None and len(exc_lines) == 0
+        ok = results["ready"] and results["configured"] and results["st_override"] and results["shot"] is not None and len(exc_lines) == 0
         print(f"=== {copy_id} VERDICT: {'PASS' if ok else 'FAIL'} ===", flush=True)
         return ok
     finally:
@@ -105,5 +114,6 @@ def run_copy(copy_id, out_dir):
 if __name__ == "__main__":
     copy_id = sys.argv[1] if len(sys.argv) > 1 else "W"
     out_dir = sys.argv[2] if len(sys.argv) > 2 else os.path.expanduser("~/ds_launcher/loader/test_out/recruit_passives")
-    ok = run_copy(copy_id, out_dir)
+    do_reroll = "--reroll" in sys.argv[3:]
+    ok = run_copy(copy_id, out_dir, do_reroll=do_reroll)
     sys.exit(0 if ok else 1)

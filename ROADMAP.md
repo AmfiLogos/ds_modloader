@@ -28,7 +28,6 @@ Dungeon Settlers Modded is made of three repos. Each item below is listed once, 
 
 ## Done
 
-- **v0.1.37 (2026-12-12).** Recruit Passives & Icons (`recruit-passives 0.1.0`): displays passive sub-skill trees on Recruitment candidate cards instead of active weapon trees (keeping both rows in the detail panel) and upgrades all 17 passive skill tree icons (`12×12`) and green Uncommon passive-tree Inscription badges (`24×24`) across the game (clean parent icons for the 9 original trees, new custom pixel art for the 8 new trees).
 - **v0.1.36 (2026-12-11).** Added an off-by-default "Unlock Devastation" switch under Global settings in the Mods window.
 - **v0.1.35 (2026-12-11).** ZET-U Mod Suite 0.1.5 fixes the Update 4 Beta Expedition Plan `(8/8)` count header and keeps 5-to-8-unit panels clear of the new Combat Log and quest list. Multi-unit view 0.1.3 switches HUD lookups to the loader's cached view service for zero scene searches.
 - **v0.1.34 (2026-12-11).** Mac dual-build support for Update 4 Beta (`DS_B.0.4.38`, build `27316807`) alongside `DS_B.0.4.29` (`25846389`), automatic build switching, updated bundled mods, Multiplayer 0.1.33, and Units Laboratory 0.1.52.
