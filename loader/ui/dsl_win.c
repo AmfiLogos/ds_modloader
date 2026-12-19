@@ -637,6 +637,7 @@ static void mods_open(DSLObj root, float w, float h) {
         for (int i = 0; i < dsl_mods_count() && nmods < NM; i++) {
             const DSLModInfo *m = dsl_mods_at(i);
             if (!m || m->hidden || tab_of(m) != pass) continue;
+            if (m->fix && m->wrong_build) continue;                      /* bug-fix mod for another game build (or fixed natively here): hidden */
             if (world_mode && (pass == 2 || (m->scope && !strcmp(m->scope, "client")))) continue;
             if (world_mode && dsl_mod_is_difficulty(m->id)) continue;   /* a world uses Hell by its level, never by a switch */
             /* a custom difficulty runs always (owner 2026-10-25): its row has no switch of its own, so it is never in an

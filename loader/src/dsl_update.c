@@ -637,6 +637,7 @@ void dsl_update_start(void) {
     if (dsl_soft_wanted()) return;                         /* B of a soft restart: A checked already */
     for (int i = 0; !kit_only && i < dsl_mods_count() && S.nmods < MAXU; i++) {
         const DSLModInfo *m = dsl_mods_at(i); if (!m || !m->version) continue;
+        if (m->fix && m->wrong_build) continue;                   /* fix not for this build (or fixed natively here): never auto-update */
         const char *repo = NULL;
         for (size_t k = 0; k < sizeof MOD_REPOS / sizeof MOD_REPOS[0]; k++) if (!strcmp(MOD_REPOS[k].id, m->id)) repo = MOD_REPOS[k].repo;
         if (!repo) continue;

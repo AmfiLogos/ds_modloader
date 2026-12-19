@@ -62,9 +62,9 @@ check "cwd = PROFILE" sh -c "grep -qxF 'CWD $P' '$T/dry1.txt'"
 ARGS=$(print -r -- "$OUT" | sed -n 's/^ARGV //p' | tr '\n' '|')
 check "argv (game, -logFile, args minus -psn_)" test "$ARGS" = "$PLAY/Contents/MacOS/Dungeon Settlers|-logFile|$P/player.log|-foo|"
 check "steam_appid.txt" test "$(cat "$P/steam_appid.txt")" = 2798330
-# default = every shipped mod (name order) except "default_on": false (Hell, ZET-U, Multi-unit view), as the Windows starter writes it
-# (Sound settings fix is on by default since the kit ships it, v0.1.23; Live building HP the same)
-check "active.json default" test "$(cat "$D/Mods/active.json")" = '{"enabled":["custom-modes","gcd-cdr","live-hp","multiplayer","sound-fix"],"order":["custom-modes","gcd-cdr","live-hp","multiplayer","sound-fix"]}'
+# default = every shipped mod (name order) except "default_on": false (Hell, ZET-U, Multi-unit view, Weapon skill slot, Locked Slots)
+# (Live building HP is on by default; gcd-cdr and sound-fix are fixed natively in Update 4 and no longer bundled)
+check "active.json default" test "$(cat "$D/Mods/active.json")" = '{"enabled":["custom-modes","live-hp","multiplayer"],"order":["custom-modes","live-hp","multiplayer"]}'
 check "worlds.json default" test "$(cat "$D/Mods/worlds.json")" = '{"worlds":{}}'
 SSHA=$(shasum -a 256 "$APP/Contents/MacOS/dsml-start" | cut -c1-64)
 check "copy.json pinned" python3 -c "import json,sys; j=json.load(open('$P/copy.json')); sys.exit(0 if j=={'build':'$BUILD','app':'''$PLAY''','ident':'1','starter':'$SSHA'} else 1)"
@@ -105,26 +105,26 @@ stub >/dev/null 2>&1
 check "empty list unchanged (vanilla)" test "$(cat "$D/Mods/active.json")" = '{"enabled": [ ], "order": []}'
 
 echo "== (f) player mods (ROOT/mods): a package zip is installed, a bad zip set aside, a removed one gives the app's own back"
-G="$APP/Contents/Resources/dsml/mods/gcd-cdr"
-python3 - "$G" "$ROOT/mods/gcd-cdr-9.9.9.zip" <<'PY'
+G="$APP/Contents/Resources/dsml/mods/live-hp"
+python3 - "$G" "$ROOT/mods/live-hp-9.9.9.zip" <<'PY'
 import json, os, sys, zipfile
 src, z = sys.argv[1], sys.argv[2]
 with zipfile.ZipFile(z, 'w') as zf:
     for d, _, fs in os.walk(src):
         for f in fs:
-            p = os.path.join(d, f); a = 'gcd-cdr/' + os.path.relpath(p, src)
+            p = os.path.join(d, f); a = 'live-hp/' + os.path.relpath(p, src)
             if f == 'mod.json': m = json.load(open(p)); m['version'] = '9.9.9'; m = {'credits': [{'id': 'not-the-mod'}], **m}; zf.writestr(a, json.dumps(m))   # a nested "id" first: the stub must read the top-level one
             else: zf.write(p, a)
 PY
 print -r -- "not a zip" > "$ROOT/mods/broken-1.0.zip"
 OUTU=$(stub 2>&1); print -r -- "$OUTU" > "$T/dry_user.txt"
 check "env DSML_USER_MODS_DIR" grep -qxF "ENV DSML_USER_MODS_DIR=$ROOT/mods" "$T/dry_user.txt"
-check "zip unpacked to mods/gcd-cdr" test -f "$ROOT/mods/gcd-cdr/mod.json" -a -f "$ROOT/mods/.installed/gcd-cdr-9.9.9.zip"
+check "zip unpacked to mods/live-hp" test -f "$ROOT/mods/live-hp/mod.json" -a -f "$ROOT/mods/.installed/live-hp-9.9.9.zip"
 check "bad zip set aside" test -f "$ROOT/mods/.failed/broken-1.0.zip"
-check "player mod in the loader" sh -c "grep -q 9.9.9 '$ROOT/loader/mods/gcd-cdr/mod.json' && test -f '$ROOT/loader/mods/gcd-cdr/.player_mod'"
-mv "$ROOT/mods/gcd-cdr" "$T/gcd-cdr-player"
+check "player mod in the loader" sh -c "grep -q 9.9.9 '$ROOT/loader/mods/live-hp/mod.json' && test -f '$ROOT/loader/mods/live-hp/.player_mod'"
+mv "$ROOT/mods/live-hp" "$T/live-hp-player"
 stub >/dev/null 2>&1
-check "player mod taken out: the app's own back" sh -c "cmp '$ROOT/loader/mods/gcd-cdr/mod.json' '$G/mod.json' && test ! -e '$ROOT/loader/mods/gcd-cdr/.player_mod'"
+check "player mod taken out: the app's own back" sh -c "cmp '$ROOT/loader/mods/live-hp/mod.json' '$G/mod.json' && test ! -e '$ROOT/loader/mods/live-hp/.player_mod'"
 
 echo "== (e) a BepInEx mod enabled: BepInEx installed at first use (real download), Doorstop env"
 mkdir -p "$ROOT/loader/mods/fake-bie"; print -r -- '{"id":"fake-bie","version":"1.0.0","kind":"bepinex","scope":"client","platforms":{"any":{"files":{}}}}' > "$ROOT/loader/mods/fake-bie/mod.json"

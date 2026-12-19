@@ -59,6 +59,8 @@ typedef struct DSLModInfo {
     int vanilla_plus;                            /* mod.json "vanilla_plus": true = a small gameplay mod that keeps a world
                                                     "Vanilla & Vanilla+" in the Load list (owner 2026-10-25: Weapon skill slot);
                                                     the world kind only: still in the world's set, the HELLO hash, the warnings */
+    int wrong_build;                             /* mod.json "game_builds" excludes this build, or a fix fixed natively here
+                                                    (dsl_native_fixes.h): Fixes tab hides it, auto-update skips it */
 } DSLModInfo;
 int dsl_mods_count(void);
 const DSLModInfo *dsl_mods_at(int i);

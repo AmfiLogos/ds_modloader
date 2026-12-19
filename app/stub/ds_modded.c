@@ -61,6 +61,7 @@ static void logf_(const char *fmt, ...) {
 #include "../../loader/src/dsl_builds.h"       /* DSL_BUILDS: game builds supported by this kit */
 #include "../../loader/src/dsl_bie_cfg.h"      /* BepInEx.cfg: no BepInEx console */
 #include "../../loader/src/dsl_deps.h"         /* mod.json requires / optional / conflicts: the loader's rule */
+#include "../../loader/src/dsl_native_fixes.h" /* retired bug-fix mods fixed natively in newer builds */
 void dsl_log(const char *fmt, ...) {
     FILE *f = fopen(logpath, "a"); if (!f) return;
     time_t t = time(NULL); char ts[32]; strftime(ts, sizeof ts, "%Y-%m-%d %H:%M:%S", localtime(&t));
@@ -642,6 +643,7 @@ static int active_mods_support_build(const char *root, const char *data, const c
         int ok = 1;
         for (JNode *c = en->child; c; c = c->next) {
             if (c->t != JN_STR || !valid_id(c->str)) continue;
+            if (dsl_fix_native_in_build(c->str, build)) continue;
             char md[PATH_MAX]; snprintf(md, sizeof md, "%s/%s", mods, c->str);
             if (!exists(md)) continue;
             if (!mod_supports_build(md, build)) { snprintf(blocker, bcap, "%s", c->str); ok = 0; break; }

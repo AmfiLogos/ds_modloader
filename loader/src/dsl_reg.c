@@ -19,6 +19,7 @@
 #include "dsl_deps.h"
 #include "dsl_bugrep.h"
 #include "dsl_modtag_rule.h"
+#include "dsl_native_fixes.h"
 #include <dirent.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -125,6 +126,15 @@ static int MI_diff[MAXM];                               /* mod.json "difficulty"
 static char MI_dname[MAXM][32];                         /* its "difficulty": {"name"} ("Hell"), else the mod's short name */
 static int MI_profon[MAXM];                             /* switched on in the profile (a difficulty mod runs anyway: dsl_deps.h) */
 static int cmpstr_ids(const void *a, const void *b) { return strcmp(*(const char *const *)a, *(const char *const *)b); }
+static int str_in_build(const JNode *arr, const char *s) {
+    if (!arr || !s || !*s) return -1;
+    if (arr->t == JN_STR) return !strcmp(arr->str, s) || !strcmp(arr->str, "*");
+    if (arr->t != JN_ARR) return -1;
+    for (JNode *c = arr->child; c; c = c->next)
+        if (c->t == JN_STR && (!strcmp(c->str, s) || !strcmp(c->str, "*"))) return 1;
+    return 0;
+}
+static int fix_obsolete(int i) { return i >= 0 && i < nmi && MI[i].fix && MI[i].wrong_build; }
 static int mods_scanned;
 static void mods_scan(void) {
     if (mods_scanned) return; mods_scanned = 1;
@@ -159,6 +169,8 @@ static void mods_scan(void) {
         x->kind = xstrdup(kd ? kd : "code");
         const char *sc = json_str(m, "scope"); x->scope = xstrdup(sc && !strcmp(sc, "client") ? "client" : "gameplay");
         { const char *ca = json_str(m, "category"); x->feature = ca ? !strcmp(ca, "feature") : feature_builtin(id); x->fix = ca && !strcmp(ca, "fix"); }
+        { JNode *gb = json_get(m, "game_builds"); if (!gb) gb = json_get(m, "game_build");
+          x->wrong_build = (str_in_build(gb, dsl_build_id) == 0) || dsl_fix_native_in_build(id, dsl_build_id); }
         JNode *h = json_get(m, "hidden"); x->hidden = h && h->t == JN_BOOL && h->b;
         JNode *vp = json_get(m, "vanilla_plus"); x->vanilla_plus = vp && vp->t == JN_BOOL && vp->b;
         JNode *sd = json_get(m, "save_dependent"); MI_savedep[nmi - 1] = sd && sd->t == JN_BOOL && sd->b;
@@ -288,8 +300,10 @@ static int cmpstr(const void *a, const void *b) { return strcmp(*(const char *co
 static void key_of(const char *const *ids, int n, char *out, size_t cap) {
     const char *v[MAXM]; int k = 0;
     for (int i = 0; i < n && k < MAXM; i++) {
-        if (dsl_mod_is_feature(ids[i])) continue;
-        const DSLModInfo *m = mod_by_id(ids[i]); if (!m || !strcmp(m->scope, "gameplay")) v[k++] = ids[i];
+        if (dsl_mod_is_feature(ids[i]) || dsl_fix_native_in_build(ids[i], dsl_build_id)) continue;
+        const DSLModInfo *m = mod_by_id(ids[i]);
+        if (m && m->fix && m->wrong_build) continue;
+        if (!m || !strcmp(m->scope, "gameplay")) v[k++] = ids[i];
     }
     qsort(v, (size_t)k, sizeof *v, cmpstr);
     out[0] = 0;
@@ -297,11 +311,14 @@ static void key_of(const char *const *ids, int n, char *out, size_t cap) {
     if (!k) snprintf(out, cap, "vanilla");
 }
 /* a stored key in today's form: sorted, without launcher features ("multiplayer" left out since l3-win 3dd9646, every
-   feature since 2026-10-20; older worlds.json files have them), "vanilla" when empty. Keeps those worlds working. */
+   feature since 2026-10-20; older worlds.json files have them) or fixes already fixed natively in this game build,
+   "vanilla" when empty. Keeps those worlds working. */
 static void key_norm(const char *in, char *out, size_t cap) {
     char b[512]; snprintf(b, sizeof b, "%s", in ? in : ""); const char *v[MAXM]; int k = 0;
-    for (char *sv = NULL, *t = strtok_r(b, "+", &sv); t && k < MAXM; t = strtok_r(NULL, "+", &sv))
-        if (*t && !dsl_mod_is_feature(t) && strcmp(t, "vanilla")) v[k++] = t;
+    for (char *sv = NULL, *t = strtok_r(b, "+", &sv); t && k < MAXM; t = strtok_r(NULL, "+", &sv)) {
+        const DSLModInfo *m = mods_scanned ? mod_by_id(t) : NULL;
+        if (*t && !dsl_mod_is_feature(t) && !dsl_fix_native_in_build(t, dsl_build_id) && !(m && m->fix && m->wrong_build) && strcmp(t, "vanilla")) v[k++] = t;
+    }
     qsort(v, (size_t)k, sizeof *v, cmpstr);
     out[0] = 0; for (int i = 0; i < k; i++) { if (i) strlcat(out, "+", cap); strlcat(out, v[i], cap); }
     if (!k) snprintf(out, cap, "vanilla");
@@ -516,7 +533,7 @@ int dsl_fix_set_all_worlds(const char *id, int on) {
     char b[8192], e[200]; size_t k = 0; int n = 0;
     k += (size_t)snprintf(b + k, sizeof b - k, "{\"all_worlds\": {");
     mods_scan();
-    for (int m = 0; m < nmi && k + 300 < sizeof b; m++) if (MI[m].fix && !strcmp(MI[m].scope, "gameplay")) {
+    for (int m = 0; m < nmi && k + 300 < sizeof b; m++) if (MI[m].fix && !MI[m].wrong_build && !strcmp(MI[m].scope, "gameplay")) {
         jesc(e, sizeof e, MI[m].id); k += (size_t)snprintf(b + k, sizeof b - k, "%s\"%s\": %s", n++ ? ", " : "", e, dsl_fix_all_worlds(MI[m].id) ? "true" : "false"); }
     for (int u = 0; u < fx_nun && k + 300 < sizeof b; u++) if (!mod_by_id(fx_un[u])) {
         jesc(e, sizeof e, fx_un[u]); k += (size_t)snprintf(b + k, sizeof b - k, "%s\"%s\": false", n++ ? ", " : "", e); }
@@ -541,7 +558,7 @@ static void plus_add(char *list, size_t cap, const char *id) { if (in_plus(list,
    cannot run here would make every load ask "Load it with them?" again and again). A fix in the running key counts even
    when it failed: after flow K the key is the set asked for (DSML_MODSET), and the world must match it. */
 static int fix_default(int i) {
-    return MI[i].fix && !strcmp(MI[i].scope, "gameplay") && (MI[i].active != -1 || in_plus(run_key, MI[i].id)) && dsl_fix_all_worlds(MI[i].id);
+    return MI[i].fix && !MI[i].wrong_build && !strcmp(MI[i].scope, "gameplay") && (MI[i].active != -1 || in_plus(run_key, MI[i].id)) && dsl_fix_all_worlds(MI[i].id);
 }
 static const char *world_offs(const char *guid) {                  /* worlds.json "fix_off": fixes the world turned off */
     worlds_load();
@@ -572,8 +589,11 @@ static void key_eff(const char *guid, const char *stored, char *out, size_t cap)
     char b[512], offs[512]; snprintf(b, sizeof b, "%s", stored ? stored : ""); snprintf(offs, sizeof offs, "%s", world_offs(guid));
     const char *v[MAXM]; int k = 0;
     mods_scan();
-    for (char *sv = NULL, *t = strtok_r(b, "+", &sv); t && k < MAXM; t = strtok_r(NULL, "+", &sv))
-        if (*t && strcmp(t, "vanilla") && !dsl_mod_is_feature(t) && !in_plus(offs, t) && world_uses_diff(guid, mi_index(t)) != 0) v[k++] = t;
+    for (char *sv = NULL, *t = strtok_r(b, "+", &sv); t && k < MAXM; t = strtok_r(NULL, "+", &sv)) {
+        int idx = mi_index(t);
+        if (*t && strcmp(t, "vanilla") && !dsl_mod_is_feature(t) && !dsl_fix_native_in_build(t, dsl_build_id)
+            && !fix_obsolete(idx) && !in_plus(offs, t) && world_uses_diff(guid, idx) != 0) v[k++] = t;
+    }
     for (int i = 0; i < nmi && k < MAXM; i++) {
         if (!(fix_default(i) && !in_plus(offs, MI[i].id)) && world_uses_diff(guid, i) != 1) continue;   /* + a world on Hell: Hell */
         int dup = 0; for (int j = 0; j < k; j++) dup |= !strcmp(v[j], MI[i].id);
@@ -769,7 +789,7 @@ int dsl_world_mods(const char *guid, const char **ids, int max) {
 int dsl_world_mods_all(const char *guid, const char **ids, int max) {
     int n = dsl_world_mods(guid, ids, max);
     for (int i = 0; i < nmi && n < max; i++) {
-        if (!MI[i].enabled || MI[i].feature || strcmp(MI[i].scope, "client")) continue;
+        if (!MI[i].enabled || MI[i].feature || fix_obsolete(i) || strcmp(MI[i].scope, "client")) continue;
         int dup = 0; for (int j = 0; j < n; j++) dup |= !strcmp(ids[j], MI[i].id);
         if (!dup) ids[n++] = MI[i].id;
     }
@@ -817,7 +837,7 @@ int dsl_world_set_mods(const char *guid, const char *const *ids, int n) {
         if (*t && (!m || (m->fix && !on))) plus_add(offs, sizeof offs, t);
     }
     for (int i = 0; i < nmi; i++) {
-        if (!MI[i].fix || strcmp(MI[i].scope, "gameplay")) continue;
+        if (!MI[i].fix || fix_obsolete(i) || strcmp(MI[i].scope, "gameplay")) continue;
         int on = 0; for (int j = 0; j < n; j++) on |= !strcmp(ids[j], MI[i].id);
         if (!on && (in_plus(was, MI[i].id) || dsl_fix_all_worlds(MI[i].id))) plus_add(offs, sizeof offs, MI[i].id);
     }
@@ -990,7 +1010,7 @@ void dsl_mods_draft(const char *const *ids, int n) {
 static int draft_is_running(void) {
     if (dsl_settings_pending(NULL)) return 0;                         /* a gameplay setting changed: another set */
     for (int i = 0; i < nmi; i++) {
-        if (MI[i].hidden || MI_diff[i]) continue;                     /* a custom difficulty runs anyway (no switch) */
+        if (MI[i].hidden || MI_diff[i] || fix_obsolete(i)) continue;                     /* a custom difficulty runs anyway (no switch) */
         int in = 0; for (int j = 0; j < dr_n; j++) in |= !strcmp(dr_ids[j], MI[i].id);
         if (in != (MI[i].enabled != 0)) return 0;
     }
@@ -1493,7 +1513,7 @@ void dsl_reg_after_init(void) {
     int nb = 0, nm = 0; for (int i = 0; i < nmi; i++) { nb += !strcmp(MI[i].kind, "bepinex") && MI[i].active == 1; nm += !strcmp(MI[i].kind, "melon") && MI[i].active == 1; }
     dsl_log("reg: running gameplay set %s (%d installed mod(s), %d BepInEx plugin(s) running, BepInEx state %d, %d MelonLoader mod(s) running, MelonLoader state %d)",
             run_key, nmi, nb, dsl_bie_state(), nm, dsl_ml_state());
-    { char fx[600] = ""; for (int i = 0; i < nmi; i++) if (MI[i].fix) {
+    { char fx[600] = ""; for (int i = 0; i < nmi; i++) if (MI[i].fix && !fix_obsolete(i)) {
           char one[160]; snprintf(one, sizeof one, "%s%s (%s)", fx[0] ? ", " : "", MI[i].id,
                                   strcmp(MI[i].scope, "gameplay") ? "client: the same in all worlds" : fix_default(i) ? "on in all worlds" : "per world");
           strlcat(fx, one, sizeof fx); }

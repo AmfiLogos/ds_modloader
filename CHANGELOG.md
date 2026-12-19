@@ -4,6 +4,12 @@ What changed in each version, newest first. Downloads: the GitHub releases of th
 
 ## Dungeon Settlers Modded (kit)
 
+### 0.1.38 (2026-12-19)
+
+- Mac: removed Global cooldown fix (`gcd-cdr`) and Sound settings fix (`sound-fix`) from the bundled kit because Update 4 fixes both bugs in the game itself, while keeping Live building HP (`live-hp`).
+- Existing Update 4 worlds whose saved mod list still names Global cooldown fix or Sound settings fix now load cleanly without a missing-mod warning.
+- Bug-fix mods made for older game versions are now hidden from the Mods window's Fixes tab (and not loaded or auto-updated) on newer game versions where the bug is fixed.
+
 ### 0.1.37 (2026-12-19)
 
 - Mac: adds full support for Update 4 on the main Steam branch (DS_B.0.4.41, Steam build 27498443) alongside DS_B.0.4.38 (build 27316807) and DS_B.0.4.29 (build 25846389).

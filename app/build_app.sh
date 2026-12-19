@@ -5,7 +5,7 @@
 #   Contents/MacOS/dsml-helper      core crate, release, arm64
 #   Contents/MacOS/dsml-start       the play copy's own start file (app/stub/ds_play_start.c; dsml-helper copies it in)
 #   Contents/Resources/AppIcon.icns app/icon/AppIcon.icns (make_icon.py)
-#   Contents/Resources/dsml/        loader/build/dsload.dylib + mods/{multiplayer,custom-modes,gcd-cdr,hell-difficulty} + VERSION
+#   Contents/Resources/dsml/        loader/build/dsload.dylib + mods/{multiplayer,custom-modes,hell-difficulty,...} + VERSION
 #                                   (mods from loader/build/mods_all/mac: run loader/modules/build_mods.sh first)
 set -e
 HERE="${0:A:h}"; REPO="${HERE:h}"
@@ -13,7 +13,7 @@ if [[ -n ${OUTDIR:-} ]]; then OLDDIR="$OUTDIR/old"; else OUTDIR="$HERE/build"; O
 NAME="Dungeon Settlers Modded"; APP="$OUTDIR/$NAME.app"
 BIE_VER=$(sed -n 's/^VER=//p' "$HERE/bepinex/install_bepinex.sh" | head -1)
 ML_VER=$(sed -n 's/^VER=//p' "$HERE/melon/install_melon.sh" | head -1)
-MODS=(multiplayer custom-modes gcd-cdr hell-difficulty zetu-suite sound-fix live-hp multi-bar weapon-slot locked-slots)
+MODS=(multiplayer custom-modes hell-difficulty zetu-suite live-hp multi-bar weapon-slot locked-slots)
 die() { echo "ERROR: $*" >&2; exit 1; }
 [[ -n $BIE_VER ]] || die "cannot read VER from app/bepinex/install_bepinex.sh"
 [[ -n $ML_VER ]] || die "cannot read VER from app/melon/install_melon.sh"

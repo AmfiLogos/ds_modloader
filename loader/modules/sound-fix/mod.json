@@ -11,9 +11,7 @@
  "sim": false,
  "default_on": true,
  "game_builds": [
-  "25846389",
-  "27316807",
-  "27498443"
+  "25846389"
  ],
  "platforms": {
   "mac-arm64": {

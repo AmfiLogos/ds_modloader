@@ -18,6 +18,7 @@
 #include "dsl_bie.h"
 #include "dsl_ml.h"
 #include "dsl_deps.h"
+#include "dsl_native_fixes.h"
 #include <dirent.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -520,6 +521,7 @@ static void scan_mods(const char *build) {
         p->order_key = pos < 0 ? 1000 + np : pos;
         np++;
         /* build */
+        if (dsl_fix_native_in_build(id, build)) { p->state = 3; dsl_log("%s: fixed natively in game build %s: not loaded", id, build); continue; }
         JNode *gb = json_get(m, "game_builds"); if (!gb) gb = json_get(m, "game_build");
         if (str_in(gb, build) == 0) { p->state = 3; dsl_log("%s: made for game build(s) other than %s: not loaded", id, build); continue; }
         if (p->api < 1 || p->api > DSL_API_VERSION) { p->state = 3; dsl_log("%s: module API %d, loader API %d: not loaded", id, p->api, DSL_API_VERSION); continue; }

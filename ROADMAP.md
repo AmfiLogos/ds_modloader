@@ -28,6 +28,7 @@ Dungeon Settlers Modded is made of three repos. Each item below is listed once, 
 
 ## Done
 
+- **v0.1.38 (2026-12-19).** Removed Global cooldown fix (`gcd-cdr`) and Sound settings fix (`sound-fix`) from the bundled Mac kit because Update 4 fixes both natively (keeping Live building HP), added seamless `worlds.json` loading for worlds that previously listed them, and hid obsolete bug-fix mods from the Mods window's Fixes tab.
 - **v0.1.37 (2026-12-19).** Mac support for Update 4 on the main Steam branch (`DS_B.0.4.41`, build `27498443`) alongside `27316807` and `25846389`, including updated bundled mods, Multiplayer 0.1.34, and Units Laboratory 0.1.53.
 - **v0.1.36 (2026-12-11).** Added an off-by-default "Unlock Devastation" switch under Global settings in the Mods window.
 - **v0.1.35 (2026-12-11).** ZET-U Mod Suite 0.1.5 fixes the Update 4 Beta Expedition Plan `(8/8)` count header and keeps 5-to-8-unit panels clear of the new Combat Log and quest list. Multi-unit view 0.1.3 switches HUD lookups to the loader's cached view service for zero scene searches.

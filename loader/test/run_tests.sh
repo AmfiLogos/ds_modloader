@@ -167,6 +167,12 @@ cp "$M/profile.json" "$OUT/profile.json.keep"; print '{"enabled":["fixmod"],"pro
 r=$(run DYLD_INSERT_LIBRARIES="$FW/dsload.dylib" DSML_SESSION="$OUT/session_fix.json" DSML_MODSET=aaa+fixmod DSL_MODSET_OWN=1)
 check "a fix asked for that failed to start: the old world still loads (no loop)" '[[ "$r" == *"WORLD save1_state=0 save2_state=-2 cancels=1"* ]]'
 mv "$OUT/profile.json.keep" "$M/profile.json"; mv "$M/fixmod" "$OUT/fixmod.off"
+# a fix mod whose game_builds excludes the running build: never injected by fix_default and stripped from stored world keys
+mod oldfix none '{"id":"oldfix","version":"1.0.0","kind":"code","api":2,"game_builds":["1"],"scope":"gameplay","category":"fix"}'
+print -r -- '{"world":null,"modset":"aaa","rule":"mods","worlds":{"11111111-1111-1111-1111-111111111111":"aaa","22222222-2222-2222-2222-222222222222":"aaa+oldfix"}}' > "$OUT/session_oldfix.json"
+r=$(run DYLD_INSERT_LIBRARIES="$FW/dsload.dylib" DSML_SESSION="$OUT/session_oldfix.json" DSML_MODSET=aaa)
+check "fix for another game build: not injected into worlds and ignored in stored world keys" '[[ "$r" == *"WORLD save1_state=0 save2_state=0 cancels=0"* ]]'
+mv "$M/oldfix" "$OUT/oldfix.off"
 # a world's single-player copy (multiplayer 0.1.26, owner 2026-10-25): the copy plays with the world's own mods. Break
 # caught: the copy registered with the running set (a save-dependent mod missing, or "Load it with them?" at its first load).
 print "== T1e a world's single-player copy keeps the world's mods"
@@ -305,6 +311,21 @@ assert t[\"OccurredConditions\"]==[\"tutorial.condition.B\",\"tutorial.condition
 assert t[\"CompletedTutorials\"]==[\"tutorial.complete.Hunger\",\"tutorial.complete.Tooltip\"], t
 assert d[\"ItemObtainedSaveData\"][\"ObtainedItems\"]==[\"ITEM_Y\",\"ITEM_\\\"q\\\"\"] and d[\"CreditRollSaveData\"][\"PlayedRevisions\"]==[3] and d[\"DifficultyUnlockSaveData\"][\"IsDownfallUnlocked\"] is True, d
 " "$OUT/mdata/OutGame.json" && [[ "$(shasum -a 256 "$OUT/stock/OutGame.json")" == "$SSHA" ]] && log | grep -q "tutorial: brought 2 seen hint(s) and 2 finished tutorial(s)"'
+
+print "== T1g Update 4 (27498443): retired native fixes (gcd-cdr, sound-fix) never load and existing worlds load cleanly"
+print "    { \"$UUID\", \"27498443\" }," > "$OUT/gen/test_builds.inc"
+$CC -O2 -Wall -DDSL_TEST -I"$OUT/gen" -I"$L/src" -dynamiclib -framework CoreFoundation -framework CoreGraphics -lobjc -install_name @rpath/dsload.dylib -o "$FW/dsload.dylib" \
+  "$L"/src/{dsl_main,dsl_engine,dsl_il2cpp,dsl_json,dsl_world,dsl_saves,dsl_cloud,dsl_soft,dsl_ui,dsl_reg,dsl_rows,dsl_view,dsl_update,dsl_whatsnew,dsl_sig,dsl_sig_mc,dsl_hostmods,dsl_fastboot,dsl_settings,dsl_moddata,dsl_events,dsl_crash,dsl_bugrep,dsl_bugrep_fmt,dsl_scrub,dsl_scrub_names}.c "$L"/start/mac/dsl_start_mac.c "$L"/start/mac/dsl_update_mac.c "$L"/start/mac/dsl_soft_mac.c "$L"/start/mac/dsl_quiet_mac.c "$L"/start/mac/dsl_bie_mac.c "$L"/start/mac/dsl_notch_mac.m -fobjc-arc -framework AppKit -Wl,-U,_dsl_win_init -Wl,-U,_dsl_win_open -Wl,-U,_dsl_win_close -Wl,-U,_dsl_win_is_open -Wl,-U,_dsl_win_frame -Wl,-U,_dsl_win_open_world -Wl,-U,_dsl_win_relang && codesign -f -s - "$FW/dsload.dylib" 2>/dev/null
+OM4="$OUT/mods_u4"; mkdir -p "$OM4"
+print -r -- '{"enabled":["gcd-cdr","sound-fix"],"order":["gcd-cdr","sound-fix"]}' > "$OM4/profile.json"
+print -r -- '{"world":null,"modset":"vanilla","rule":"mods","worlds":{"11111111-1111-1111-1111-111111111111":"gcd-cdr","22222222-2222-2222-2222-222222222222":"gcd-cdr+sound-fix"}}' > "$OUT/session_u4.json"
+r=$(run DYLD_INSERT_LIBRARIES="$FW/dsload.dylib" DSL_MODS_DIR="$OM4" DSL_PROFILE="$OM4/profile.json" DSML_SESSION="$OUT/session_u4.json" DSML_MODSET=vanilla)
+check "Update 4 worlds saved with gcd-cdr / sound-fix load cleanly when those mods are no longer bundled" '[[ "$r" == *"WORLD save1_state=0 save2_state=0 cancels=0"* ]] && log | grep -q "world check: save1 (world 11111111-1111-1111-1111-111111111111) uses this mod set: allowed" && log | grep -q "world check: save2 (world 22222222-2222-2222-2222-222222222222) uses this mod set: allowed"'
+mkdir -p "$OM4/gcd-cdr"
+print -r -- '{"id":"gcd-cdr","version":"0.1.9","kind":"code","api":2,"category":"fix","scope":"gameplay","game_builds":["27498443"]}' > "$OM4/gcd-cdr/mod.json"
+$CC -O0 -DMODE=3 -I"$L/sdk" -dynamiclib -o "$OM4/gcd-cdr/gcd-cdr.dylib" mods_src/testmod.c && codesign -f -s - "$OM4/gcd-cdr/gcd-cdr.dylib" 2>/dev/null
+r=$(run DYLD_INSERT_LIBRARIES="$FW/dsload.dylib" DSL_MODS_DIR="$OM4" DSL_PROFILE="$OM4/profile.json" DSML_SESSION="$OUT/session_u4.json" DSML_MODSET=vanilla)
+check "manually dropped gcd-cdr on Update 4 is refused as fixed natively and worlds still load" '[[ "$r" == *"WORLD save1_state=0 save2_state=0 cancels=0"* ]] && log | grep -q "gcd-cdr: fixed natively in game build 27498443: not loaded" && ! log | grep -q "gcd-cdr 0.1.9: loaded"'
 
 print "== T5 unknown build: loader inactive"
 print "" > "$OUT/gen/test_builds.inc"
