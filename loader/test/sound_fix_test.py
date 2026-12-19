@@ -120,7 +120,7 @@ def up(out, with_mod, mods=None, worlds=None):
                     '-o', os.path.join(pd, 'sound-probe.dylib'), os.path.join(HERE, 'sound_probe.c')], check=True)
     subprocess.run(['codesign', '-f', '-s', '-', os.path.join(pd, 'sound-probe.dylib')], capture_output=True)
     json.dump({'id': 'sound-probe', 'name': 'sound probe (test)', 'version': '0.0.1', 'kind': 'code', 'api': 2, 'scope': 'client',
-               'game_builds': ['25846389', '27316807'], 'platforms': {'mac-arm64': {'entry': 'sound-probe.dylib'}}}, open(os.path.join(pd, 'mod.json'), 'w'), indent=1)
+               'game_builds': ['25846389', '27316807', '27498443'], 'platforms': {'mac-arm64': {'entry': 'sound-probe.dylib'}}}, open(os.path.join(pd, 'mod.json'), 'w'), indent=1)
     en = mods + ['sound-probe']
     for p in ('mp.json', 'dsload.log', 'player.log', 'sound_probe_req.txt', os.path.join('data', 'Saves'), os.path.join('data', 'SaveHeaderCache.json'),
               os.path.join('data', 'Mods'), 'softrestart'):
@@ -251,12 +251,12 @@ def run_worlds(out):
 def flow(kind, o):
     """the copy is at the title with sound-probe (+ sound-fix for kind 'mod'): title, then a world"""
     with_mod = kind == 'mod'
-    native_fix = DS_BUILD == '27316807'
+    native_fix = DS_BUILD in ('27316807', '27498443')
     L = dlog()
     check(f'{kind}: probe ready', 'sound-probe: ready' in L)
     if with_mod:
         if native_fix:
-            check('mod: sound-fix stands down cleanly (native 0.4.38 fix)',
+            check('mod: sound-fix stands down cleanly (native 0.4.38+ fix)',
                   'standing down' in L and 'OnSoundSettingChanged' in L, [l for l in L.splitlines() if 'sound-fix' in l][-5:])
         else:
             check('mod: sound-fix hooks in', 'sound sliders and mute buttons apply at once' in L, [l for l in L.splitlines() if 'sound-fix' in l][-5:])

@@ -35,7 +35,8 @@ X = os.environ.get('LS_COPY', 'Z'); I = r.idir(X)
 LB = os.path.dirname(HERE)
 H = os.path.expanduser('~')
 DS_BUILD = os.environ.get('DS_BUILD') or (open(os.path.join(I, '.build')).read().strip() if os.path.exists(os.path.join(I, '.build')) else '25846389')
-TPL = os.path.join(H, 'dungeonsettlersdb/site/assets/saves', f'base_{DS_BUILD}.json')   # public wiki save (4 buffed units)
+_TPL_WIKI = os.path.join(H, 'dungeonsettlersdb/site/assets/saves', f'base_{DS_BUILD}.json')
+TPL = _TPL_WIKI if os.path.exists(_TPL_WIKI) else os.path.join(H, 'ds_multiplayer/maps', f'base_{DS_BUILD}.json')   # public base save (4 buffed units)
 BAD = ('KeyNotFoundException', 'IndexOutOfRangeException', 'ArgumentOutOfRangeException', 'NullReferenceException',
        'InvalidCastException')
 checks = []

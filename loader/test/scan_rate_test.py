@@ -113,7 +113,7 @@ def phase(name, secs):
 def world_save(path, guid, stem, clan):
     w = json.load(open(BASE)); h, cl = w['CampaignSaveHeader'], w['ClanSaveData']
     h['CampaignGuid'] = cl['CampaignGuid'] = guid
-    h['SaveName'] = stem; h['ClanName'] = cl['ClanName'] = clan; h['Version'] = 'DS_B.0.4.38' if DS_BUILD == '27316807' else 'DS_B.0.4.29'
+    h['SaveName'] = stem; h['ClanName'] = cl['ClanName'] = clan; h['Version'] = {'27498443': 'DS_B.0.4.41', '27316807': 'DS_B.0.4.38'}.get(DS_BUILD, 'DS_B.0.4.29')
     css = w.get('CampaignSettingSaveData', {}).get('CampaignStartSettingSaveData')
     if css is not None:
         css['CampaignName'] = clan; css['LockConsecrationNoticeAcknowledged'] = True; css.setdefault('LockConsecrationEnabled', False)

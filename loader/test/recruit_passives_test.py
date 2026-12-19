@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Recruit Passives & Icons (standalone mod recruit-passives) live verification on hidden muted copies (27316807 and 25846389).
+"""Recruit Passives & Icons (standalone mod recruit-passives) live verification on hidden muted copies (27498443, 27316807, and 25846389).
 
 Checks:
   1. Standalone mod loads with all 4 IL2CPP name-based hooks and zero errors on the target build.

@@ -7,8 +7,8 @@
   "mac-arm64",
   "win-x64"
  ],
- "mp_pin": "6c947c5b7873f51665274824c88a0a4b7d67a2b6",
- "cm_pin": "49553fb81c00909c83b7c87e2172f14a8cc7125b",
+ "mp_pin": "350119274f8ee12d5e5f5af46022a33dd9506a60",
+ "cm_pin": "5791562ed5c1042b6b093685064ef3bd2d5cf74c",
  "fields": {
   "owner": "loader or the mod id",
   "kind": "detour (the first instructions jump to our code; the original stays callable) or patch (instruction bytes changed in place)",

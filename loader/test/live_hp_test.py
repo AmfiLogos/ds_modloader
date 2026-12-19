@@ -122,7 +122,7 @@ def up(out, with_mod):
                     '-o', os.path.join(pd, 'hp-probe.dylib'), os.path.join(HERE, 'hp_probe.c')], check=True)
     subprocess.run(['codesign', '-f', '-s', '-', os.path.join(pd, 'hp-probe.dylib')], capture_output=True)
     json.dump({'id': 'hp-probe', 'name': 'hp probe (test)', 'version': '0.0.1', 'kind': 'code', 'api': 2, 'scope': 'client',
-               'game_builds': ['25846389', '27316807'], 'platforms': {'mac-arm64': {'entry': 'hp-probe.dylib'}}}, open(os.path.join(pd, 'mod.json'), 'w'), indent=1)
+               'game_builds': ['25846389', '27316807', '27498443'], 'platforms': {'mac-arm64': {'entry': 'hp-probe.dylib'}}}, open(os.path.join(pd, 'mod.json'), 'w'), indent=1)
     en = mods + ['hp-probe']
     for p in ('mp.json', 'dsload.log', 'player.log', 'hp_probe_req.txt', os.path.join('data', 'Saves'), os.path.join('data', 'SaveHeaderCache.json'),
               os.path.join('data', 'Mods'), 'softrestart'):

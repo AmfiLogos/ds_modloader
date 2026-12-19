@@ -23,10 +23,11 @@ const NAME: &str = "Dungeon Settlers Modded";
 /// The game developer's Apple team: a GameAssembly signed by it is Steam's stock file.
 const TEAM: &str = "2DKWCPLJT6";
 /// sha256 of the stock Contents/Frameworks/GameAssembly.dylib per known build (checked: codesign -v passes,
-/// TeamIdentifier 2DKWCPLJT6; arm64 UUIDs 3C5DD8BD-... for 25846389, C717376C-... for 27316807).
+/// TeamIdentifier 2DKWCPLJT6; arm64 UUIDs 3C5DD8BD-... for 25846389, C717376C-... for 27316807, 73FC0E1E-... for 27498443).
 const KNOWN_STOCK: &[(&str, &str)] = &[
     ("25846389", "e50f729b63df79415b6b3e5753943ad186cba282bc058c739d01e409b3a76876"),
     ("27316807", "5f2e4ddbd00874171688700a3eef28d2df4b352fdf0c963440ef6a8f53f8ff86"),
+    ("27498443", "83d6bb076838ac201e790313995d5451208e5ec27d796228ebf3b952cae0def4"),
 ];
 const PLAY_DIR: &str = "play-modded";
 const LSREGISTER: &str = "/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister";

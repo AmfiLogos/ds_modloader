@@ -2,7 +2,7 @@
 
 What we are working on, what comes next, and where you can help.
 
-Updated: 2026-12-12
+Updated: 2026-12-19
 
 Dungeon Settlers Modded is made of three repos. Each item below is listed once, in the repo that does the work:
 
@@ -28,6 +28,7 @@ Dungeon Settlers Modded is made of three repos. Each item below is listed once, 
 
 ## Done
 
+- **v0.1.37 (2026-12-19).** Mac support for Update 4 on the main Steam branch (`DS_B.0.4.41`, build `27498443`) alongside `27316807` and `25846389`, including updated bundled mods, Multiplayer 0.1.34, and Units Laboratory 0.1.53.
 - **v0.1.36 (2026-12-11).** Added an off-by-default "Unlock Devastation" switch under Global settings in the Mods window.
 - **v0.1.35 (2026-12-11).** ZET-U Mod Suite 0.1.5 fixes the Update 4 Beta Expedition Plan `(8/8)` count header and keeps 5-to-8-unit panels clear of the new Combat Log and quest list. Multi-unit view 0.1.3 switches HUD lookups to the loader's cached view service for zero scene searches.
 - **v0.1.34 (2026-12-11).** Mac dual-build support for Update 4 Beta (`DS_B.0.4.38`, build `27316807`) alongside `DS_B.0.4.29` (`25846389`), automatic build switching, updated bundled mods, Multiplayer 0.1.33, and Units Laboratory 0.1.52.

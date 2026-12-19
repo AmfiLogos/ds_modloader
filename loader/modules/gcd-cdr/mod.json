@@ -2,7 +2,7 @@
  "id": "gcd-cdr",
  "name": "Global cooldown fix",
  "short_name": "Global cooldown fix",
- "version": "0.1.8",
+ "version": "0.1.9",
  "author": "AmfiLogos",
  "kind": "code",
  "category": "fix",
@@ -10,7 +10,8 @@
  "sim": true,
  "game_builds": [
   "25846389",
-  "27316807"
+  "27316807",
+  "27498443"
  ],
  "platforms": {
   "mac-arm64": {
@@ -27,6 +28,9 @@
   },
   "27316807": {
    "mac-arm64": "rva/27316807_mac.tsv"
+  },
+  "27498443": {
+   "mac-arm64": "rva/27498443_mac.tsv"
   }
  },
  "requires": [

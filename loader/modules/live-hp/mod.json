@@ -2,7 +2,7 @@
  "id": "live-hp",
  "name": "Live building HP",
  "short_name": "Live building HP",
- "version": "0.1.1",
+ "version": "0.1.2",
  "author": "AmfiLogos",
  "kind": "code",
  "category": "fix",
@@ -12,7 +12,8 @@
  "default_on": true,
  "game_builds": [
   "25846389",
-  "27316807"
+  "27316807",
+  "27498443"
  ],
  "platforms": {
   "mac-arm64": {

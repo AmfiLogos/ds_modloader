@@ -2,7 +2,7 @@
  "id": "recruit-passives",
  "name": "Recruit Passives & Icons",
  "short_name": "Recruit passives",
- "version": "0.1.1",
+ "version": "0.1.2",
  "author": "AmfiLogos",
  "kind": "code",
  "api": 2,
@@ -13,7 +13,8 @@
  "default_on": false,
  "game_builds": [
   "25846389",
-  "27316807"
+  "27316807",
+  "27498443"
  ],
  "platforms": {
   "mac-arm64": {

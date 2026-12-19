@@ -1,5 +1,5 @@
 {
- "id": "settings-demo", "name": "Settings demo", "version": "1.0.0", "kind": "code", "api": 3, "game_builds": ["25846389"],
+ "id": "settings-demo", "name": "Settings demo", "version": "1.0.0", "kind": "code", "api": 3, "game_builds": ["25846389", "27316807", "27498443"],
  "scope": "gameplay",
  "description": "Test mod: shows the Settings page (a number, two switches and a choice).",
  "i18n": {"ja": {"name": "設定デモ", "description": "テスト用MOD：設定ページを表示します（数値、スイッチ2つ、選択肢）。"}},

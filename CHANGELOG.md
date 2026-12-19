@@ -4,6 +4,13 @@ What changed in each version, newest first. Downloads: the GitHub releases of th
 
 ## Dungeon Settlers Modded (kit)
 
+### 0.1.37 (2026-12-19)
+
+- Mac: adds full support for Update 4 on the main Steam branch (DS_B.0.4.41, Steam build 27498443) alongside DS_B.0.4.38 (build 27316807) and DS_B.0.4.29 (build 25846389).
+- Bundled mods updated for DS_B.0.4.41 on Mac: Hell difficulty 0.1.9 (updated arm64 patches and table delta), Multi-unit view 0.1.4, Global cooldown fix 0.1.9 and Sound settings fix 0.1.3 (continue standing down natively on Update 4 while staying active on DS_B.0.4.29), Weapon skill slot 0.2.2, Locked Slots 0.1.4, Live building HP 0.1.2, and ZET-U Mod Suite 0.1.6.
+- Multiplayer 0.1.34: full Mac support for DS_B.0.4.41 (build 27498443), dynamic map-ping sound lookup across builds, and updated downed-unit detection for the inverted CheckGameOver check in 0.4.41.
+- Units Laboratory 0.1.53: full Mac support for DS_B.0.4.41 (build 27498443) alongside DS_B.0.4.38 and DS_B.0.4.29.
+
 ### 0.1.36 (2026-12-11)
 
 - Added an "Unlock Devastation" switch in the Mods window under Global settings (off by default, vanilla rules). Turning it on lets you pick Devastation difficulty on the New Game screen without clearing Very Hard first, without changing your save profile.
