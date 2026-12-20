@@ -151,7 +151,7 @@ static int copy_file(const char *s, const char *d) {
     struct stat st; int64_t mt = stat(s, &st) ? 0 : (int64_t)st.st_mtime;
     int r = write_all(d, b, n, mt); free(b); return r;
 }
-static void stamp(char *o, size_t n) { time_t t = time(NULL); struct tm tm; local_tm(t, &tm); strftime(o, n, "%Y%m%d-%H%M%S", &tm); }
+static void stamp(char *o, size_t n) { dsl_util_stamp(o, n); }
 /* keep a copy of `src` (a file) or of `data` in cloud_backups/<stem>-<why>-<tag>.json. tag NULL = the time now; a tag
    (the version's time) makes it one file per version: already there = kept before, nothing written. 0 = the copy exists. */
 static int backup(const char *name, const char *why, const char *tag, const char *src, const void *data, long n) {

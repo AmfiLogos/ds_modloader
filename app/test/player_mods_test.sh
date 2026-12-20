@@ -19,7 +19,7 @@ check() { if eval "$2"; then print "PASS $1"; pass=$((pass+1)); else print "FAIL
 APP="$T/app/Dungeon Settlers Modded.app"; AM="$APP/Contents/Resources/dsml/mods"
 mkdir -p "$APP/Contents/MacOS" "$AM/weapon-slot"
 $CC -framework CoreFoundation -I"$L/src" -o "$APP/Contents/MacOS/DS Modded" "$REPO/app/stub/ds_modded.c" || exit 2
-$CC -I"$L/src" -o "$T/pkg_refresh" "$HERE/player_mods/pkg_refresh.c" "$L/ui/dsl_pkg.c" "$L/src/dsl_json.c" || exit 2
+$CC -I"$L/src" -o "$T/pkg_refresh" "$HERE/player_mods/pkg_refresh.c" "$L/ui/dsl_pkg.c" "$L/src/dsl_json.c" "$L/src/dsl_util.c" || exit 2
 print kit-test > "$APP/Contents/Resources/dsml/VERSION"
 mod() {  # mod <dir> <version> <whose> [extra mod.json fields]: a weapon-slot folder; its binary says whose copy it is
   mkdir -p "$1"; print -r -- "{\"id\": \"weapon-slot\", \"version\": \"$2\", \"kind\": \"code\"${4:-}}" > "$1/mod.json"

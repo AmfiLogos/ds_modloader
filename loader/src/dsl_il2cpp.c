@@ -7,10 +7,13 @@ int dsl_ready;
 static void *(*p_domain_get)(void);
 static void **(*p_domain_get_assemblies)(void *domain, size_t *n);
 static void *(*p_assembly_get_image)(void *assembly);
+static const char *(*p_image_get_name)(void *image);
 static void *(*p_class_from_name)(void *image, const char *ns, const char *name);
 static void *(*p_class_get_method_from_name)(void *klass, const char *name, int argc);
 static void *(*p_class_get_field_from_name)(void *klass, const char *name);
 static size_t (*p_field_get_offset)(void *field);
+static void *csharp_img;
+static int csharp_probed;
 
 int dsl_il2cpp_bind(void) {
     int miss = 0;
@@ -23,6 +26,9 @@ int dsl_il2cpp_bind(void) {
     B(p_class_get_field_from_name, "il2cpp_class_get_field_from_name");
     B(p_field_get_offset, "il2cpp_field_get_offset");
 #undef B
+    *(void **)&p_image_get_name = dsl_ga_sym("il2cpp_image_get_name");
+    csharp_img = NULL;
+    csharp_probed = 0;
     return miss;
 }
 
@@ -33,11 +39,30 @@ void *dsl_il2cpp_fn(const char *name) {
 
 void *dsl_find_class(const char *ns, const char *name) {
     if (!dsl_ready || !p_domain_get || !name) return NULL;
+    const char *ns0 = ns ? ns : "";
+    if (csharp_img) {
+        void *k = p_class_from_name(csharp_img, ns0, name);
+        if (k) return k;
+    }
     void *dom = p_domain_get(); if (!dom) return NULL;
     size_t n = 0; void **as = p_domain_get_assemblies(dom, &n);
+    if (!csharp_probed && p_image_get_name && as && n > 0) {
+        csharp_probed = 1;
+        for (size_t i = 0; i < n; i++) {
+            void *img = p_assembly_get_image(as[i]);
+            const char *in = img ? p_image_get_name(img) : NULL;
+            if (in && (!strcmp(in, "Assembly-CSharp.dll") || !strcmp(in, "Assembly-CSharp"))) {
+                csharp_img = img;
+                void *k = p_class_from_name(csharp_img, ns0, name);
+                if (k) return k;
+                break;
+            }
+        }
+    }
     for (size_t i = 0; as && i < n; i++) {
-        void *img = p_assembly_get_image(as[i]); if (!img) continue;
-        void *k = p_class_from_name(img, ns ? ns : "", name);
+        void *img = p_assembly_get_image(as[i]);
+        if (!img || img == csharp_img) continue;
+        void *k = p_class_from_name(img, ns0, name);
         if (k) return k;
     }
     return NULL;

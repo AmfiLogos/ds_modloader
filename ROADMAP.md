@@ -28,6 +28,8 @@ Dungeon Settlers Modded is made of three repos. Each item below is listed once, 
 
 ## Done
 
+- **0.1.40 (2026-12-20).** Units Laboratory 0.1.54 (Update 4 Unit Builder options, natural sub-trees, live wiki cache fix, `EquipBypassList`, Gallery sub-trees), Multiplayer 0.1.35 (Update 4 ranching/capture orders, synced Update 4 tables, hover-gated tooltips), Live building HP 0.1.3, Multi-unit view 0.1.5, and mod loader backend cleanup (0 warnings, cached lookups, shared `dsl_util`, faster builds, newest-2 retention).
+
 - **v0.1.39 (2026-12-20).** Weapon skill slot 0.3.0 restored to its original dedicated 5th weapon-skill slot design so all 4 regular quick slots stay free for other skills while saves remain vanilla-compatible.
 - **v0.1.38 (2026-12-19).** Removed Global cooldown fix (`gcd-cdr`) and Sound settings fix (`sound-fix`) from the bundled Mac kit because Update 4 fixes both natively (keeping Live building HP), added seamless `worlds.json` loading for worlds that previously listed them, and hid obsolete bug-fix mods from the Mods window's Fixes tab.
 - **v0.1.37 (2026-12-19).** Mac support for Update 4 on the main Steam branch (`DS_B.0.4.41`, build `27498443`) alongside `27316807` and `25846389`, including updated bundled mods, Multiplayer 0.1.34, and Units Laboratory 0.1.53.

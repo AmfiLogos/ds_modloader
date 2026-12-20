@@ -137,11 +137,7 @@ static int pattern_ok(const char *p) {                  /* like a path, with * ?
 /* ------------------------------------------------------------------ the running mods with "sync" */
 typedef struct { char id[64]; int np; char pat[MD_MAX_PAT][MD_MAX_PATH + 1]; } SyncMod;
 static SyncMod SM[MD_MAX_MODS]; static int nsm = -1;
-static char *slurp(const char *p, size_t cap, size_t *got) {
-    FILE *f = fopen(p, "rb"); if (!f) return NULL;
-    char *b = malloc(cap + 1); size_t n = b ? fread(b, 1, cap, f) : 0; fclose(f);
-    if (!b) return NULL; b[n] = 0; if (got) *got = n; return b;
-}
+static char *slurp(const char *p, size_t cap, size_t *got) { return dsl_util_slurp(p, cap, got, 0); }
 static int read_patterns(const char *id, SyncMod *m) {   /* <mods>/<id>/mod.json "sync": count of valid patterns */
     char p[1400]; snprintf(p, sizeof p, "%s/%s/mod.json", dsl_mods_dir(), id);
     char *t = slurp(p, 1 << 20, NULL); JNode *j = t ? json_parse(t) : NULL; free(t);
@@ -213,13 +209,7 @@ static void jesc(Buf *b, const char *s) {
                       else if ((unsigned char)*s < 0x20) { snprintf(e, sizeof e, "\\u%04x", (unsigned char)*s); bputs(b, e); } else bput(b, s, 1); }
     bputs(b, "\"");
 }
-static int put_file(const char *path, const void *d, size_t n) {   /* temp + rename: a failed write keeps the old file */
-    char tmp[1500]; snprintf(tmp, sizeof tmp, "%s.tmp-%d", path, (int)getpid());
-    FILE *f = fopen(tmp, "wb"); if (!f) return -1;
-    int bad = (n && fwrite(d, 1, n, f) != n); bad |= fflush(f) != 0; bad |= fclose(f) != 0;
-    if (bad || rename(tmp, path)) { remove(tmp); return -1; }
-    return 0;
-}
+static int put_file(const char *path, const void *d, size_t n) { return dsl_util_put_file(path, d, n, 0); }
 static int mkdirs(const char *base, const char *rel_dir) {          /* base/<rel_dir>, every part a real folder */
     char p[1500]; snprintf(p, sizeof p, "%s", base); size_t bl = strlen(p);
     if (!is_dir(p) || is_link(p)) return -1;

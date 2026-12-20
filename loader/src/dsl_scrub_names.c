@@ -8,11 +8,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-static char *slurp(const char *p, size_t max) {
-    FILE *f = fopen(p, "rb"); if (!f) return NULL;
-    char *b = malloc(max + 1); size_t n = b ? fread(b, 1, max, f) : 0; fclose(f);
-    if (b) b[n] = 0; return b;
-}
+static char *slurp(const char *p, size_t max) { return dsl_util_slurp(p, max, NULL, 0); }
 static void add_name(void *ud, const char *s) {
     DslScrub *sc = ud; dsl_scrub_name(sc, s);
     const char *a = strrchr(s, '/'), *b = strrchr(s, '\\'); if (b > a) a = b;

@@ -25,8 +25,14 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(os.path.dirname(HERE))
 LOADER = os.path.join(REPO, "loader")
 HOME = os.path.expanduser("~")
-BUILD = "25846389"                       # the supported game build (BUILDING.md); rig.h RIG_BUILD
-GAME_VERSION = "DS_B.0.4.29"
+_MP_DEF = os.environ.get("MP_REPO", os.path.join(HOME, "ds_multiplayer"))
+_HAS_27498443 = (
+    os.path.isdir(os.path.join(HOME, "ds_skill_truth", "dump_27498443"))
+    and os.path.isdir(os.path.join(_MP_DEF, "win", "27498443", "dump"))
+    and os.path.isfile(os.path.join(LOADER, "modules", "hell-difficulty", "rva", "27498443_win_patches.tsv"))
+)
+BUILD = "27498443" if _HAS_27498443 else "25846389"   # default build when both Mac + Win dumps exist, else 25846389 fallback
+GAME_VERSION = "DS_B.0.4.41" if _HAS_27498443 else "DS_B.0.4.29"
 PLATS = ("mac", "win")
 PLAT_LABEL = {"mac": "mac-arm64", "win": "win-x64"}
 
@@ -848,7 +854,7 @@ def pick_method(label, names, plats):
     if len(mac) == 1: return mac[0]
     return None
 
-OWN_ORDER = {"loader": 0, "multiplayer": 1, "custom-modes": 2, "gcd-cdr": 3, "hell-difficulty": 4, "zetu-suite": 5, "sound-fix": 6, "live-hp": 7, "weapon-slot": 8, "locked-slots": 9, "recruit-passives": 10}
+OWN_ORDER = {"loader": 0, "multiplayer": 1, "custom-modes": 2, "gcd-cdr": 3, "hell-difficulty": 4, "zetu-suite": 5, "sound-fix": 6, "live-hp": 7, "multi-bar": 8, "weapon-slot": 9, "locked-slots": 10, "recruit-passives": 11}
 
 def src_name(s):
     f = s["file"]

@@ -99,11 +99,7 @@ static int write_file(const char *path, const char *text) {
     fputs(text, f); fflush(f); fsync(fileno(f)); fclose(f);
     return rename(tmp, path);
 }
-static void mkdirs(const char *p) {
-    char b[1100]; snprintf(b, sizeof b, "%s", p);
-    for (char *s = b + 1; *s; s++) if (*s == '/') { *s = 0; mkdir(b, 0755); *s = '/'; }
-    mkdir(b, 0755);
-}
+static void mkdirs(const char *p) { dsl_util_mkdirs(p); }
 static void file_sig(const char *path, char *out, size_t n) {
     struct stat st;
     if (stat(path, &st)) { snprintf(out, n, "missing"); return; }

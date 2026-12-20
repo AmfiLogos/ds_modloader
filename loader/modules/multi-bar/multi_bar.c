@@ -69,6 +69,7 @@ static struct {
     Obj (*string_new)(const char *);
     Obj (*value_box)(void *, void *);
     uintptr_t (*gchandle_new)(Obj, uint8_t);              /* Il2CppGCHandle is pointer-sized in this Unity (T1) */
+    uintptr_t (*gchandle_new_weakref)(Obj, uint8_t);
     Obj (*gchandle_get_target)(uintptr_t);
     void (*gchandle_free)(uintptr_t);
     void (*wbarrier)(Obj, void **, Obj);
@@ -167,7 +168,7 @@ static struct {                                   /* field offsets */
     int32_t esv_portrait, esv_name, esv_status, esv_opt, esv_aff, esv_tabs, esus_head, esus_body, parts_energy, parts_moods;
     int32_t opt_btns, opt_toggle, opt_task, opt_poss, opt_keys, dc13_index, dc13_this, inmap_rt, rmd_player, pdh_units,
             tip_type, dc43_unit, usmc_infos, civp_sel, civp_cm, civp_pud, civp_showing, civp_temp, unit_guid, skill_key,
-            ent_components, usi_user, usi_skill, usi_size, aff_key, aff_size;
+            ent_components, usi_user, usi_skill, usi_size, aff_key, aff_size, obj_cached;
 } O;
 static struct {                                   /* enum values, by name (defaults = build 25846389) */
     int ct_status, ct_info, ct_affecter, ct_skill, st_hh, st_hb, st_en, st_hu, st_str, st_mhh, st_mhb, st_men, st_mhu,
@@ -178,9 +179,10 @@ static int has_mood_tip;
 
 /* ======================================================================================== small wrappers */
 static void wset(Obj o, int32_t off, Obj v) { void **p = (void **)((char *)o + off); if (IL.wbarrier) IL.wbarrier(o, p, v); else *p = v; }
-static int u_alive(Obj o) { return o && MC(M.obj_implicit, uint8_t, Obj, void *)(o, M.obj_implicit); }
+static int u_alive(Obj o) { return o && AT(o, O.obj_cached, void *) != NULL && (MC(M.obj_implicit, uint8_t, Obj, void *)(o, M.obj_implicit) & 1); }
 static Obj gc_get(uintptr_t h) { return h ? IL.gchandle_get_target(h) : NULL; }
 static void set_handle(uintptr_t *h, Obj o) { if (*h) IL.gchandle_free(*h); *h = o ? IL.gchandle_new(o, 0) : 0; }
+static void set_weak(uintptr_t *h, Obj o) { if (*h) IL.gchandle_free(*h); *h = o ? IL.gchandle_new_weakref(o, 0) : 0; }
 static int isa(Obj o, void *k) { return o && k && (IL.class_is_assignable_from(k, IL.object_get_class(o)) & 1); }
 static Obj type_of(void *k) { return k ? IL.type_get_object(IL.class_get_type(k)) : NULL; }
 static Obj str(const char *s) { return IL.string_new(s); }
@@ -254,6 +256,32 @@ static Obj reader(Obj entity, int ctype) {
     Obj r = NULL;
     if (!(MC(M.complist_tryreader, uint8_t, Obj, int32_t, Obj *, void *)(list, ctype, &r, M.complist_tryreader) & 1)) return NULL;
     return r;
+}
+/* Per-card weak GC handle cache for StatusReader / AffecterReader (T1: weak handles + epoch + periodic reread). */
+#define READER_REREAD 120
+typedef struct { uintptr_t h_unit, h_status, h_affecter; uint32_t epoch, age; } ReaderCache;
+static ReaderCache g_rc[MAXB];
+static uint32_t g_epoch;
+static void rc_clear(int k) {
+    set_weak(&g_rc[k].h_unit, NULL); set_weak(&g_rc[k].h_status, NULL); set_weak(&g_rc[k].h_affecter, NULL);
+    g_rc[k].epoch = 0; g_rc[k].age = 0;
+}
+static void rc_invalidate(void) {
+    g_epoch++;
+    for (int k = 0; k < MAXB; k++) rc_clear(k);
+}
+static Obj reader_for_card(int k, Obj unit, int is_affecter) {
+    if (!unit || k < 0 || k >= MAXB) return NULL;
+    ReaderCache *rc = &g_rc[k];
+    if (rc->epoch != g_epoch || gc_get(rc->h_unit) != unit) {
+        rc_clear(k); set_weak(&rc->h_unit, unit); rc->epoch = g_epoch; rc->age = 0;
+    }
+    uintptr_t *hp = is_affecter ? &rc->h_affecter : &rc->h_status;
+    Obj rd = gc_get(*hp);
+    if (rd) return rd;
+    rd = reader(unit, is_affecter ? E.ct_affecter : E.ct_status);
+    if (rd) set_weak(hp, rd);
+    return rd;
 }
 static float stat(Obj sr, int type) { return MC(M.status_get, float, Obj, int32_t, void *)(sr, type, M.status_get); }
 
@@ -365,7 +393,7 @@ static void make_card(int k, Obj panelTr) {
 static void fill_card(int k, Obj unit) {
     Obj img = gc_get(h_cardImg[k]), txt = gc_get(h_cardTxt[k]);
     if (u_alive(img)) {
-        Obj aff = reader(unit, E.ct_affecter);
+        Obj aff = reader_for_card(k, unit, 1);
         int stressed = aff ? MC(M.aff_hascat, uint8_t, Obj, int32_t, void *)(aff, E.aff_mentalbreak, M.aff_hascat) & 1 : 0;
         Obj uvdm = MC(M.uvdm_inst, Obj, void *)(M.uvdm_inst);
         Obj id = MC(M.unit_portrait, Obj, Obj, void *)(unit, M.unit_portrait);
@@ -379,8 +407,12 @@ static void fill_card(int k, Obj unit) {
 /* ---------------- card status block + status effects (v4 spec/cardstatus.c.txt) */
 static const char *kFrame[5] = { "Frame_HeadHealth", "Frame_BodyHealth", "Frame_Energy", "Frame_Hunger", "Frame_Stress" };
 static const char *kFill[5]  = { "Img_HeadHealth",   "Img_BodyHealth",   "Img_Energy",   "Img_Hunger",   "Img_Stress" };
-typedef struct { uintptr_t fill[5], mood; } CardStatus;
+typedef struct { uintptr_t fill[5], mood, h_mood_spr; float last_fill[5]; uint8_t fill_valid[5], mood_valid; } CardStatus;
 static CardStatus g_cs[MAXB];
+static void cs_reset_dirty(int k) {
+    memset(g_cs[k].fill_valid, 0, sizeof g_cs[k].fill_valid);
+    g_cs[k].mood_valid = 0; set_weak(&g_cs[k].h_mood_spr, NULL);
+}
 static uintptr_t h_parts;
 static Obj parts_get(void) {
     Obj v = gc_get(h_parts);
@@ -408,6 +440,7 @@ static void make_status(int k, Obj panelTr) {
         rt_set_size(m, 18, 18); rt_set_pos(m, 0, 0);
         set_handle(&g_cs[k].mood, image_of(m));
     }
+    cs_reset_dirty(k);
     /* stat icons: clones of the summary's live icon objects (Image only, raycast off) */
     Obj su = AT(esv, O.esv_status, Obj), sut = tr_of(su);
     Obj hh = AT(su, O.esus_head, Obj), hb = AT(su, O.esus_body, Obj);
@@ -426,21 +459,30 @@ static void make_status(int k, Obj panelTr) {
     }
 }
 static void fill_status(int k, Obj unit) {
-    Obj sr = reader(unit, E.ct_status);
+    Obj sr = reader_for_card(k, unit, 0);
     if (!sr) return;
     const int cur[5] = { E.st_hh, E.st_hb, E.st_en, E.st_hu, E.st_str }, mx[5] = { E.st_mhh, E.st_mhb, E.st_men, E.st_mhu, E.st_mstr };
     for (int i = 0; i < 5; i++) {
         Obj f = gc_get(g_cs[k].fill[i]); if (!u_alive(f)) continue;
         float m = stat(sr, mx[i]);
-        img_fill(f, m > 0 ? stat(sr, cur[i]) / m : 0);
+        float v = m > 0 ? stat(sr, cur[i]) / m : 0.0f;
+        if (!g_cs[k].fill_valid[i] || g_cs[k].last_fill[i] != v) {
+            img_fill(f, v); g_cs[k].last_fill[i] = v; g_cs[k].fill_valid[i] = 1;
+        }
     }
     Obj mi = gc_get(g_cs[k].mood), parts = parts_get();
     if (u_alive(mi) && parts) {
-        IL.runtime_class_init(K.sysui); IL.runtime_class_init(K.statutil);
+        static int mood_cls_inited;
+        if (!mood_cls_inited) { IL.runtime_class_init(K.sysui); IL.runtime_class_init(K.statutil); mood_cls_inited = 1; }
         float mmax = MC(M.moodmax, float, void *)(M.moodmax);
         int type = MC(M.mood_type, int32_t, float, void *)(mmax > 0 ? stat(sr, E.st_mood) / mmax : 0, M.mood_type);
         Obj list = AT(parts, O.parts_moods, Obj);
-        if (list && type >= 0 && type < list_n(list)) img_sprite(mi, list_at(list, type));
+        if (list && type >= 0 && type < list_n(list)) {
+            Obj spr = list_at(list, type), prev = gc_get(g_cs[k].h_mood_spr);
+            if (!g_cs[k].mood_valid || prev != spr || (spr && !u_alive(prev))) {
+                img_sprite(mi, spr); set_weak(&g_cs[k].h_mood_spr, spr); g_cs[k].mood_valid = 1;
+            }
+        }
     }
 }
 static void set_mood_tooltip(Obj moodImg, Obj unit) {
@@ -484,7 +526,7 @@ static uint32_t aff_sig(Obj list) {                              /* FNV-1a over 
 }
 static void refresh_affecters(int k, Obj unit, int force) {
     Obj aui = gc_get(g_ca[k].aui); if (!u_alive(aui)) return;
-    Obj rd = reader(unit, E.ct_affecter);
+    Obj rd = reader_for_card(k, unit, 1);
     if (!rd) { MC(M.affui_off, void, Obj, void *)(aui, M.affui_off); g_ca[k].n = -1; return; }
     Obj list = MC(M.mood_list, Obj, Obj, void *)(rd, M.mood_list);
     uint32_t s = aff_sig(list);
@@ -493,7 +535,12 @@ static void refresh_affecters(int k, Obj unit, int force) {
         g_ca[k].sig = s; g_ca[k].n = list_n(list);
     } else MC(M.affui_frame, void, Obj, Obj, void *)(aui, list, M.affui_frame);   /* duration shade + stack */
 }
-static void fill_live(int k) { Obj u = unit_k(k); if (u) { fill_status(k, u); refresh_affecters(k, u, 0); } }
+static void fill_live(int k, Obj u) {
+    if (!u) return;
+    if (g_rc[k].epoch == g_epoch && ++g_rc[k].age >= READER_REREAD) rc_clear(k);
+    fill_status(k, u);
+    refresh_affecters(k, u, 0);
+}
 
 /* ---------------- per-card behaviour toggles F / G / H (v4 spec/behaviour.c.txt) */
 static Obj opt_k(int k) { Obj o = gc_get(h_opt[k]); return u_alive(o) ? o : NULL; }
@@ -684,7 +731,8 @@ static void layout(void) {
 
 /* ---------------- show / hide */
 static void hide_all(void) {
-    for (int k = 0; k < MAXB; k++) { Obj c = copy_k(k); if (c) go_active(go_of(c), 0); set_handle(&h_unit[k], NULL); }
+    for (int k = 0; k < MAXB; k++) { Obj c = copy_k(k); if (c) go_active(go_of(c), 0); set_handle(&h_unit[k], NULL); cs_reset_dirty(k); }
+    rc_invalidate();
     n_active = 0;
     summary_multi(0);
     if (g_shiftH > 0) hud_shift(0);
@@ -696,19 +744,21 @@ static void refresh_bar(Obj p, int k) {
     with_copy(p, c, u, p_refresh_item, NULL, NULL);
 }
 static void show_multi(Obj p, Obj *units, int n) {
+    rc_invalidate();
     for (int k = 0; k < n; k++) {
         if (!copy_k(k) && !create_copy(p, k)) { H->log(ME, "multi-bar: bar copy %d failed", k); hide_all(); return; }
         set_handle(&h_unit[k], units[k]);
+        cs_reset_dirty(k);
     }
-    for (int k = n; k < MAXB; k++) { Obj c = copy_k(k); if (c) go_active(go_of(c), 0); set_handle(&h_unit[k], NULL); }
+    for (int k = n; k < MAXB; k++) { Obj c = copy_k(k); if (c) go_active(go_of(c), 0); set_handle(&h_unit[k], NULL); cs_reset_dirty(k); }
     n_active = n;
     for (int k = 0; k < n; k++) {
         go_active(go_of(copy_k(k)), 1);
         refresh_bar(p, k);
         fill_card(k, units[k]);
         Obj mood = gc_get(g_cs[k].mood); if (u_alive(mood)) set_mood_tooltip(mood, units[k]);
+        fill_status(k, units[k]);
         refresh_affecters(k, units[k], 1);
-        fill_live(k);
     }
     refresh_opts();
     layout();
@@ -735,7 +785,9 @@ static void reset_state(void) {
         set_handle(&h_copy[k], NULL); set_handle(&h_unit[k], NULL); set_handle(&h_cardImg[k], NULL); set_handle(&h_cardTxt[k], NULL);
         set_handle(&h_opt[k], NULL); set_handle(&g_cs[k].mood, NULL); set_handle(&g_ca[k].aui, NULL);
         for (int i = 0; i < 5; i++) set_handle(&g_cs[k].fill[i], NULL);
+        cs_reset_dirty(k);
     }
+    rc_invalidate();
     for (int i = 0; i < NSHIFT; i++) { set_handle(&g_shift[i].h, NULL); g_shift[i].saved = 0; }
     set_handle(&h_sumPanel, NULL); set_handle(&h_tabs, NULL); set_handle(&h_esv, NULL); set_handle(&h_parts, NULL);
     n_active = 0; panel_y_known = 0; g_shiftH = -1; tabs_moved = 0; swapping = 0;
@@ -772,7 +824,7 @@ static void hk_frame(Obj p, Obj data, const void *mi) {
     for (int k = 0; k < n_active; k++) {
         Obj c = copy_k(k), u = unit_k(k);
         if (c && u) with_copy(p, c, u, o_frame, data, mi);
-        fill_live(k);
+        fill_live(k, u);
     }
 }
 static void hk_useskill(Obj p, Obj data, const void *mi) {
@@ -911,7 +963,8 @@ static void use_skill_for_unit(Obj h, Obj unit, int slot) {
         if (MC(M.askill_target, int32_t, Obj, void *)(sk, M.askill_target) == E.tt_self) {   /* self target: cast at the mouse at once */
             V3 m = MC(M.input_mouse, V3, void *)(M.input_mouse);
             V2 w = MC(M.cam_s2w, V2, V2, void *)((V2){ m.x, m.y }, M.cam_s2w);
-            IL.runtime_class_init(K.vecext);
+            static int vecext_inited;
+            if (!vecext_inited) { IL.runtime_class_init(K.vecext); vecext_inited = 1; }
             V2I pos = MC(M.vec_logic, V2I, V2, void *)(w, M.vec_logic);
             MC(M.cmp_left, void, Obj, V2I, uint8_t, void *)(cmp, pos, 0, M.cmp_left);
         }
@@ -1038,13 +1091,15 @@ static int resolve(void) {
     IFN(object_get_class, "il2cpp_object_get_class"); IFN(class_is_assignable_from, "il2cpp_class_is_assignable_from");
     IFN(object_get_virtual_method, "il2cpp_object_get_virtual_method"); IFN(object_new, "il2cpp_object_new");
     IFN(array_new, "il2cpp_array_new"); IFN(string_new, "il2cpp_string_new"); IFN(value_box, "il2cpp_value_box");
-    IFN(gchandle_new, "il2cpp_gchandle_new"); IFN(gchandle_get_target, "il2cpp_gchandle_get_target"); IFN(gchandle_free, "il2cpp_gchandle_free");
+    IFN(gchandle_new, "il2cpp_gchandle_new"); IFN(gchandle_new_weakref, "il2cpp_gchandle_new_weakref");
+    IFN(gchandle_get_target, "il2cpp_gchandle_get_target"); IFN(gchandle_free, "il2cpp_gchandle_free");
     IFN(wbarrier, "il2cpp_gc_wbarrier_set_field"); IFN(runtime_class_init, "il2cpp_runtime_class_init");
     void **f = (void **)&IL;
     for (size_t i = 0; i < sizeof IL / sizeof(void *); i++) if (!f[i]) { H->log(ME, "multi-bar: il2cpp export %zu missing", i); return -1; }
 
     /* ---- Unity */
     K.object = kls("UnityEngine", "Object"); K.transform = kls("UnityEngine", "Transform");
+    O.obj_cached = fo(K.object, "m_CachedPtr");
     void *kcomp = kls("UnityEngine", "Component"), *kgo = kls("UnityEngine", "GameObject"), *krt = kls("UnityEngine", "RectTransform");
     void *kgraphic = kls("UnityEngine.UI", "Graphic"), *klg = kls("UnityEngine.UI", "LayoutGroup"), *kinput = kls("UnityEngine", "Input");
     K.image = kls("UnityEngine.UI", "Image"); K.hlg = kls("UnityEngine.UI", "HorizontalLayoutGroup");

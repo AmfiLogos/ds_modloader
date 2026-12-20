@@ -41,17 +41,8 @@ static Mod M[SM_MODS]; static int nm, inited;
 static struct { char mod[64]; void (*cb)(void *, const char *); void *ud; } CB[64]; static int ncb;
 
 /* ------------------------------------------------------------------ files */
-static char *slurp(const char *p) {
-    FILE *f = fopen(p, "rb"); if (!f) return NULL;
-    size_t cap = 1 << 20; char *b = malloc(cap + 1); size_t n = fread(b, 1, cap, f); fclose(f); b[n] = 0; return b;
-}
-static int put_file(const char *path, const char *text) {     /* temp + checks + rename: a failed write keeps the old file */
-    char tmp[1300]; snprintf(tmp, sizeof tmp, "%s.tmp-%d", path, (int)getpid());
-    FILE *f = fopen(tmp, "w"); if (!f) return -1;
-    int bad = fputs(text, f) < 0; bad |= fflush(f) != 0; bad |= fclose(f) != 0;
-    if (bad) { remove(tmp); return -1; }
-    return rename(tmp, path);
-}
+static char *slurp(const char *p) { return dsl_util_slurp(p, 1 << 20, NULL, 0); }
+static int put_file(const char *path, const char *text) { return dsl_util_put_text(path, text, 0); }
 static void settings_path(char *out, size_t n) {
     const char *t = getenv("DSL_SETTINGS_FILE");                 /* tests */
     if (t && *t) snprintf(out, n, "%s", t); else snprintf(out, n, "%s/settings.json", dsl_reg_data_dir());

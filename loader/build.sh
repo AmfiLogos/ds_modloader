@@ -8,14 +8,18 @@
 set -e; set -o pipefail; cd "${0:A:h}"; L="$PWD"
 mkdir -p build/mods
 CF=(-O2 -Wall -Wno-unused-function -mmacosx-version-min=12.0 -ffile-prefix-map=$HOME=/src -DDSL_RELEASE=\"$(head -1 ../RELEASE)\")   # release number players see
+MAC_ONLY_ON=0; [[ -n ${MAC_ONLY:-} && ${MAC_ONLY:-0} != 0 ]] && MAC_ONLY_ON=1
+ARM64_ONLY=0; (( MAC_ONLY_ON )) && ARM64_ONLY=1
+[[ -n ${DSL_ARM64_ONLY:-} && ${DSL_ARM64_ONLY:-0} != 0 ]] && ARM64_ONLY=1
+ARCH_FLAGS=(-arch arm64 -arch x86_64); (( ARM64_ONLY )) && ARCH_FLAGS=(-arch arm64)
 put() { codesign -f -s - "$1.tmp" 2>/dev/null; mv -f "$1.tmp" "$1"; }
 
 # the kit entry of this release from CHANGELOG.md, built into the loader (the What's new window, src/dsl_whatsnew.c)
 mkdir -p build/gen && python3 ../tools/changelog/changelog.py cheader --file ../CHANGELOG.md --version "$(head -1 ../RELEASE)" --out build/gen/dsl_whatsnew_data.h
 UISRC=(ui/*.c(N))                                   # Mods window (lane L2), when present
 WEAKU=(); for w in dsl_win_init dsl_win_open dsl_win_close dsl_win_is_open dsl_win_frame dsl_win_open_world dsl_win_relang; do WEAKU+=(-Wl,-U,_$w); done   # weak, defined by loader/ui
-nice -n 19 clang -arch arm64 -arch x86_64 $CF ${=EXTRA_CFLAGS} -Isrc -Ibuild/gen -dynamiclib -fobjc-arc -framework AppKit -framework CoreFoundation -framework CoreGraphics -lobjc $WEAKU -install_name @rpath/dsload.dylib \
-  -o build/dsload.dylib.tmp src/dsl_main.c src/dsl_engine.c src/dsl_il2cpp.c src/dsl_json.c src/dsl_world.c src/dsl_saves.c src/dsl_cloud.c src/dsl_soft.c src/dsl_ui.c src/dsl_reg.c src/dsl_rows.c src/dsl_view.c src/dsl_update.c src/dsl_whatsnew.c src/dsl_sig.c src/dsl_sig_mc.c src/dsl_hostmods.c src/dsl_fastboot.c src/dsl_settings.c src/dsl_moddata.c src/dsl_events.c src/dsl_crash.c src/dsl_bugrep.c src/dsl_bugrep_fmt.c src/dsl_scrub.c src/dsl_scrub_names.c $UISRC start/mac/dsl_start_mac.c start/mac/dsl_update_mac.c start/mac/dsl_soft_mac.c start/mac/dsl_quiet_mac.c start/mac/dsl_bie_mac.c start/mac/dsl_notch_mac.m
+nice -n 19 clang $ARCH_FLAGS $CF ${=EXTRA_CFLAGS} -Isrc -Ibuild/gen -dynamiclib -fobjc-arc -framework AppKit -framework CoreFoundation -framework CoreGraphics -lobjc $WEAKU -install_name @rpath/dsload.dylib \
+  -o build/dsload.dylib.tmp src/dsl_main.c src/dsl_engine.c src/dsl_il2cpp.c src/dsl_json.c src/dsl_util.c src/dsl_world.c src/dsl_saves.c src/dsl_cloud.c src/dsl_soft.c src/dsl_ui.c src/dsl_reg.c src/dsl_rows.c src/dsl_view.c src/dsl_update.c src/dsl_whatsnew.c src/dsl_sig.c src/dsl_sig_mc.c src/dsl_hostmods.c src/dsl_fastboot.c src/dsl_settings.c src/dsl_moddata.c src/dsl_events.c src/dsl_crash.c src/dsl_bugrep.c src/dsl_bugrep_fmt.c src/dsl_scrub.c src/dsl_scrub_names.c $UISRC start/mac/dsl_start_mac.c start/mac/dsl_update_mac.c start/mac/dsl_soft_mac.c start/mac/dsl_quiet_mac.c start/mac/dsl_bie_mac.c start/mac/dsl_notch_mac.m
 put build/dsload.dylib; echo "built build/dsload.dylib"
 [[ -n "$LOADER_ONLY" ]] && exit 0
 
@@ -49,7 +53,6 @@ nice -n 19 clang -arch arm64 $CF -D_DARWIN_C_SOURCE -dynamiclib -framework AppKi
   -install_name @rpath/multiplayer.dylib -Isdk -I$V/src -I$V/win/math -DDSMATH_DEFAULT_ON=1 \
   -o $M/multiplayer.dylib.tmp modules/multiplayer/mp_module.c $srcs $V/win/math/build/libdsmath_arm64.a -lz
 put $M/multiplayer.dylib
-MAC_ONLY_ON=0; [[ -n ${MAC_ONLY:-} && ${MAC_ONLY:-0} != 0 ]] && MAC_ONLY_ON=1
 if [[ -n ${MP_BUILDS:-} ]]; then
   MBUILDS=(${=MP_BUILDS//,/ })
 else

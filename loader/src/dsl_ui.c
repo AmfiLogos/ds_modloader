@@ -165,23 +165,7 @@ static Obj str(const char *s) {
     if (b != sb) free(b);
     return r;
 }
-static void utf8_of(Obj s, char *out, size_t cap) {                  /* il2cpp string (UTF-16) -> UTF-8 */
-    size_t n = 0; if (!cap) return; out[0] = 0;
-    if (!s) return;
-    int32_t len = AT(s, 0x10, int32_t); const uint16_t *c = (const uint16_t *)((char *)s + 0x14);
-    for (int32_t i = 0; i < len; i++) {
-        uint32_t u = c[i];
-        if (u >= 0xD800 && u < 0xDC00 && i + 1 < len) { u = 0x10000 + ((u - 0xD800) << 10) + (c[i + 1] - 0xDC00); i++; }
-        char b[4]; int k = 0;
-        if (u < 0x80) b[k++] = (char)u;
-        else if (u < 0x800) { b[k++] = (char)(0xC0 | u >> 6); b[k++] = (char)(0x80 | (u & 63)); }
-        else if (u < 0x10000) { b[k++] = (char)(0xE0 | u >> 12); b[k++] = (char)(0x80 | (u >> 6 & 63)); b[k++] = (char)(0x80 | (u & 63)); }
-        else { b[k++] = (char)(0xF0 | u >> 18); b[k++] = (char)(0x80 | (u >> 12 & 63)); b[k++] = (char)(0x80 | (u >> 6 & 63)); b[k++] = (char)(0x80 | (u & 63)); }
-        if (n + (size_t)k + 1 > cap) break;
-        memcpy(out + n, b, (size_t)k); n += (size_t)k;
-    }
-    out[n] = 0;
-}
+static void utf8_of(Obj s, char *out, size_t cap) { dsl_util_utf8_of(s, out, cap); }
 static size_t utf8_len_of(Obj s) { char b[8192]; utf8_of(s, b, sizeof b); return strlen(b); }
 static int alive(Obj o) { return o && CALL(m_obj_implicit, bool, Obj)(o, m_obj_implicit); }
 static int isa(Obj o, void *k) { return k && alive(o) && I.class_is_assignable_from(k, I.object_get_class(o)); }
@@ -265,7 +249,7 @@ static void tmp_set(Obj t, const char *s) {
 
 /* ------------------------------------------------------------------ stock look: sprites, fonts, templates */
 static const Col C_MAIN = { 0.8f, 0.745f, 0.722f, 1 }, C_SUB = { 0.651f, 0.565f, 0.522f, 1 }, C_WHITE = { 1, 1, 1, 1 },
-                 C_ORANGE = { 0.918f, 0.624f, 0.239f, 1 }, C_ROW1 = { 0.212f, 0.196f, 0.227f, 1 }, C_BOXF = { 0.133f, 0.125f, 0.145f, 1 },
+                 C_ROW1 = { 0.212f, 0.196f, 0.227f, 1 }, C_BOXF = { 0.133f, 0.125f, 0.145f, 1 },
                  C_GREY = { 0.45f, 0.42f, 0.45f, 1 }, C_FIELD = { 0.6f, 0.58f, 0.6f, 1 };
 enum { S_BOX, S_NBTN, S_CHK10, S_OFF10, S_N };
 static const char *const spr_names[S_N] = { "Box", "Button_Normal", "CheckBox_Checked", "CheckBox_Normal" };
@@ -297,7 +281,7 @@ static Obj title_font(void) {                                        /* h_cinzel
     if (f) { hset(&h_cinzel, f); char nm[96]; obj_name(f, nm, sizeof nm); dsl_log("ui: title font \"%s\" (LanguageSetting.GetFont, %s)", nm, dsi_code()); }
     return f;
 }
-static double clock_s(void) { struct timespec ts; clock_gettime(CLOCK_MONOTONIC, &ts); return ts.tv_sec + ts.tv_nsec / 1e9; }
+static double clock_s(void) { return dsl_util_now_s(); }
 static void assets_scan(int force) {
     /* at most once a second as well: a hidden soft-restart game runs uncapped (thousands of frames a second) and
        300 frames went by in 0.2 s, so it scanned every sprite 30 times during its boot. And at most 3 a scene, never

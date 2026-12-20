@@ -4,6 +4,12 @@ What changed in each version, newest first. Downloads: the GitHub releases of th
 
 ## Dungeon Settlers Modded (kit)
 
+### 0.1.40 (2026-12-20)
+
+- Units Laboratory 0.1.54: fixed live wiki cache parsing for minified `savegen.js` and content-hashed `data.js` tags so the in-game Unit Builder and Test Fights pull live updates cleanly; added Update 4 Growth Source (Player prayer 1.0x vs Pre-leveled recruit 1.5x) and natural sub-tree per weapon family selectors across all 10 languages; populated `EquipBypassList` for Inscription of Mastery and Fire Battle Mage; added the 7 Update 4 sub-trees to the Gallery filter; refreshed all built-in tables for `DS_B.0.4.41`.
+- Multiplayer 0.1.35: added lockstep support for Update 4 Capture, Hatch, Livestock Grow, and Livestock Release orders; gated `ResearchTaskGenerateRequested` across builds; fixed `WU_OFFER` (1.0x for player prayers), Black Carapace gear, two-handed Spears, Update 4 natural sub-trees (`bgsubs`), and Foreign Expedition save scrubbing; hover-gated tooltips and added incremental parallel builds.
+- Mod loader and bundled mods backend cleanup: eliminated per-frame float boxing in Live building HP 0.1.3, cached unit readers and dirty-checked bar updates in Multi-unit view 0.1.5, cached `Assembly-CSharp` lookup in `dsl_il2cpp.c`, fixed all C compiler warnings (Mac and Windows), extracted shared string/file helpers into `dsl_util`, added `recruit-passives` to auto-update repos, added arm64-only Mac builds and newest-2 build retention.
+
 ### 0.1.39 (2026-12-20)
 
 - Weapon skill slot 0.3.0: restored the original dedicated 5th weapon-skill slot design. All 4 regular quick slots stay free for other skills; equipping a weapon always puts its skill in the dedicated weapon slot (even when all 4 regular slots are full), loading fills any empty weapon slot from the equipped weapon, and saves stay in vanilla 4-slot format. Removed the 0.2.x client-only greyed-icon and "Hide the copy" workaround.

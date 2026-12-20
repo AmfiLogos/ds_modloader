@@ -60,7 +60,7 @@ static int32_t o_mf_vc = -1, o_mf_vp = -1, o_vc_pop = -1, o_vc_sta = -1, o_pop_a
                o_sta_act = -1, o_vp_dict = -1;
 static int ok, recs_ok, test_copy;
 
-static double now_s(void) { struct timespec ts; clock_gettime(CLOCK_MONOTONIC, &ts); return ts.tv_sec + ts.tv_nsec / 1e9; }
+static double now_s(void) { return dsl_util_now_s(); }
 static int live(Obj o) { return o && CALL(m_alive, bool, Obj)(o, m_alive); }
 static int is_a(Obj o, void *k) { return o && k && I.assignable(k, I.obj_class(o)); }   /* class test only, no managed call */
 static Obj type_of(void *k) { return k ? I.type_obj(I.class_type(k)) : NULL; }

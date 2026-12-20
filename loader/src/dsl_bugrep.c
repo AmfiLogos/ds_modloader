@@ -52,7 +52,6 @@ extern char **environ;
 #pragma clang diagnostic pop
 
 typedef void *Obj;
-typedef struct { float x, y; } V2;
 typedef struct { float x, y, z; } V3;
 typedef struct { float r, g, b, a; } Col;
 #define AT(o, off, T) (*(T *)((char *)(o) + (off)))
@@ -82,35 +81,32 @@ static uintptr_t h_menu;                                            /* the Esc m
 static V3 menu_scale;
 static char bdir[1100], shot_path[1200], status_s[1400];
 static int shot_ok, shot_w, shot_h; static long shot_bytes;
-static DSLObj w_back, w_win, w_text, w_contact, w_tshot, w_tlogs, w_prev, w_noprev, w_status, w_send, w_cancel, w_saved;
+static DSLObj w_win, w_text, w_contact, w_tshot, w_tlogs, w_prev, w_noprev, w_status, w_send, w_cancel, w_saved;
 static pthread_mutex_t mu = PTHREAD_MUTEX_INITIALIZER;
 static int sending, done_code, unsent_n;                            /* done_code: set by the thread, read by the frame */
 static char done_msg[1400], last_id[160];
 
 /* ------------------------------------------------------------------ Unity by name */
-static void *m_amin, *m_amax, *m_pivot, *m_pos, *m_size, *m_cur_es, *m_sel_go, *m_go_get, *m_go_tr, *m_in_focused, *m_img_sprite,
-            *m_gr_color, *m_shot, *m_tw, *m_th, *m_pix, *m_destroy, *m_comp_tr, *m_tr_getscale, *m_tr_setscale, *m_rect;
-static void *k_image, *k_input, *k_tmp;
+static void *m_cur_es, *m_sel_go, *m_go_get, *m_go_tr, *m_in_focused,
+            *m_gr_color, *m_shot, *m_tw, *m_th, *m_pix, *m_destroy, *m_comp_tr, *m_tr_getscale, *m_tr_setscale;
+static void *k_input, *k_tmp;
 static void *(*x_class_type)(void *), *(*x_type_obj)(void *);
 static void *mth(const char *ns, const char *k, const char *m, int argc) {
     void *kl = dsl_find_class(ns, k); void *mi = kl ? dsl_find_method(kl, m, argc) : NULL;
     return mi && *(void **)mi ? mi : NULL;
 }
 static void unity_init(void) {
-    m_amin = mth("UnityEngine", "RectTransform", "set_anchorMin", 1); m_amax = mth("UnityEngine", "RectTransform", "set_anchorMax", 1);
-    m_pivot = mth("UnityEngine", "RectTransform", "set_pivot", 1); m_pos = mth("UnityEngine", "RectTransform", "set_anchoredPosition", 1);
-    m_size = mth("UnityEngine", "RectTransform", "set_sizeDelta", 1); m_rect = mth("UnityEngine", "RectTransform", "get_rect", 0);
     m_cur_es = mth("UnityEngine.EventSystems", "EventSystem", "get_current", 0);
     m_sel_go = mth("UnityEngine.EventSystems", "EventSystem", "get_currentSelectedGameObject", 0);
     m_go_tr = mth("UnityEngine", "GameObject", "get_transform", 0);
     m_in_focused = mth("TMPro", "TMP_InputField", "get_isFocused", 0);
-    m_img_sprite = mth("UnityEngine.UI", "Image", "set_sprite", 1); m_gr_color = mth("UnityEngine.UI", "Graphic", "set_color", 1);
+    m_gr_color = mth("UnityEngine.UI", "Graphic", "set_color", 1);
     m_shot = mth("UnityEngine", "ScreenCapture", "CaptureScreenshotAsTexture", 0);
     m_tw = mth("UnityEngine", "Texture", "get_width", 0); m_th = mth("UnityEngine", "Texture", "get_height", 0);
     m_pix = mth("UnityEngine", "Texture2D", "GetPixels32", 0); m_destroy = mth("UnityEngine", "Object", "Destroy", 1);
     m_comp_tr = mth("UnityEngine", "Component", "get_transform", 0);
     m_tr_getscale = mth("UnityEngine", "Transform", "get_localScale", 0); m_tr_setscale = mth("UnityEngine", "Transform", "set_localScale", 1);
-    k_image = dsl_find_class("UnityEngine.UI", "Image"); k_input = dsl_find_class("TMPro", "TMP_InputField");
+    k_input = dsl_find_class("TMPro", "TMP_InputField");
     k_tmp = dsl_find_class("TMPro", "TMP_Text");
     *(void **)&x_class_type = dsl_il2cpp_fn("il2cpp_class_get_type"); *(void **)&x_type_obj = dsl_il2cpp_fn("il2cpp_type_get_object");
     { void *kc = dsl_find_class("UnityEngine", "Component"); void *mi = NULL;
@@ -129,27 +125,6 @@ static Obj comp_of(Obj any_comp, void *k) {
     return CALL(m_go_get, Obj, Obj, Obj)(any_comp, x_type_obj(x_class_type(k)), m_go_get);
 }
 static Col col_of(uint32_t c) { return (Col){ (c >> 24) / 255.f, (c >> 16 & 255) / 255.f, (c >> 8 & 255) / 255.f, (c & 255) / 255.f }; }
-static DSLObj flat(DSLObj panel, uint32_t c) {                        /* a kit panel as one flat colour (as the Mods window) */
-    Obj im = comp_of(panel, k_image);
-    if (im && m_img_sprite && m_gr_color) {
-        CALL(m_img_sprite, void, Obj, Obj)(im, NULL, m_img_sprite);
-        CALL(m_gr_color, void, Obj, Col)(im, col_of(c), m_gr_color);
-    }
-    return panel;
-}
-static void centre(DSLObj rt) {
-    if (!rt || !m_amin || !m_amax || !m_pivot || !m_pos) return;
-    V2 h = { 0.5f, 0.5f }, z = { 0, 0 };
-    CALL(m_amin, void, Obj, V2)(rt, h, m_amin); CALL(m_amax, void, Obj, V2)(rt, h, m_amax);
-    CALL(m_pivot, void, Obj, V2)(rt, h, m_pivot); CALL(m_pos, void, Obj, V2)(rt, z, m_pos);
-}
-typedef struct { float x, y, w, h; } R4;
-static void fill_parent(DSLObj rt) {
-    if (!rt || !m_amin || !m_amax || !m_pivot || !m_pos || !m_size) return;
-    V2 z = { 0, 0 }, o = { 1, 1 }, h = { 0.5f, 0.5f };
-    CALL(m_amin, void, Obj, V2)(rt, z, m_amin); CALL(m_amax, void, Obj, V2)(rt, o, m_amax); CALL(m_pivot, void, Obj, V2)(rt, h, m_pivot);
-    CALL(m_size, void, Obj, V2)(rt, z, m_size); CALL(m_pos, void, Obj, V2)(rt, z, m_pos);
-}
 static int typing(void) {                                             /* a text field has the keyboard (Esc is its own) */
     Obj es = m_cur_es ? CALL0(m_cur_es, Obj)(m_cur_es) : NULL;
     Obj go = es && m_sel_go ? CALL(m_sel_go, Obj, Obj)(es, m_sel_go) : NULL;
@@ -159,11 +134,7 @@ static int typing(void) {                                             /* a text 
 }
 
 /* ------------------------------------------------------------------ files */
-static void mkdirs(const char *path) {
-    char p[1200]; snprintf(p, sizeof p, "%s", path);
-    for (char *s = p + 1; *s; s++) if (*s == '/' || *s == '\\') { char c = *s; *s = 0; mkdir(p, 0755); *s = c; }
-    mkdir(p, 0755);
-}
+static void mkdirs(const char *path) { dsl_util_mkdirs(path); }
 static int write_file(const char *p, const void *b, size_t n) {
     char t[1300]; snprintf(t, sizeof t, "%s.tmp", p);
     FILE *f = fopen(t, "wb"); if (!f) return -1;
@@ -465,7 +436,7 @@ static void build(void) {
     /* the window template (kit window_std): dim backdrop, header, the game's red X and Escape (= Cancel), UI Scale */
     DSLWinStd o = { .size = sizeof o, .kind = DSL_WIN_MODAL, .w = WIN_W, .h = WIN_H, .title = TR("Bug report"), .close = esc_close,
                     .band_h = BAND_H, .title_x = L, .title_size = 30 };
-    DSLWinParts pt; w_win = U->window_std(&o, &pt); w_back = pt.backdrop;
+    DSLWinParts pt; w_win = U->window_std(&o, &pt);
     if (!w_win) return;
     U->tooltip(pt.close_x, NULL, TR("Close (Esc)"));
     U->text(w_win, L, 96, CW, 30, TR("What happened? What did you expect?"), 18, DSL_TXT_LEFT, GOLD);
@@ -492,7 +463,7 @@ static void build(void) {
 static void close_window(void) {
     if (!is_open) return;
     if (w_win) U->window_close(w_win);                                 /* the window and its backdrop */
-    w_back = w_win = w_text = w_contact = w_tshot = w_tlogs = w_prev = w_noprev = w_status = w_send = w_cancel = w_saved = NULL;
+    w_win = w_text = w_contact = w_tshot = w_tlogs = w_prev = w_noprev = w_status = w_send = w_cancel = w_saved = NULL;
     is_open = 0;
     dsl_log("bugrep: window closed");
 }

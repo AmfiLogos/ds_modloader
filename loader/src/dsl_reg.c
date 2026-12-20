@@ -35,27 +35,14 @@ typedef void *Obj;
 #define AT(o, off, T) (*(T *)((char *)(o) + (off)))
 
 /* ------------------------------------------------------------------ small helpers */
-static char *slurp(const char *p, size_t max) {
-    FILE *f = fopen(p, "rb"); if (!f) return NULL;
-    char *b = malloc(max + 1); size_t n = fread(b, 1, max, f); fclose(f); b[n] = 0; return b;
-}
+static char *slurp(const char *p, size_t max) { return dsl_util_slurp(p, max, NULL, 0); }
 /* temp (unique per process) + every write checked + fsync + rename: a failed write never replaces the old file */
 static int put_file(const char *path, const char *text) {
-    char tmp[1300]; snprintf(tmp, sizeof tmp, "%s.tmp-%d", path, (int)getpid());
-    FILE *f = fopen(tmp, "w"); if (!f) return -1;
-    int bad = fputs(text, f) < 0; bad |= fflush(f) != 0; bad |= fsync(fileno(f)) != 0; bad |= fclose(f) != 0;
-    if (bad) { dsl_log("reg: write of %s failed: the old file stays", path); remove(tmp); return -1; }
-    return rename(tmp, path);
+    int r = dsl_util_put_text(path, text, 1);
+    if (r) dsl_log("reg: write of %s failed: the old file stays", path);
+    return r;
 }
-static void jesc(char *out, size_t n, const char *s) {
-    size_t k = 0;
-    for (; s && *s && k + 7 < n; s++) {
-        if (*s == '"' || *s == '\\') { out[k++] = '\\'; out[k++] = *s; }
-        else if ((unsigned char)*s < 0x20) k += (size_t)snprintf(out + k, n - k, "\\u%04x", *s);
-        else out[k++] = *s;
-    }
-    out[k] = 0;
-}
+static void jesc(char *out, size_t n, const char *s) { dsl_util_jesc(out, n, s); }
 static char *xstrdup(const char *s) { return strdup(s ? s : ""); }
 
 /* launcher features (owner 2026-10-20): mods started from the title (Multiplayer button, Units Laboratory), never from a

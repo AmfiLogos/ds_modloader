@@ -51,19 +51,7 @@ static void *mt(void *k, const char *n, int argc) { void *m = k ? dsl_find_metho
 static int live(Obj o) { return o && m_alive && CALL(m_alive, uint8_t, Obj)(o, m_alive); }
 static int shown(Obj comp) { Obj g = live(comp) ? CALL(m_comp_go, Obj, Obj)(comp, m_comp_go) : NULL; return g && CALL(m_go_tree, uint8_t, Obj)(g, m_go_tree); }
 static Obj tr_of(Obj comp) { return live(comp) ? CALL(m_comp_tr, Obj, Obj)(comp, m_comp_tr) : NULL; }
-static void utf8_of(Obj s, char *out, size_t cap) {
-    out[0] = 0; if (!s) return;
-    int32_t n = AT(s, 0x10, int32_t); const uint16_t *c = (const uint16_t *)((char *)s + 0x14); size_t k = 0;
-    for (int32_t i = 0; i < n && k + 4 < cap; i++) {
-        uint32_t u = c[i];
-        if (u >= 0xD800 && u < 0xDC00 && i + 1 < n) { u = 0x10000 + ((u - 0xD800) << 10) + (c[i + 1] - 0xDC00); i++; }
-        if (u < 0x80) out[k++] = (char)u;
-        else if (u < 0x800) { out[k++] = (char)(0xC0 | u >> 6); out[k++] = (char)(0x80 | (u & 63)); }
-        else if (u < 0x10000) { out[k++] = (char)(0xE0 | u >> 12); out[k++] = (char)(0x80 | (u >> 6 & 63)); out[k++] = (char)(0x80 | (u & 63)); }
-        else { out[k++] = (char)(0xF0 | u >> 18); out[k++] = (char)(0x80 | (u >> 12 & 63)); out[k++] = (char)(0x80 | (u >> 6 & 63)); out[k++] = (char)(0x80 | (u & 63)); }
-    }
-    out[k] = 0;
-}
+static void utf8_of(Obj s, char *out, size_t cap) { dsl_util_utf8_of(s, out, cap); }
 
 /* ------------------------------------------------------------------ the live presenter (OnActivateView hooked) */
 static uintptr_t h_pres;
@@ -485,15 +473,7 @@ void dsl_newgame_frame(void) {
 }
 
 /* ------------------------------------------------------------------ test only (dsl_reg.c, DSL_SOFT_TEST) */
-static void jesc(char *out, size_t n, const char *s) {
-    size_t k = 0;
-    for (; s && *s && k + 7 < n; s++) {
-        if (*s == '"' || *s == '\\') { out[k++] = '\\'; out[k++] = *s; }
-        else if ((unsigned char)*s < 0x20) k += (size_t)snprintf(out + k, n - k, "\\u%04x", *s);
-        else out[k++] = *s;
-    }
-    out[k] = 0;
-}
+static void jesc(char *out, size_t n, const char *s) { dsl_util_jesc(out, n, s); }
 static int inter(Obj set, int32_t ob) { Obj b = set && ob >= 0 ? AT(set, ob, Obj) : NULL; return live(b) && m_inter ? CALL(m_inter, uint8_t, Obj)(b, m_inter) != 0 : -1; }
 static void state_write(void) {
     char pth[1300], tmp[1340]; snprintf(pth, sizeof pth, "%s/softrestart/newgame_state.json", dsl_log_dir()); snprintf(tmp, sizeof tmp, "%s.tmp", pth);

@@ -12,7 +12,7 @@ mkdir -p $M $REL $OUT/zips
 fails=0; pass=0
 check() { if eval "$2"; then print "PASS $1"; pass=$((pass+1)); else print "FAIL $1"; fails=$((fails+1)); fi }
 nice -n 19 clang -arch arm64 -O1 -Wall -Wno-unused-function -DDSL_SIGN_DEV_KEY -DDSL_RELEASE=\"0.1.31\" -I$L/src -o $OUT/t getmods_test.c $L/src/dsl_hostmods.c $L/src/dsl_update.c $L/src/dsl_sig.c $L/src/dsl_sig_mc.c \
-  $L/src/dsl_json.c $L/start/mac/dsl_update_mac.c || exit 1
+  $L/src/dsl_json.c $L/src/dsl_util.c $L/start/mac/dsl_update_mac.c || exit 1
 
 modjson() { print -r -- "{\"id\":\"$1\",\"name\":\"$1 name\",\"version\":\"$2\",\"scope\":\"${3:-gameplay}\"}"; }
 inst() { mkdir -p $M/$1; modjson $1 $2 ${3:-gameplay} > $M/$1/mod.json; }

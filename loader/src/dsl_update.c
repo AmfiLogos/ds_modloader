@@ -62,6 +62,7 @@ static const struct { const char *id, *repo; } MOD_REPOS[] = {
     { "zetu-suite", "AmfiLogos/ds_modloader" }, { "sound-fix", "AmfiLogos/ds_modloader" },
     { "live-hp", "AmfiLogos/ds_modloader" }, { "multi-bar", "AmfiLogos/ds_modloader" },
     { "weapon-slot", "AmfiLogos/ds_modloader" }, { "locked-slots", "AmfiLogos/ds_modloader" },
+    { "recruit-passives", "AmfiLogos/ds_modloader" },
     { "dsmp-bridge", "AmfiLogos/ds_multiplayer" },     /* hidden library for BepInEx mods: installed with the mods that need it */
 };
 
@@ -89,20 +90,8 @@ static int ready_kind;                                     /* set by the downloa
 
 /* ------------------------------------------------------------------ small helpers */
 static void upath(char *out, size_t n, const char *f) { snprintf(out, n, "%s/%s", udir, f); }
-static void stamp(char *out, size_t n) {
-    time_t t = time(NULL); struct tm tm;
-#ifdef _WIN32
-    localtime_s(&tm, &t);
-#else
-    localtime_r(&t, &tm);
-#endif
-    strftime(out, n, "%Y%m%d-%H%M%S", &tm);
-}
-static char *slurp_(const char *p, size_t max) {
-    FILE *f = fopen(p, "rb"); if (!f) return NULL;
-    char *b = malloc(max + 1); size_t n = b ? fread(b, 1, max, f) : 0; fclose(f);
-    if (b) b[n] = 0; return b;
-}
+static void stamp(char *out, size_t n) { dsl_util_stamp(out, n); }
+static char *slurp_(const char *p, size_t max) { return dsl_util_slurp(p, max, NULL, 0); }
 static int write_file(const char *p, const char *s) {
     char t[1200]; snprintf(t, sizeof t, "%s.tmp", p);
     FILE *f = fopen(t, "wb"); if (!f) return -1;

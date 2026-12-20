@@ -2,6 +2,7 @@
 #pragma once
 #include <stdint.h>
 #include <stddef.h>
+#include "dsl_util.h"
 
 #define DSL_LOADER_VERSION "3.2.0"         /* internal loader API number: mods' "requires": ["loader>=x"]. Never shown */
 #ifndef DSL_RELEASE                          /* the release number players see (repo file RELEASE, set by the builds) */

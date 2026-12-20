@@ -118,28 +118,8 @@ void dsl_rows_install(void) {
 }
 
 /* ------------------------------------------------------------------ strings */
-static void utf8_of(Obj s, char *out, size_t cap) {
-    out[0] = 0; if (!s) return;
-    int32_t n = AT(s, 0x10, int32_t); const uint16_t *c = (const uint16_t *)((char *)s + 0x14); size_t k = 0;
-    for (int32_t i = 0; i < n && k + 4 < cap; i++) {
-        uint32_t u = c[i];
-        if (u >= 0xD800 && u < 0xDC00 && i + 1 < n) { u = 0x10000 + ((u - 0xD800) << 10) + (c[i + 1] - 0xDC00); i++; }
-        if (u < 0x80) out[k++] = (char)u;
-        else if (u < 0x800) { out[k++] = (char)(0xC0 | u >> 6); out[k++] = (char)(0x80 | (u & 63)); }
-        else if (u < 0x10000) { out[k++] = (char)(0xE0 | u >> 12); out[k++] = (char)(0x80 | (u >> 6 & 63)); out[k++] = (char)(0x80 | (u & 63)); }
-        else { out[k++] = (char)(0xF0 | u >> 18); out[k++] = (char)(0x80 | (u >> 12 & 63)); out[k++] = (char)(0x80 | (u >> 6 & 63)); out[k++] = (char)(0x80 | (u & 63)); }
-    }
-    out[k] = 0;
-}
-static void jesc_(char *out, size_t n, const char *s) {                   /* test state file (lf_state_write) */
-    size_t k = 0;
-    for (; s && *s && k + 7 < n; s++) {
-        if (*s == '"' || *s == '\\') { out[k++] = '\\'; out[k++] = *s; }
-        else if ((unsigned char)*s < 0x20) k += (size_t)snprintf(out + k, n - k, "\\u%04x", *s);
-        else out[k++] = *s;
-    }
-    out[k] = 0;
-}
+static void utf8_of(Obj s, char *out, size_t cap) { dsl_util_utf8_of(s, out, cap); }
+static void jesc_(char *out, size_t n, const char *s) { dsl_util_jesc(out, n, s); }                   /* test state file (lf_state_write) */
 
 /* save name -> guid (headers read once per name) */
 #define MAXS 256

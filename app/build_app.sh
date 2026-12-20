@@ -130,6 +130,17 @@ mv "$TMP" "$APP"
 codesign -v "$APP" && echo "signature ok"
 Z="$OUTDIR/$NAME.zip"
 [[ -e $Z ]] && { mkdir -p "$OLDDIR"; mv "$Z" "$OLDDIR/$NAME-$(date +%Y%m%d-%H%M%S).zip"; }
+# retain newest 2 entries in $OLDDIR; move older backups to ~/ToDelete_<date>/ (never rm)
+if [[ -d $OLDDIR ]]; then
+  _old_items=("$OLDDIR"/*(Nom))
+  if (( ${#_old_items} > 2 )); then
+    _tod="$HOME/ToDelete_$(date +%Y-%m-%d)/app_old.noindex"; mkdir -p "$_tod"
+    for _f in "${(@)_old_items[3,-1]}"; do
+      _bn=${_f:t}; [[ -e "$_tod/$_bn" ]] && _bn="${_bn}-$$"
+      mv "$_f" "$_tod/$_bn"
+    done
+  fi
+fi
 (cd "$OUTDIR" && nice -n 10 ditto -c -k --keepParent "$NAME.app" "$Z")
 # old builds and this one are not apps the player starts: unregistered from LaunchServices, so Spotlight and
 # Launchpad show one "Dungeon Settlers Modded" (owner 2026-10-24)

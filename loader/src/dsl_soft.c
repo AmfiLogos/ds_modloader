@@ -58,7 +58,10 @@ static JNode *hand;                                  /* B: parsed handoff */
 static double a_frame[4]; static int a_has_frame;
 
 static double env_num(const char *k, double def) { const char *v = getenv(k); return v && *v ? atof(v) : def; }
-static double pw_max(void) { return env_num("DSL_SOFT_PREWARM_MAX", 1800); }     /* a waiting prewarm B lives at most this long */
+static int no_blp;
+static char shot_dir[1024]; static double shot_every;
+static double cfg_soft_timeout = 90, cfg_prewarm_max = 1800, cfg_fb_max = 120;
+static int cfg_idle_fps = 10;
 
 /* ------------------------------------------------------------------ game access (names, resolved after il2cpp_init) */
 static Obj mf;
@@ -122,7 +125,7 @@ static void fast_tick(void) {
         if (!splash_seen++) SLOG("B: Unity splash screen running: cancelled");
         if (splash_cancel) splash_cancel();
     }
-    if (set_blp && get_blp && !getenv("DSL_SOFT_NOBLP") && (role_b || a_part_blp)) {
+    if (set_blp && get_blp && !no_blp && (role_b || a_part_blp)) {
         int b = get_blp();
         if (b != 4) { if (saved_blp < 0) SLOG("B: background loading priority %d -> High while hidden", b); saved_blp = b; set_blp(4); }
     }
@@ -137,7 +140,8 @@ static void fast_end(void) {
     /* test only: DSL_SOFT_NO_VSYNC=1 (set by the loader tests when the Mac's display is asleep): vsync stays 0. With the
        display asleep a SHOWN window with vsync on blocks Unity's main thread waiting for a frame (no frames, no rig
        commands): l1_test 8/9 "timeout waiting for B in the world" while the owner's screen was off, 2026-10-16. */
-    int vs = test_mode && getenv("DSL_SOFT_NO_VSYNC") && *getenv("DSL_SOFT_NO_VSYNC") == '1' ? 0 : want;
+    const char *nv = test_mode ? getenv("DSL_SOFT_NO_VSYNC") : NULL;
+    int vs = nv && *nv == '1' ? 0 : want;
     if (vs_names()) set_vsync(vs);
     set_fps(saved_fps);
     SLOG("%s: frame cap %d vsync %d restored (vsync: %s)%s", role_b ? "B" : "A", saved_fps, vs_names() ? vs : get_vsync(),
@@ -329,20 +333,8 @@ static int32_t foff(void *k, const char *f) { int32_t o = dsl_field_offset(k, f)
 static void path_of(char *out, size_t n, const char *what) { snprintf(out, n, "%s.%s", handoff_path, what); }
 static int exists(const char *p) { struct stat st; return stat(p, &st) == 0; }
 static void touch_file(const char *p, const char *text) { FILE *f = fopen(p, "w"); if (f) { if (text) fputs(text, f); fclose(f); } }
-static char *slurp(const char *p) {
-    if (!p) return NULL;
-    FILE *f = fopen(p, "rb"); if (!f) return NULL;
-    fseek(f, 0, SEEK_END); long n = ftell(f); fseek(f, 0, SEEK_SET);
-    if (n < 0 || n > (1 << 20)) { fclose(f); return NULL; }
-    char *b = malloc((size_t)n + 1); size_t r = fread(b, 1, (size_t)n, f); fclose(f); b[r] = 0; return b;
-}
-static int put_text(const char *p, const char *text) {          /* tmp + rename */
-    char tmp[1400]; snprintf(tmp, sizeof tmp, "%s.tmp", p);
-    FILE *f = fopen(tmp, "wb"); if (!f) return -1;
-    size_t n = strlen(text); int ok = fwrite(text, 1, n, f) == n; ok &= fclose(f) == 0;
-    if (!ok || rename(tmp, p)) { unlink(tmp); return -1; }
-    return 0;
-}
+static char *slurp(const char *p) { return dsl_util_slurp(p, 1 << 20, NULL, 1); }
+static int put_text(const char *p, const char *text) { return dsl_util_put_text(p, text, 0); }
 static void flags_clear(int keep_ready) {
     char p[1300];
     for (const char *x = "ready\0go\0shown\0failed\0"; *x; x += strlen(x) + 1) {
@@ -447,11 +439,7 @@ static void a_fail(const char *why) {
     a_state = A_FAILED; cap_on = 0;
 }
 
-static void jesc(char *out, size_t n, const char *s) {    /* JSON string body (Windows paths carry backslashes) */
-    size_t k = 0;
-    for (; s && *s && k + 3 < n; s++) { if (*s == '"' || *s == '\\') out[k++] = '\\'; out[k++] = *s; }
-    out[k] = 0;
-}
+static void jesc(char *out, size_t n, const char *s) { dsl_util_jesc(out, n, s); }
 /* "open this window again in the new game" (the Mods window's Apply): A keeps the request until its next Apply writes it
    into the handoff; B takes it once, when it is the game on screen. Never a file of its own: a prewarmed B boots before
    the Apply, and a marker file outlived the restart and opened the window at a later, unrelated start. */
@@ -546,9 +534,9 @@ static void pw_tick(void) {
     double age = since() - pw_t0;
     if (pw_state == PW_BOOTING) {
         if (ready_ok()) { pw_state = PW_READY; SLOG("A: prewarm B ready and waiting at the title, hidden (%.3f s after prewarm)", age); }
-        else if (age > env_num("DSL_SOFT_TIMEOUT", 90) + 30) pw_stop("not ready in time");
+        else if (age > cfg_soft_timeout + 30) pw_stop("not ready in time");
     }
-    if (pw_state != PW_NONE && age > pw_max()) pw_stop("waited the maximum time");
+    if (pw_state != PW_NONE && age > cfg_prewarm_max) pw_stop("waited the maximum time");
 }
 
 /* ------------------------------------------------------------------ apply (A) */
@@ -597,7 +585,7 @@ static void a_tick(void) {
     a_input_block(1);                                                     /* every tick: a real focus event sets it back */
     capture("A");
     if (dsl_sos_child_exited()) { a_fail(TR_NOOP("the new mods stopped before they were ready")); return; }
-    if (t - a_t0 > env_num("DSL_SOFT_TIMEOUT", 90)) { a_fail(TR_NOOP("applying the mods took too long")); return; }
+    if (t - a_t0 > cfg_soft_timeout) { a_fail(TR_NOOP("applying the mods took too long")); return; }
     Obj fv = fade; int up = fv && fade_done && fade_done(fv, NULL);
     if (!up) a_fade_seen_open = 1;
     a_progress_read(t);
@@ -695,7 +683,7 @@ static void b_tick(void) {
     capture("B");
     if (dsl_ready && b_state < B_FADING) fast_tick();
     if (dsl_ready && hidden) mute_tick();
-    double lim = b_prewarm ? pw_max() + 60 : env_num("DSL_SOFT_TIMEOUT", 90) + 30;
+    double lim = b_prewarm ? cfg_prewarm_max + 60 : cfg_soft_timeout + 30;
     if (b_state < B_SHOWN && (t > lim || (dsl_ready && !obj_new))) { b_quit(obj_new ? "cannot finish the handover in time" : "soft restart off"); return; }
     if (!dsl_ready || !mf) return;
     if (!dsl_sos_pid_alive((long)(json_get(hand, "from_pid") ? json_get(hand, "from_pid")->num : 0)) && b_state < B_SHOWN) { b_quit("A is gone before the swap"); return; }
@@ -741,7 +729,7 @@ static void b_tick(void) {
            back up, and shows only with it up (at most 1.5 s after "go") */
         static double refade_at, go_seen;
         int up = !fade || !fade_done || fade_done(fade, NULL);
-        if (b_prewarm) force_fps((int)env_num("DSL_SOFT_IDLE_FPS", 10));  /* waiting at the title: little CPU / GPU */
+        if (b_prewarm) force_fps(cfg_idle_fps);  /* waiting at the title: little CPU / GPU */
         if (!up && t - refade_at > 1.0) { refade_at = t; if (fade) fade_out(fade, NULL, 1, NULL); SLOG("B: the game took the loading screen down: up again"); }
         path_of(p, sizeof p, "go"); if (!exists(p)) return;
         if (!go_seen) go_seen = t;
@@ -883,12 +871,12 @@ static void a_splash_tick(int lifted) {
 /* test: DSL_FASTBOOT_SHOTS=<dir> + DSL_SHOT_EVERY=<s>: the game's frame every s seconds from the first tick until 1 s after
    the title (A, fast or not), to compare a fast boot's splash frames with a normal boot's */
 static void shot_tick(int title) {
-    static double next, until = -1; const char *sd = getenv("DSL_FASTBOOT_SHOTS"), *ev = getenv("DSL_SHOT_EVERY");
-    if (!sd || !*sd || !ev || !*ev || !dsl_ready) return;
+    static double next, until = -1;
+    if (!shot_dir[0] || !dsl_ready) return;
     double t = since();
     if (title && until < 0) until = t + 3.0;
     if ((until >= 0 && t > until) || t < next) return;
-    next = t + atof(ev); char p[1300]; snprintf(p, sizeof p, "%s/f_%06.2f.png", sd, t); dsl_soft_shot(p);
+    next = t + shot_every; char p[1300]; snprintf(p, sizeof p, "%s/f_%06.2f.png", shot_dir, t); dsl_soft_shot(p);
 }
 /* the splash ends when the title is really shown: the game keeps its fade over a ready title for another 1.7 s and then
    fades it in (with A's boot screen: the loading screen goes down); at most 3 s after the title is ready */
@@ -905,7 +893,7 @@ static void a_fast_tick(void) {
     /* never past the boot (FPS audit row 10): the title, a world (a save opened before an idle title was seen), or the
        time limit (DSL_FB_MAX s after the process start, default 120; Mac boots in ~3 s, a Windows VM in 7-20 s) */
     int sc = mf ? scene() : -1;
-    const char *why = title ? "title ready" : sc >= 2 ? "the game left the title" : since() > env_num("DSL_FB_MAX", 120) ? "time limit" : NULL;
+    const char *why = title ? "title ready" : sc >= 2 ? "the game left the title" : since() > cfg_fb_max ? "time limit" : NULL;
     if (why) { fast_end(); a_fast = 0; SLOG("A: boot done (%s, scene %d): frame cap, vsync and loading priority restored", why, sc); return; }
     fast_tick();
 }
@@ -998,6 +986,13 @@ void dsl_soft_snapshot(const char *logdir) {
     const char *h = getenv("DSL_SOFT_HANDOFF");
     test_mode = getenv("DSL_SOFT_TEST") && *getenv("DSL_SOFT_TEST") == '1';
     no_activate = getenv("DSL_SOFT_NOACTIVATE") && *getenv("DSL_SOFT_NOACTIVATE") == '1';
+    no_blp = getenv("DSL_SOFT_NOBLP") != NULL;
+    cfg_soft_timeout = env_num("DSL_SOFT_TIMEOUT", 90);
+    cfg_prewarm_max = env_num("DSL_SOFT_PREWARM_MAX", 1800);
+    cfg_fb_max = env_num("DSL_FB_MAX", 120);
+    cfg_idle_fps = (int)env_num("DSL_SOFT_IDLE_FPS", 10);
+    { const char *sd = getenv("DSL_FASTBOOT_SHOTS"), *ev = getenv("DSL_SHOT_EVERY");
+      if (sd && *sd && ev && *ev) { snprintf(shot_dir, sizeof shot_dir, "%s", sd); shot_every = atof(ev); } }
     { const char *c = getenv("DSRIG_CTL"); if (c && !strcmp(c, "1")) dsl_soft_silent("test control channel, DSRIG_CTL=1"); }
     const char *stg = getenv("DSL_SOFT_STAGE");
     if (stg && sscanf(stg, "%lf,%lf", &stage_x, &stage_y) == 2) stage_on = 1;

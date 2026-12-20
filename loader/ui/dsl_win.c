@@ -33,7 +33,6 @@ extern char **environ;
 #endif
 
 typedef void *Obj;
-typedef struct { float x, y; } V2;
 #define CALL(mi, R, ...) ((R (*)(__VA_ARGS__, const void *))(*(void **)(mi)))
 #define CALL0(mi, R) ((R (*)(const void *))(*(void **)(mi)))
 
@@ -59,8 +58,8 @@ static DSLObj w_back, w_win, w_body, w_tab[17], w_mark, w_slogel[SLOGEL_FRAMES];
 static int slogel_shown = -1;
 static char slogel_dir[1100];
 
-/* ---------------------------------------------------------------- Unity by name (centre a panel, time, shot) */
-static void *m_amin, *m_amax, *m_pivot, *m_pos, *m_size, *m_time, *m_shot, *m_png, *m_destroy,
+/* ---------------------------------------------------------------- Unity by name (time, shot, flat panels) */
+static void *m_time, *m_shot, *m_png, *m_destroy,
             *m_go_get, *m_img_sprite, *m_gr_color, *k_image;
 static void *(*x_get_methods)(void *, void **); static const char *(*x_mname)(void *); static uint32_t (*x_pcount)(void *);
 static void *(*x_param)(void *, uint32_t); static char *(*x_tname)(void *); static void (*x_free)(void *);
@@ -83,9 +82,6 @@ static void *mth(const char *ns, const char *k, const char *m, int argc) {
     return mi;
 }
 static void unity_init(void) {
-    m_amin = mth("UnityEngine", "RectTransform", "set_anchorMin", 1); m_amax = mth("UnityEngine", "RectTransform", "set_anchorMax", 1);
-    m_pivot = mth("UnityEngine", "RectTransform", "set_pivot", 1); m_pos = mth("UnityEngine", "RectTransform", "set_anchoredPosition", 1);
-    m_size = mth("UnityEngine", "RectTransform", "set_sizeDelta", 1);
     m_time = mth("UnityEngine", "Time", "get_realtimeSinceStartup", 0);
     *(void **)&x_get_methods = dsl_il2cpp_fn("il2cpp_class_get_methods"); *(void **)&x_mname = dsl_il2cpp_fn("il2cpp_method_get_name");
     *(void **)&x_pcount = dsl_il2cpp_fn("il2cpp_method_get_param_count"); *(void **)&x_param = dsl_il2cpp_fn("il2cpp_method_get_param");
@@ -108,18 +104,6 @@ static DSLObj flat(DSLObj panel, uint32_t c) {
         CALL(m_gr_color, void, Obj, Col)(im, (Col){ (c >> 24) / 255.f, (c >> 16 & 255) / 255.f, (c >> 8 & 255) / 255.f, (c & 255) / 255.f }, m_gr_color);
     }
     return panel;
-}
-static void centre(DSLObj rt) {                                       /* the window in the middle of the screen */
-    if (!rt || !m_amin || !m_amax || !m_pivot || !m_pos) return;
-    V2 h = { 0.5f, 0.5f }, z = { 0, 0 };
-    CALL(m_amin, void, Obj, V2)(rt, h, m_amin); CALL(m_amax, void, Obj, V2)(rt, h, m_amax);
-    CALL(m_pivot, void, Obj, V2)(rt, h, m_pivot); CALL(m_pos, void, Obj, V2)(rt, z, m_pos);
-}
-static void fill_parent(DSLObj rt) {                                 /* the whole screen layer */
-    if (!rt || !m_amin || !m_amax || !m_pivot || !m_pos || !m_size) return;
-    V2 z = { 0, 0 }, o = { 1, 1 }, h = { 0.5f, 0.5f };
-    CALL(m_amin, void, Obj, V2)(rt, z, m_amin); CALL(m_amax, void, Obj, V2)(rt, o, m_amax); CALL(m_pivot, void, Obj, V2)(rt, h, m_pivot);
-    CALL(m_size, void, Obj, V2)(rt, z, m_size); CALL(m_pos, void, Obj, V2)(rt, z, m_pos);
 }
 static double now_s(void) { return m_time ? CALL0(m_time, float)(m_time) : 0; }
 

@@ -36,12 +36,7 @@ extern char **environ;
 #endif
 
 static int exists(const char *p) { struct stat st; return stat(p, &st) == 0; }
-static char *slurp(const char *p) {
-    FILE *f = fopen(p, "rb"); if (!f) return NULL;
-    fseek(f, 0, SEEK_END); long n = ftell(f); fseek(f, 0, SEEK_SET);
-    if (n < 0 || n > (1 << 20)) { fclose(f); return NULL; }
-    char *b = malloc((size_t)n + 1); size_t r = fread(b, 1, (size_t)n, f); fclose(f); b[r] = 0; return b;
-}
+static char *slurp(const char *p) { return dsl_util_slurp(p, 1 << 20, NULL, 1); }
 static int valid_id(const char *s) {
     if (!s || !*s || *s == '.' || strlen(s) > 60) return 0;
     for (; *s; s++) if (!((*s >= 'a' && *s <= 'z') || (*s >= '0' && *s <= '9') || *s == '.' || *s == '_' || *s == '-')) return 0;
@@ -68,13 +63,7 @@ static int older_dir(const char *a_dir, const char *b_dir, char *va, char *vb, s
     snprintf(p, sizeof p, "%s/mod.json", b_dir); char *b = slurp(p);
     int r = a && b && older_text(a, b, va, vb, n); free(a); free(b); return r;
 }
-static void stamp(char *out, size_t n) { time_t t = time(NULL); struct tm tm; 
-#ifdef _WIN32
-    localtime_s(&tm, &t);
-#else
-    localtime_r(&t, &tm);
-#endif
-    strftime(out, n, "%Y%m%d-%H%M%S", &tm); }
+static void stamp(char *out, size_t n) { dsl_util_stamp(out, n); }
 static char root_dir[1200];                                             /* ROOT: parent of the player's mods folder */
 static int retire(const char *path, const char *label) {
     char rd[1300], dst[1500], ts[32]; stamp(ts, sizeof ts);

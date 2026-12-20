@@ -72,7 +72,7 @@ static int32_t enum_v(const char *ns, const char *cls, const char *name) {
 }
 static void *method(void *k, const char *name, int argc) {
     void *m = k ? H->find_method(k, name, argc) : NULL;
-    if (!m) H->log(ME, "method %s (%d args) not found", name, argc);
+    if (!m || !*(void **)m) { H->log(ME, "method %s (%d args) not found", name, argc); return NULL; }
     return m;
 }
 static int is_a(Obj o, void *k) { return o && k && (I.class_is_assignable_from(k, I.object_get_class(o)) & 1); }
@@ -88,11 +88,8 @@ static Obj invoke(void *mi, Obj self, void **args) {    /* game code: an excepti
     return exc ? NULL : r;
 }
 static int invoke_ok(void *mi, Obj self, void **args) { Obj r = invoke(mi, self, args); return r && (*(uint8_t *)I.object_unbox(r) & 1); }
-static int stat(Obj sr, int32_t type, float *out) {
-    void *a[1] = { &type }; Obj r = invoke(mi_getvalue, sr, a);
-    if (!r) return 0;
-    *out = *(float *)I.object_unbox(r);
-    return 1;
+static float stat(Obj sr, int32_t type) {
+    return ((float (*)(Obj, int32_t, const void *))(*(void **)mi_getvalue))(sr, type, mi_getvalue);
 }
 
 /* ---------------------------------------------------------------- what the panel shows */
@@ -188,8 +185,8 @@ static void frame(Obj p) {
     if (!bs && !ins) return;
     const uint8_t *guid = (const uint8_t *)ent + (kind == 1 ? f_guid : f_farm_guid);
     Obj sr = reader_of(ent, guid);
-    float c, m;
-    if (!sr || !stat(sr, st_dur, &c) || !stat(sr, st_max, &m)) return;
+    if (!sr) return;
+    float c = stat(sr, st_dur), m = stat(sr, st_max);
     if (bs && due(&P, fresh(&P, guid, type), c, m)) {
         void *a[1] = { sr };
         invoke(mi_update, view, a);

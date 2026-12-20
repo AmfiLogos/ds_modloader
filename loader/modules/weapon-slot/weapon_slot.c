@@ -171,11 +171,6 @@ static Obj qsd_grow(Obj q) {                            /* the unit's array, 5 l
     setref(q, &AT(q, f_qsd_slots, Obj), n);
     return n;
 }
-static void grow_all(Obj qsc) {
-    Obj d = qsc ? AT(qsc, f_qsc_dict, Obj) : NULL;
-    const DL *L = dict_l(d);
-    DICT_FOR(d, L, e) qsd_grow(AT(e, L->val, Obj));
-}
 /* Where the stock game keeps the weapon skill w in the 4 free slots of a: its slot if it is there, else the first empty
    one (TryRegisterQuickSlot: String.IsNullOrEmpty), else -1 (no slot). */
 static int stock_index(Obj a, Obj w) {

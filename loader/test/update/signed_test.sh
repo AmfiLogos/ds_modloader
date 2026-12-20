@@ -10,7 +10,7 @@ set -u; cd "${0:A:h}"; H="$PWD"; L="${H:h:h}"; TOP="${L:h}"
 OUT=$(mktemp -d "${TMPDIR:-/tmp}/signed_test.XXXXXX"); fails=0; pass=0
 check() { if eval "$2"; then print "PASS $1"; pass=$((pass+1)); else print "FAIL $1"; fails=$((fails+1)); fi }
 nice -n 19 clang -arch arm64 -O1 -Wall -Wno-unused-function -DDSL_SIGN_DEV_KEY -I$L/src -o $OUT/t getmods_test.c $L/src/dsl_hostmods.c \
-  $L/src/dsl_update.c $L/src/dsl_sig.c $L/src/dsl_sig_mc.c $L/src/dsl_json.c $L/start/mac/dsl_update_mac.c || exit 1
+  $L/src/dsl_update.c $L/src/dsl_sig.c $L/src/dsl_sig_mc.c $L/src/dsl_json.c $L/src/dsl_util.c $L/start/mac/dsl_update_mac.c || exit 1
 nice -n 19 clang -O2 -o $OUT/dsl_sign $TOP/tools/release_sign/dsl_sign.c $L/src/dsl_sig.c $L/src/dsl_sig_mc.c || exit 1
 $OUT/dsl_sign keygen > $OUT/other.key                     # a key the loader does not trust
 KIT=AmfiLogos/ds_modloader; KA=Dungeon-Settlers-Modded-Mac.zip

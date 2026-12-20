@@ -52,17 +52,8 @@ static _Bool (*is_done)(Obj, const void *); static Obj (*get_bundle)(Obj, const 
 static struct { uintptr_t h; Rec r; } pend[NPEND]; static int npend;
 
 static void utf8_of(Obj s, char *out, size_t n) {                          /* System.String (UTF-16) -> UTF-8, '\\' -> '/' */
-    size_t k = 0; int32_t len = s ? AT(s, 0x10, int32_t) : 0; const uint16_t *c = s ? (const uint16_t *)((char *)s + 0x14) : NULL;
-    for (int32_t i = 0; i < len && k + 4 < n; i++) {
-        uint32_t u = c[i];
-        if (u >= 0xD800 && u < 0xDC00 && i + 1 < len) { u = 0x10000 + ((u - 0xD800) << 10) + (c[i + 1] - 0xDC00); i++; }
-        if (u == '\\') u = '/';
-        if (u < 0x80) out[k++] = (char)u;
-        else if (u < 0x800) { out[k++] = (char)(0xC0 | u >> 6); out[k++] = (char)(0x80 | (u & 63)); }
-        else if (u < 0x10000) { out[k++] = (char)(0xE0 | u >> 12); out[k++] = (char)(0x80 | (u >> 6 & 63)); out[k++] = (char)(0x80 | (u & 63)); }
-        else { out[k++] = (char)(0xF0 | u >> 18); out[k++] = (char)(0x80 | (u >> 12 & 63)); out[k++] = (char)(0x80 | (u >> 6 & 63)); out[k++] = (char)(0x80 | (u & 63)); }
-    }
-    out[k] = 0;
+    dsl_util_utf8_of(s, out, n);
+    for (char *p = out; *p; p++) if (*p == '\\') *p = '/';
 }
 static Rec *find(const char *rel) { for (int i = 0; i < nrec; i++) if (!strcmp(recs[i].rel, rel)) return &recs[i]; return NULL; }
 static void save(void) {

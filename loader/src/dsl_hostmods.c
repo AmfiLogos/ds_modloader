@@ -255,15 +255,7 @@ static int plan_can_fix(int diff, int pack) {
 static int is_download(const Row *r) {
     return !strcmp(r->action, "download") || !strcmp(r->action, "update") || !strcmp(r->action, "host_older") || !strcmp(r->action, "reinstall");
 }
-static void jesc(char *out, size_t n, const char *s) {
-    size_t k = 0;
-    for (; s && *s && k + 7 < n; s++) {
-        if (*s == '"' || *s == '\\') { out[k++] = '\\'; out[k++] = *s; }
-        else if ((unsigned char)*s < 0x20) k += (size_t)snprintf(out + k, n - k, "\\u%04x", *s);
-        else out[k++] = *s;
-    }
-    out[k] = 0;
-}
+static void jesc(char *out, size_t n, const char *s) { dsl_util_jesc(out, n, s); }
 
 /* the plan's JSON (the multiplayer mod's box and the Mods window's import window read it); tail = more members ("" none) */
 static int plan_json(int diff, int pack, const char *tail, char *out, size_t cap) {
@@ -311,15 +303,7 @@ static void fail(int code, const char *a, const char *b) {
     pthread_mutex_unlock(&mu);
 }
 static void set_state(int s, int p) { pthread_mutex_lock(&mu); st = s; if (p >= 0) pct = p; pthread_mutex_unlock(&mu); }
-static void stamp(char *out, size_t n) {
-    time_t t = time(NULL); struct tm tm;
-#ifdef _WIN32
-    localtime_s(&tm, &t);
-#else
-    localtime_r(&t, &tm);
-#endif
-    strftime(out, n, "%Y%m%d-%H%M%S", &tm);
-}
+static void stamp(char *out, size_t n) { dsl_util_stamp(out, n); }
 
 /* every recorded move backwards (the newly installed folder into run_dir/retired/<i>, the backup back); never deletes */
 static int rollback(void) {

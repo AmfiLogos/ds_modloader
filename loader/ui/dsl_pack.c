@@ -35,7 +35,7 @@ static DSLObj w_rows[128]; static int nrows;
 static char last_code[CODE_MAX + 1], group_s[80], status_s[800];
 static double next_plan_at;
 
-static double now_s(void) { struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t); return t.tv_sec + t.tv_nsec / 1e9; }
+static double now_s(void) { return dsl_util_now_s(); }
 
 /* ---------------------------------------------------------------- clipboard (a test copy: a file) */
 static const char *clip_file(int *test) {

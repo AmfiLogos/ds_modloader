@@ -2,7 +2,7 @@
  "id": "live-hp",
  "name": "Live building HP",
  "short_name": "Live building HP",
- "version": "0.1.2",
+ "version": "0.1.3",
  "author": "AmfiLogos",
  "kind": "code",
  "category": "fix",

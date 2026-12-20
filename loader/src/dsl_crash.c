@@ -58,11 +58,7 @@ static pthread_mutex_t mu = PTHREAD_MUTEX_INITIALIZER;
 
 /* ------------------------------------------------------------------ small file helpers */
 static void cpath(char *out, size_t n, const char *rel) { snprintf(out, n, "%s/%s", cdir, rel); }
-static void mkdirs(const char *path) {
-    char p[1200]; snprintf(p, sizeof p, "%s", path);
-    for (char *s = p + 1; *s; s++) if (*s == '/' || *s == '\\') { char c = *s; *s = 0; mkdir(p, 0755); *s = c; }
-    mkdir(p, 0755);
-}
+static void mkdirs(const char *path) { dsl_util_mkdirs(path); }
 /* the last max bytes of a file (all of it when smaller); NULL = no file */
 static char *tail(const char *p, size_t max, size_t *len) {
     FILE *f = fopen(p, "rb"); if (!f) return NULL;
@@ -93,13 +89,6 @@ static void data_dir(char *out, size_t n) {                /* the game's save fo
     const char *dd = getenv("DSML_DATA"), *rd = getenv("DSRIG_DIR");
     if (dd && *dd) snprintf(out, n, "%s", dd); else if (rd && *rd) snprintf(out, n, "%s/data", rd); else snprintf(out, n, "%s/data", logdir_s);
 }
-static void local_tm(time_t t, struct tm *out) {
-#ifdef _WIN32
-    localtime_s(out, &t);
-#else
-    localtime_r(&t, out);
-#endif
-}
 static void utc_tm(time_t t, struct tm *out) {
 #ifdef _WIN32
     gmtime_s(out, &t);
@@ -108,8 +97,8 @@ static void utc_tm(time_t t, struct tm *out) {
 #endif
 }
 static size_t sn_len(int n, size_t cap) { return n <= 0 ? 0 : (size_t)n >= cap ? cap - 1 : (size_t)n; }
-static void stamp(char *out, size_t n) { time_t t = time(NULL); struct tm tm; local_tm(t, &tm); strftime(out, n, "%Y%m%d-%H%M%S", &tm); }
-static double mono(void) { struct timespec ts; clock_gettime(CLOCK_MONOTONIC, &ts); return ts.tv_sec + ts.tv_nsec / 1e9; }
+static void stamp(char *out, size_t n) { dsl_util_stamp(out, n); }
+static double mono(void) { return dsl_util_now_s(); }
 static void rm_tree(const char *d) {                       /* one queue folder (files only, no sub folders) */
     DIR *dir = opendir(d); struct dirent *e; char names[24][256]; int k = 0;
     while (dir && (e = readdir(dir)) && k < 24) if (e->d_name[0] != '.') snprintf(names[k++], sizeof names[0], "%s", e->d_name);

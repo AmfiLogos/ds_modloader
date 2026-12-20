@@ -93,20 +93,39 @@ fi
 PM=(-ffile-prefix-map=$HOME=/src)                               # no build path (user name) in what ships (gate G12)
 CFM=($PM -arch arm64 -O2 -Wall -Wno-unused-function -mmacosx-version-min=12.0 -I$L/sdk)
 CFW=($PM -O2 -Wall -Wno-unused-function -D__USE_MINGW_ANSI_STDIO=1 -I$L/sdk)
+prune_old() {   # dir tag: keep newest 2 items in dir, move older ones to ~/ToDelete_<date>/<tag>.noindex/
+  local dir=$1 tag=${2:-ds_launcher_old}
+  local dst="$HOME/ToDelete_$(date +%Y-%m-%d)/${tag}.noindex"
+  [[ -d $dir ]] || return 0
+  local items=($dir/*(Nom))
+  if (( ${#items} > 2 )); then
+    mkdir -p "$dst"
+    local f bn
+    for f in "${(@)items[3,-1]}"; do
+      bn=${f:t}; [[ -e "$dst/$bn" ]] && bn="${bn}-$$"
+      mv "$f" "$dst/$bn"
+    done
+  fi
+}
 mkdir -p $OUT/old; for s in mac win; do [[ -d $OUT/$s ]] && mv $OUT/$s $OUT/old/$s-$(date +%Y%m%d-%H%M%S); done
+prune_old "$OUT/old" mods_all_old
 for s in $SIDES; do mkdir -p $OUT/$s; done
 
-# ---- Mac: ../build.sh = loader + multiplayer + custom-modes from the pinned ds_multiplayer tree (its own rules)
-if [[ -z $SKIP_MAC ]]; then MAC_ONLY=${MAC_ONLY:-} MP_PIN=${MP_PIN:-} zsh $L/build.sh; fi
+# ---- Mac: ../build.sh = loader + multiplayer + custom-modes + Mac simple modules + Mac Hell delta
+if [[ -z $SKIP_MAC ]]; then MAC_ONLY=${MAC_ONLY:-} MP_PIN=${MP_PIN:-} HELL_BUILDS=${HELL_BUILDS:-} MP_BUILDS=${MP_BUILDS:-} zsh $L/build.sh; fi
 for i in multiplayer custom-modes; do [[ -d $L/build/mods/$i ]] && cp -R $L/build/mods/$i $OUT/mac/; done
 [[ -d $OUT/mac/multiplayer ]] || { echo "no Mac multiplayer module in $L/build/mods" >&2; exit 1; }
 
-# ---- simple modules (one C file each, same source for both platforms)
+# ---- simple modules (one C file each, same source for both platforms; reuse Mac dylib just built by ../build.sh)
 simple() {   # id src
-  local id=$1 src=$2 s
+  local id=$1 src=$2 s built=$L/build/mods/$id/$id.dylib
   for s in $SIDES; do mkdir -p $OUT/$s/$id; done
-  nice -n 19 clang $CFM -dynamiclib -install_name @rpath/$id.dylib -o $OUT/mac/$id/$id.dylib.tmp $MD/$id/$src
-  codesign -f -s - $OUT/mac/$id/$id.dylib.tmp 2>/dev/null; mv -f $OUT/mac/$id/$id.dylib.tmp $OUT/mac/$id/$id.dylib
+  if [[ -f $built && ! $MD/$id/$src -nt $built && ! $L/sdk/dsl_sdk.h -nt $built ]]; then
+    cp $built $OUT/mac/$id/$id.dylib.tmp && mv -f $OUT/mac/$id/$id.dylib.tmp $OUT/mac/$id/$id.dylib
+  else
+    nice -n 19 clang $CFM -dynamiclib -install_name @rpath/$id.dylib -o $OUT/mac/$id/$id.dylib.tmp $MD/$id/$src
+    codesign -f -s - $OUT/mac/$id/$id.dylib.tmp 2>/dev/null; mv -f $OUT/mac/$id/$id.dylib.tmp $OUT/mac/$id/$id.dylib
+  fi
   if (( ! MAC_ONLY_ON )); then
     nice -n 19 $TC $CFW -shared -Wl,--no-insert-timestamp -o $OUT/win/$id/$id.dll.tmp $MD/$id/$src -Wl,--export-all-symbols -static -static-libgcc
     mv -f $OUT/win/$id/$id.dll.tmp $OUT/win/$id/$id.dll
@@ -159,8 +178,15 @@ for b in $HBUILDS; do
   for os in $H_OS; do
     f=$(hell_stock_bundle $os $b)
     [[ -n $f && -f $f ]] || { echo "Hell: stock table bundle for $os build $b not found (set HELL_STOCK_${os:u}_${b}): ${f:-<none>}" >&2; exit 1; }
-    nice -n 19 /usr/local/bin/python3 $MD/hell-difficulty/tools/hell_delta.py "$f" $T/${b}_${os}_tables.dsdelta | tail -1
-    cp $T/${b}_${os}_tables.dsdelta $OUT/$os/hell-difficulty/rva/
+    built_d=$L/build/mods/hell-difficulty/rva/${b}_mac_tables.dsdelta
+    if [[ $os == mac && -f $built_d && ! $f -nt $built_d && ! $MD/hell-difficulty/tools/hell_delta.py -nt $built_d ]]; then
+      cp $built_d $T/${b}_${os}_tables.dsdelta
+      cp $built_d $OUT/$os/hell-difficulty/rva/${b}_${os}_tables.dsdelta
+      echo "reused $built_d"
+    else
+      nice -n 19 /usr/local/bin/python3 $MD/hell-difficulty/tools/hell_delta.py "$f" $T/${b}_${os}_tables.dsdelta | tail -1
+      cp $T/${b}_${os}_tables.dsdelta $OUT/$os/hell-difficulty/rva/
+    fi
   done
 done
 
@@ -182,6 +208,7 @@ if (( ! MAC_ONLY_ON )); then
   # $WT/custom (same folder as before: the Windows DLLs keep quickjs' __FILE__ paths, so the bytes do not change)
   if [[ -z $MP_WIN_TREE && $(cat $WT/CM_PINNED 2>/dev/null) != $CSHA ]]; then
     mkdir -p $L/build/old; [[ -d $WT/custom ]] && mv $WT/custom $L/build/old/custom-$(date +%Y%m%d-%H%M%S)
+    prune_old "$L/build/old" loader_build_old
     mkdir -p $WT/custom.tmp; git -C $CM_REPO archive $CSHA | tar -x -C $WT/custom.tmp; mv $WT/custom.tmp $WT/custom
     print -r -- $CSHA > $WT/CM_PINNED
   fi
