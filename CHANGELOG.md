@@ -4,6 +4,10 @@ What changed in each version, newest first. Downloads: the GitHub releases of th
 
 ## Dungeon Settlers Modded (kit)
 
+### 0.1.39 (2026-12-20)
+
+- Weapon skill slot 0.3.0: restored the original dedicated 5th weapon-skill slot design. All 4 regular quick slots stay free for other skills; equipping a weapon always puts its skill in the dedicated weapon slot (even when all 4 regular slots are full), loading fills any empty weapon slot from the equipped weapon, and saves stay in vanilla 4-slot format. Removed the 0.2.x client-only greyed-icon and "Hide the copy" workaround.
+
 ### 0.1.38 (2026-12-19)
 
 - Mac: removed Global cooldown fix (`gcd-cdr`) and Sound settings fix (`sound-fix`) from the bundled kit because Update 4 fixes both bugs in the game itself, while keeping Live building HP (`live-hp`).

@@ -2,7 +2,7 @@
 
 What we are working on, what comes next, and where you can help.
 
-Updated: 2026-12-19
+Updated: 2026-12-20
 
 Dungeon Settlers Modded is made of three repos. Each item below is listed once, in the repo that does the work:
 
@@ -28,6 +28,7 @@ Dungeon Settlers Modded is made of three repos. Each item below is listed once, 
 
 ## Done
 
+- **v0.1.39 (2026-12-20).** Weapon skill slot 0.3.0 restored to its original dedicated 5th weapon-skill slot design so all 4 regular quick slots stay free for other skills while saves remain vanilla-compatible.
 - **v0.1.38 (2026-12-19).** Removed Global cooldown fix (`gcd-cdr`) and Sound settings fix (`sound-fix`) from the bundled Mac kit because Update 4 fixes both natively (keeping Live building HP), added seamless `worlds.json` loading for worlds that previously listed them, and hid obsolete bug-fix mods from the Mods window's Fixes tab.
 - **v0.1.37 (2026-12-19).** Mac support for Update 4 on the main Steam branch (`DS_B.0.4.41`, build `27498443`) alongside `27316807` and `25846389`, including updated bundled mods, Multiplayer 0.1.34, and Units Laboratory 0.1.53.
 - **v0.1.36 (2026-12-11).** Added an off-by-default "Unlock Devastation" switch under Global settings in the Mods window.
