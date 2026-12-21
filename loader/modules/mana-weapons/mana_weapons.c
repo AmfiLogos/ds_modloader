@@ -32,12 +32,13 @@ typedef struct { float r, g, b, a; } Color;
 #define AT(o, off, T) (*(T *)((char *)(o) + (off)))
 #define AHDR 0x20                 /* il2cpp array header: klass, monitor, bounds, max_length */
 #define UNIT_PPU 16.0f
-#define FX_PAD_X 12               /* horizontal pixel margin around weapon canvas */
-#define FX_PAD_BOT 10             /* bottom pixel margin around weapon canvas */
-#define FX_PAD_TOP 32             /* generous top headroom so rising bubbles never clip */
+#define FX_PAD_X 16               /* horizontal pixel margin around weapon canvas (burst + sparks never clip) */
+#define FX_PAD_BOT 16             /* bottom pixel margin around weapon canvas */
+#define FX_PAD_TOP 32             /* generous top headroom so rising bubbles and burst never clip */
 #define MAX_BUBBLES 18            /* max rising evaporation bubbles per dissolve burst */
 #define MAX_UNITS 256
-#define MAT_DUR 0.26              /* materialize-in duration (seconds; reverse burst) */
+#define MAT_LOCK_DUR 0.14         /* when baked UnitVisual locks in under peak appear flash */
+#define MAT_DUR 0.38              /* materialize-in total energy burst duration (seconds) */
 #define DISS_DUR 0.72             /* dissolve-out duration (seconds; bubble evaporation) */
 #define FX_STEP_SEC 0.016         /* ~60 fps particle texture upload throttle */
 
@@ -146,7 +147,7 @@ static struct {
     void *comp_go, *comp_tr;
     void *go_ctor_str, *go_add_comp, *go_set_active, *go_active_hier, *go_tr;
     void *go_get_layer, *go_set_layer;
-    void *tr_set_parent, *tr_get_pos, *tr_set_lpos, *tr_set_lrot, *tr_set_lscale;
+    void *tr_set_parent, *tr_get_pos, *tr_inv_pt, *tr_set_lpos, *tr_set_lrot, *tr_set_lscale;
     void *rend_get_en, *rend_set_en, *rend_get_layer, *rend_set_layer, *rend_get_order, *rend_set_order;
     void *sr_get_spr, *sr_set_spr, *sr_get_color;
     void *tex_w, *tex_h, *tex_filter, *tex_wrap, *tex_readable;
@@ -206,7 +207,7 @@ typedef struct {
     int active;
     int mode;                     /* FX_MAT or FX_DISS */
     int weapon_idx;               /* 0..8 */
-    int is_secondary;             /* 0 = primary (+1/+2), 1 = secondary (-1) */
+    int is_secondary;             /* 0 = primary, 1 = secondary (both bursts +1, bubbles +2) */
     int needs_start;              /* 1 = start/position on next frame */
     double t0;                    /* < 0 means stamp now on first frame */
     double dur;
@@ -459,6 +460,14 @@ static V3 tr_get_position(Obj tr) {
     V3 z = { 0.0f, 0.0f, 0.0f };
     if (!alive(tr)) return z;
     Obj r = invoke(M.tr_get_pos, tr, NULL);
+    return r ? *(V3 *)I.object_unbox(r) : z;
+}
+
+static V3 tr_inv_transform_point(Obj tr, V3 world_pt) {
+    V3 z = { 0.0f, 0.0f, 0.0f };
+    if (!alive(tr) || !M.tr_inv_pt) return z;
+    void *a[1] = { &world_pt };
+    Obj r = invoke(M.tr_inv_pt, tr, a);
     return r ? *(V3 *)I.object_unbox(r) : z;
 }
 
@@ -984,10 +993,10 @@ static void fx_sync_transform_and_sorting(OverlayFx *fx, Obj uv, Obj main_sr, co
     Obj sr = fx->h_sr ? I.gch_target(fx->h_sr) : NULL;
     if (!alive(tr) || !alive(sr) || !alive(main_sr)) return;
 
-    /* Sync sortingLayerID, sortingOrder (+1 primary mat / +2 primary dissolve / -1 secondary), and fog-of-war visibility */
+    /* Sync sortingLayerID, sortingOrder (+1 appear burst, +2 dissolve bubbles for both hands), and fog-of-war visibility */
     int32_t layer_id = rend_get_sorting_layer(main_sr);
     int32_t order    = rend_get_sorting_order(main_sr);
-    int32_t order_off = fx->is_secondary ? -1 : (fx->mode == FX_DISS ? 2 : 1);
+    int32_t order_off = (fx->mode == FX_DISS) ? 2 : 1;
     rend_set_sorting_layer(sr, layer_id);
     rend_set_sorting_order(sr, order + order_off);
     uint8_t vis = rend_get_enabled(main_sr);
@@ -1000,7 +1009,8 @@ static void fx_sync_transform_and_sorting(OverlayFx *fx, Obj uv, Obj main_sr, co
     }
     rend_set_enabled(sr, vis);
 
-    /* Compute exact 16-PPU local offset matching UnitVisual.GetOffset + Sprite.get_pivot */
+    /* Compute exact 16-PPU local offset matching UnitVisual.GetOffset + Sprite.get_pivot.
+       Use main_tr.InverseTransformPoint(rpos) so Y=180 deg left-facing rotation stays exact even if hand X shifts. */
     Obj main_spr = sr_get_sprite(main_sr);
     if (!alive(main_spr)) main_spr = AT(uv, O.uv_gen_main_spr, Obj);
     Obj part_sr  = parts_dict_get(uv, fx->is_secondary ? E.bp_sec : E.bp_prim);
@@ -1011,12 +1021,20 @@ static void fx_sync_transform_and_sorting(OverlayFx *fx, Obj uv, Obj main_sr, co
     Obj mp_box = invoke(M.spr_get_pivot, main_spr, NULL);
     if (!mp_box) return;
     V2 main_piv = *(V2 *)I.object_unbox(mp_box);
-    V3 origin   = tr_get_position(main_tr);
     V3 rpos     = tr_get_position(part_tr);
+    V3 rel;
+    if (M.tr_inv_pt) {
+        rel = tr_inv_transform_point(main_tr, rpos);
+    } else {
+        V3 origin = tr_get_position(main_tr);
+        rel.x = rpos.x - origin.x;
+        rel.y = rpos.y - origin.y;
+        rel.z = 0.0f;
+    }
     V2 min_off  = AT(uv, O.uv_min_off, V2);
 
-    float dx = (rpos.x - origin.x) - (A->pivot_x / UNIT_PPU) - min_off.x;
-    float dy = (rpos.y - origin.y) - (A->pivot_y / UNIT_PPU) - min_off.y;
+    float dx = rel.x - (A->pivot_x / UNIT_PPU) - min_off.x;
+    float dy = rel.y - (A->pivot_y / UNIT_PPU) - min_off.y;
     int off_x = (int)floorf(dx * UNIT_PPU + 0.5f);
     int off_y = (int)floorf(dy * UNIT_PPU + 0.5f);
 
@@ -1028,7 +1046,7 @@ static void fx_sync_transform_and_sorting(OverlayFx *fx, Obj uv, Obj main_sr, co
     tr_set_local_scale(tr, one_sc);
 }
 
-/* Pure-polynomial sine approximation (zero libm/UCRT math dependency, identical Mac & Win) */
+/* Pure-polynomial sine/cosine approximations (zero libm/UCRT math dependency, identical Mac & Win) */
 static float fast_sin(float x) {
     const float TWO_PI = 6.2831853f;
     const float PI = 3.14159265f;
@@ -1038,16 +1056,11 @@ static float fast_sin(float x) {
     return 0.225f * (y * fabsf(y) - y) + y;
 }
 
-static inline void plot_bright(uint8_t *buf, int cw, int ch, int x, int y,
-                               uint8_t r, uint8_t g, uint8_t b, uint8_t a) {
-    if (x < 0 || x >= cw || y < 0 || y >= ch || a == 0) return;
-    uint8_t *p = buf + ((y * cw + x) << 2);
-    if (a > p[3] || (a == p[3] && ((int)r + g + b > (int)p[0] + p[1] + p[2]))) {
-        p[0] = r; p[1] = g; p[2] = b; p[3] = a;
-    }
+static float fast_cos(float x) {
+    return fast_sin(x + 1.5707963f);
 }
 
-/* Porter-Duff src-over blend so translucent bubble centers let fading silhouette show through cleanly */
+/* Porter-Duff src-over blend so translucent bursts and bubbles composite cleanly */
 static inline void plot_blend(uint8_t *buf, int cw, int ch, int x, int y,
                               uint8_t r, uint8_t g, uint8_t b, uint8_t a) {
     if (x < 0 || x >= cw || y < 0 || y >= ch || a == 0) return;
@@ -1151,78 +1164,218 @@ static void fx_render_frame(OverlayFx *fx, double now) {
 
     float el = (float)(now - fx->t0);
     if (el < 0.0f) el = 0.0f;
-    float u = (float)(el / fx->dur);
-    if (u < 0.0f) u = 0.0f;
-    if (u > 1.0f) u = 1.0f;
 
     if (fx->mode == FX_MAT) {
-        /* Materialize-in (~0.26s): crisp reverse of the bright cyan-white pixel burst.
-           Glowing #398ab7/#66d3e6/#b6fbff mana pixels converge inward onto the weapon silhouette,
-           flashing cyan-white as they lock in and cooling seamlessly into solid Mana Stone blue. */
-        float inv_h = A->h > 1 ? 1.0f / (float)(A->h - 1) : 0.0f;
-        float ru = 1.0f - u;
-        for (int i = 0; i < A->n_opaque; i++) {
-            int px = A->op_xy[i] & 0xFF;
-            int py = A->op_xy[i] >> 8;
-            uint32_t col = A->op_rgba[i];
-            uint32_t s = A->op_seed[i] ^ fx->seed;
+        /* Materialize-in (0.38s): bold pure Mana Stone blue energy burst (ZERO green).
+           Instant #b6fbff/#66d3e6 diamond core + 8-point arcane star flare, organic Chebyshev-rippled
+           crescent shockwave breaking into wispy arcs, 8 outward-flinging radial Mana comet sparks,
+           and center-outward weapon ignition seamlessly handing off into baked UnitVisual at 0.14s. */
+        float ccx = (float)FX_PAD_X + A->cx;
+        float ccy = (float)FX_PAD_BOT + A->cy;
+        float safe_l = ccx - 2.5f;
+        float safe_r = (float)(cw - 1) - ccx - 2.5f;
+        float safe_b = ccy - 2.5f;
+        float safe_t = (float)(ch - 1) - ccy - 2.5f;
+        float safe_lim = safe_l < safe_r ? safe_l : safe_r;
+        if (safe_b < safe_lim) safe_lim = safe_b;
+        if (safe_t < safe_lim) safe_lim = safe_t;
 
-            float r1 = (float)(s & 0xFFu) * (1.0f / 255.0f);
-            float r2 = (float)((s >> 8) & 0xFFu) * (1.0f / 255.0f);
-            float r3 = (float)((s >> 16) & 0xFFu) * (1.0f / 255.0f);
+        float burst_max = A->max_r * 0.72f + 5.0f;
+        if (burst_max < 9.5f) burst_max = 9.5f;
+        if (burst_max > 14.5f) burst_max = 14.5f;
+        if (burst_max > safe_lim) burst_max = safe_lim;
 
-            float top_bias = 1.0f - (float)py * inv_h;
-            float thresh = top_bias * 0.28f + r1 * 0.16f;   /* 0.00 .. 0.44 in reverse time */
+        uint32_t bs = fx->seed ^ 0x6D2B79F5u;
+        float seed_ang = rng_f01(&bs) * 6.2831853f;
+        float ca = fast_cos(seed_ang);
+        float sa = fast_sin(seed_ang);
 
-            uint8_t mr = (uint8_t)(col & 0xFFu);
-            uint8_t mg = (uint8_t)((col >> 8) & 0xFFu);
-            uint8_t mb = (uint8_t)((col >> 16) & 0xFFu);
-
-            if (ru < thresh) {
-                /* Locked onto silhouette: crisp cyan-white flash cooling smoothly into exact Mana palette */
-                float lead = thresh - ru;
-                if (lead < 0.14f) {
-                    float f = 1.0f - (lead / 0.14f);
-                    mr = (uint8_t)(mr + (0xb6 - mr) * f * 0.78f);
-                    mg = (uint8_t)(mg + (0xfb - mg) * f * 0.78f);
-                    mb = (uint8_t)(mb + (0xff - mb) * f * 0.78f);
-                }
-                plot_bright(buf, cw, ch, FX_PAD_X + px, FX_PAD_BOT + py, mr, mg, mb, 255);
-            } else {
-                /* Converging inward from radial + buoyant scatter */
-                float p = (ru - thresh) / (1.0f - thresh);
-                if (p > 1.0f) p = 1.0f;
-
-                float rx = (float)px - A->cx;
-                float ry = (float)py - A->cy;
-                float len = sqrtf(rx * rx + ry * ry);
-                float nx = len > 0.1f ? rx / len : (r2 - 0.5f);
-                float ny = len > 0.1f ? ry / len : (r3 - 0.5f);
-
-                float drift_x = (nx * (3.0f + r2 * 4.5f) + (r3 - 0.5f) * 3.0f) * p;
-                float drift_y = (ny * (2.5f + r2 * 3.5f) + (2.0f + r3 * 3.5f)) * p + 1.0f * p * p;
-
-                int cx = FX_PAD_X + px + (int)floorf(drift_x + 0.5f);
-                int cy = FX_PAD_BOT + py + (int)floorf(drift_y + 0.5f);
-
-                uint8_t dr, dg, db, da;
-                if (p < 0.24f) {
-                    dr = 0xb6; dg = 0xfb; db = 0xff; da = 255;
-                } else if (p < 0.58f) {
-                    float f = (p - 0.24f) / 0.34f;
-                    dr = (uint8_t)(0xb6 + (0x66 - 0xb6) * f);
-                    dg = (uint8_t)(0xfb + (0xd3 - 0xfb) * f);
-                    db = (uint8_t)(0xff + (0xe6 - 0xff) * f);
-                    da = (uint8_t)(255.0f - f * 35.0f);
-                } else {
-                    float f = (p - 0.58f) / 0.42f;
-                    dr = (uint8_t)(0x66 + (0x39 - 0x66) * f);
-                    dg = (uint8_t)(0xd3 + (0x8a - 0xd3) * f);
-                    db = (uint8_t)(0xe6 + (0xb7 - 0xe6) * f);
-                    da = (uint8_t)(220.0f * (1.0f - f * 0.72f));
-                }
-                plot_bright(buf, cw, ch, cx, cy, dr, dg, db, da);
+        /* Layer 1 (0.04 .. 0.19s): center-outward weapon flash handing off cleanly over 0.14s PaintAll bake */
+        if (el >= 0.04f && el <= 0.19f) {
+            float wf = (el - 0.04f) / 0.10f;
+            if (wf > 1.0f) wf = 1.0f;
+            float fade = 1.0f;
+            if (el > (float)MAT_LOCK_DUR) {
+                fade = 1.0f - (el - (float)MAT_LOCK_DUR) / 0.05f;
+                if (fade < 0.0f) fade = 0.0f;
             }
+            float rev_rad = wf * (A->max_r + 3.0f);
+            float flash_amt = (1.0f - wf) * 0.88f + 0.16f;
+            if (flash_amt > 1.0f) flash_amt = 1.0f;
+            for (int i = 0; i < A->n_opaque; i++) {
+                int px = A->op_xy[i] & 0xFF;
+                int py = A->op_xy[i] >> 8;
+                float dx = (float)px - A->cx;
+                float dy = (float)py - A->cy;
+                float d = sqrtf(dx * dx + dy * dy);
+                if (d <= rev_rad) {
+                    uint32_t col = A->op_rgba[i];
+                    uint8_t mr = (uint8_t)(col & 0xFFu);
+                    uint8_t mg = (uint8_t)((col >> 8) & 0xFFu);
+                    uint8_t mb = (uint8_t)((col >> 16) & 0xFFu);
+                    float edge = 1.0f - (rev_rad - d) / 3.5f;
+                    if (edge < 0.0f) edge = 0.0f;
+                    float f = flash_amt + edge * 0.55f;
+                    if (f > 1.0f) f = 1.0f;
+                    uint8_t rr = (uint8_t)(mr + (0xb6 - mr) * f);
+                    uint8_t gg = (uint8_t)(mg + (0xfb - mg) * f);
+                    uint8_t bb = (uint8_t)(mb + (0xff - mb) * f);
+                    uint8_t aa = (uint8_t)(255.0f * fade + 0.5f);
+                    plot_blend(buf, cw, ch, FX_PAD_X + px, FX_PAD_BOT + py, rr, gg, bb, aa);
+                }
+            }
+        }
+
+        /* Layers 2 & 3: organic Chebyshev-rippled crescent shockwave (0.01..0.34s) + 8-point arcane star flare (0.00..0.22s) */
+        int ring_on = (el >= 0.01f && el <= 0.34f);
+        int core_on = (el <= 0.22f);
+        float rt = 0.0f, r_base = 0.0f, ring_half = 0.0f, ring_alpha = 0.0f, gap_thresh = 0.0f;
+        if (ring_on) {
+            rt = (el - 0.01f) / 0.33f;
+            float inv_rt = 1.0f - rt;
+            float ease = 1.0f - inv_rt * inv_rt * inv_rt;
+            r_base = 2.0f + ease * (burst_max - 2.0f);
+            ring_half = inv_rt * 1.95f + 0.72f;
+            float rf = rt < 0.10f ? (0.45f + 0.55f * (rt / 0.10f)) : (1.0f - (rt - 0.10f) / 0.90f);
+            ring_alpha = rf * (0.35f + 0.65f * rf);
+            gap_thresh = rt > 0.32f ? ((rt - 0.32f) / 0.68f) * 0.72f : 0.0f;
+        }
+        float cf = 0.0f, core_i = 0.0f, star_arm = 0.0f, core_rad = 0.0f;
+        if (core_on) {
+            cf = el < 0.04f ? (0.82f + 0.18f * (el / 0.04f)) : (1.0f - (el - 0.04f) / 0.18f);
+            core_i = el < 0.04f ? cf : (cf * cf);
+            float sf = el < 0.06f ? (el / 0.06f) : (1.0f - (el - 0.06f) / 0.16f);
+            if (sf < 0.0f) sf = 0.0f;
+            star_arm = 4.2f + sf * 4.8f;
+            core_rad = 3.0f + cf * 2.4f;
+        }
+
+        if (ring_on || core_on) {
+            float r_need = ring_on ? (r_base + ring_half + 2.5f) : 0.0f;
+            float s_need = core_on ? (star_arm + 1.5f) : 0.0f;
+            int scan_r = (int)ceilf(r_need > s_need ? r_need : s_need);
+            int x0 = (int)floorf(ccx) - scan_r; if (x0 < 0) x0 = 0;
+            int x1 = (int)ceilf(ccx) + scan_r;  if (x1 >= cw) x1 = cw - 1;
+            int y0 = (int)floorf(ccy) - scan_r; if (y0 < 0) y0 = 0;
+            int y1 = (int)ceilf(ccy) + scan_r;  if (y1 >= ch) y1 = ch - 1;
+
+            for (int y = y0; y <= y1; y++) {
+                float dy = (float)y - ccy;
+                float ay = fabsf(dy);
+                for (int x = x0; x <= x1; x++) {
+                    float dx = (float)x - ccx;
+                    float ax = fabsf(dx);
+                    float d2 = dx * dx + dy * dy;
+
+                    if (ring_on && d2 > 0.25f) {
+                        float d = sqrtf(d2);
+                        if (fabsf(d - r_base) <= ring_half + 2.2f) {
+                            float inv_d = 1.0f / d;
+                            float ux0 = dx * inv_d, uy0 = dy * inv_d;
+                            float c1 = ux0 * ca - uy0 * sa;
+                            float s1 = ux0 * sa + uy0 * ca;
+                            float c2 = 2.0f * c1 * c1 - 1.0f;
+                            float s2 = 2.0f * s1 * c1;
+                            float c3 = 2.0f * c1 * c2 - c1;
+                            float s3 = 2.0f * c1 * s2 - s1;
+                            float c4 = 2.0f * c2 * c2 - 1.0f;
+
+                            float r_loc = r_base + (0.65f * s2 + 0.50f * c3 + 0.32f * s3) * (0.45f + 0.55f * rt);
+                            float arc_mod = 0.55f + 0.30f * c2 + 0.25f * s3 + 0.22f * c4;
+                            float arc_vis = (arc_mod - gap_thresh) / (1.0f - gap_thresh * 0.5f);
+                            float w_loc = ring_half * (0.55f + 0.55f * (arc_mod > 0.0f ? arc_mod : 0.0f));
+                            float dr = fabsf(d - r_loc);
+                            if (arc_vis > 0.05f && dr < w_loc) {
+                                float av = arc_vis > 1.0f ? 1.0f : arc_vis;
+                                float rv = (1.0f - dr / w_loc) * av * ring_alpha;
+                                if (rv > 0.03f) {
+                                    uint8_t rr, gg, bb;
+                                    if (rv > 0.66f)      { rr = 0xb6; gg = 0xfb; bb = 0xff; }
+                                    else if (rv > 0.36f) { rr = 0x66; gg = 0xd3; bb = 0xe6; }
+                                    else if (rv > 0.15f) { rr = 0x39; gg = 0x8a; bb = 0xb7; }
+                                    else                 { rr = 0x20; gg = 0x69; bb = 0x90; }
+                                    float af = rv * 255.0f;
+                                    uint8_t ra = af > 255.0f ? 255 : (uint8_t)(af + 0.5f);
+                                    plot_blend(buf, cw, ch, x, y, rr, gg, bb, ra);
+                                }
+                            }
+                        }
+                    }
+
+                    if (core_on) {
+                        float cv = 0.0f;
+                        float diam = ax + ay;
+                        if (diam < core_rad * 1.25f) {
+                            float v = 1.0f - diam / (core_rad * 1.25f);
+                            if (v > cv) cv = v;
+                        }
+                        float along = ax > ay ? ax : ay;
+                        float perp  = ax > ay ? ay : ax;
+                        if (along <= star_arm) {
+                            float w_cr = 1.10f * (1.0f - along / star_arm) + 0.45f;
+                            if (perp <= w_cr) {
+                                float v = (1.0f - along / star_arm) * (1.0f - perp / w_cr) * 1.15f;
+                                if (v > cv) cv = v;
+                            }
+                        }
+                        float diag_arm = star_arm * 0.62f;
+                        float d_sum = (ax + ay) * 0.7071068f;
+                        float d_dif = fabsf(ax - ay) * 0.7071068f;
+                        if (d_sum <= diag_arm) {
+                            float w_dg = 0.85f * (1.0f - d_sum / diag_arm) + 0.35f;
+                            if (d_dif <= w_dg) {
+                                float v = (1.0f - d_sum / diag_arm) * (1.0f - d_dif / w_dg) * 0.92f;
+                                if (v > cv) cv = v;
+                            }
+                        }
+                        cv *= core_i;
+                        if (cv > 0.04f) {
+                            if (cv > 1.0f) cv = 1.0f;
+                            uint8_t rr, gg, bb;
+                            if (cv > 0.58f)      { rr = 0xb6; gg = 0xfb; bb = 0xff; }
+                            else if (cv > 0.28f) { rr = 0x66; gg = 0xd3; bb = 0xe6; }
+                            else                 { rr = 0x39; gg = 0x8a; bb = 0xb7; }
+                            uint8_t ca_u = (uint8_t)(cv * 255.0f + 0.5f);
+                            plot_blend(buf, cw, ch, x, y, rr, gg, bb, ca_u);
+                        }
+                    }
+                }
+            }
+        }
+
+        /* Layer 4 (0.02 .. 0.38s): 8 staggered radial outward-flinging Mana energy sparks with comet tails */
+        for (int i = 0; i < 8; i++) {
+            float ang   = seed_ang + (float)i * (6.2831853f / 8.0f) + (rng_f01(&bs) - 0.5f) * 0.42f;
+            float delay = 0.02f + rng_f01(&bs) * 0.07f;
+            float life  = 0.22f + rng_f01(&bs) * 0.09f;
+            if (delay + life > (float)MAT_DUR) life = (float)MAT_DUR - delay;
+            float r_end = burst_max * (0.84f + rng_f01(&bs) * 0.24f);
+            if (r_end > safe_lim) r_end = safe_lim;
+            int big = (rng_f01(&bs) < 0.55f);
+
+            if (el < delay || el > delay + life) continue;
+            float st_u = (el - delay) / life;
+            float sease = 1.0f - (1.0f - st_u) * (1.0f - st_u);
+            float sr_pos = 2.0f + sease * (r_end - 2.0f);
+            float ca_s = fast_cos(ang), sa_s = fast_sin(ang);
+            float sx = ccx + ca_s * sr_pos;
+            float sy = ccy + sa_s * sr_pos;
+
+            float sa_f = st_u < 0.15f ? (st_u / 0.15f) : (1.0f - (st_u - 0.15f) / 0.85f);
+            uint8_t ha = (uint8_t)(250.0f * sa_f + 0.5f);
+            int hx = (int)floorf(sx + 0.5f);
+            int hy = (int)floorf(sy + 0.5f);
+            plot_blend(buf, cw, ch, hx, hy, 0xb6, 0xfb, 0xff, ha);
+            if (big && sa_f > 0.25f) {
+                plot_blend(buf, cw, ch, hx + (ca_s >= 0.0f ? 0 : -1), hy + (sa_s >= 0.0f ? 0 : -1),
+                           0x66, 0xd3, 0xe6, (uint8_t)((float)ha * 0.72f));
+            }
+            int tx1 = (int)floorf(sx - ca_s * 1.4f + 0.5f);
+            int ty1 = (int)floorf(sy - sa_s * 1.4f + 0.5f);
+            plot_blend(buf, cw, ch, tx1, ty1, 0x66, 0xd3, 0xe6, (uint8_t)((float)ha * 0.78f));
+            int tx2 = (int)floorf(sx - ca_s * 2.7f + 0.5f);
+            int ty2 = (int)floorf(sy - sa_s * 2.7f + 0.5f);
+            plot_blend(buf, cw, ch, tx2, ty2, 0x39, 0x8a, 0xb7, (uint8_t)((float)ha * 0.45f));
         }
     } else if (fx->mode == FX_DISS) {
         /* Dissolve-out (~0.72s): evaporate upward into small buoyant rising Mana Stone blue bubbles. */
@@ -1814,9 +1967,8 @@ static void on_world_frame(void *ud, const DSLEvent *ev) {
         if (st->prim_weapon >= 0) {
             if (st->prim_anim_t0 < 0.0) st->prim_anim_t0 = now;
             if (st->prim_expire < 0.0)  st->prim_expire  = now + (double)g_duration_sec;
-            if (st->prim_phase == PHASE_MAT_IN && (now - st->prim_anim_t0 >= MAT_DUR || now < st->prim_anim_t0)) {
+            if (st->prim_phase == PHASE_MAT_IN && (now - st->prim_anim_t0 >= MAT_LOCK_DUR || now < st->prim_anim_t0)) {
                 st->prim_phase = PHASE_HELD;
-                fx_hide(&st->fx_prim_mat);
                 st->dirty_paint = 1;
             }
             if (now >= st->prim_expire) {
@@ -1826,16 +1978,16 @@ static void on_world_frame(void *ud, const DSLEvent *ev) {
                 }
                 state_dissolve_primary(st, 1);
             }
-        } else if (!st->fx_prim_mat.active && st->fx_prim_mat.h_go) {
+        }
+        if (!st->fx_prim_mat.active && st->fx_prim_mat.mode != FX_NONE) {
             fx_hide(&st->fx_prim_mat);
         }
 
         if (st->sec_active) {
             if (st->sec_anim_t0 < 0.0) st->sec_anim_t0 = now;
             if (st->sec_expire < 0.0)  st->sec_expire  = now + (double)g_duration_sec;
-            if (st->sec_phase == PHASE_MAT_IN && (now - st->sec_anim_t0 >= MAT_DUR || now < st->sec_anim_t0)) {
+            if (st->sec_phase == PHASE_MAT_IN && (now - st->sec_anim_t0 >= MAT_LOCK_DUR || now < st->sec_anim_t0)) {
                 st->sec_phase = PHASE_HELD;
-                fx_hide(&st->fx_sec_mat);
                 st->dirty_paint = 1;
             }
             if (now >= st->sec_expire) {
@@ -1845,7 +1997,8 @@ static void on_world_frame(void *ud, const DSLEvent *ev) {
                 }
                 state_dissolve_secondary(st, 1);
             }
-        } else if (!st->fx_sec_mat.active && st->fx_sec_mat.h_go) {
+        }
+        if (!st->fx_sec_mat.active && st->fx_sec_mat.mode != FX_NONE) {
             fx_hide(&st->fx_sec_mat);
         }
 
@@ -2031,6 +2184,7 @@ DSL_EXPORT int dsl_plugin_init(const DSLHost *host, DSLPlugin *self) {
     M.go_set_layer   = H->find_method(K.go, "set_layer", 1);
     M.tr_set_parent  = msig(K.tr, "SetParent", 2, "Transform,Boolean");
     M.tr_get_pos     = dsl_need_method(H, ME, "UnityEngine", "Transform", "get_position", 0);
+    M.tr_inv_pt      = msig(K.tr, "InverseTransformPoint", 1, "Vector3");
     M.tr_set_lpos    = dsl_need_method(H, ME, "UnityEngine", "Transform", "set_localPosition", 1);
     M.tr_set_lrot    = dsl_need_method(H, ME, "UnityEngine", "Transform", "set_localRotation", 1);
     M.tr_set_lscale  = dsl_need_method(H, ME, "UnityEngine", "Transform", "set_localScale", 1);
