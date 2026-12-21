@@ -1497,8 +1497,10 @@ default mods it still fails on custom-modes (FindAnyObjectByType(TitleMenuView) 
 ## CHANGELOG.md + the "What's new" window (owner 2026-10-25, "All three"; kit 0.1.28, lane dschangelog) - `src/dsl_whatsnew.c`, `tools/changelog/changelog.py`
 Rule: every release (the kit `v<ver>`, each mod `<id>-v<ver>`, in all three repos) has an entry in its repo's
 `CHANGELOG.md`, and its GitHub notes are built from that entry. A merge that players notice adds its bullets under
-`### Unreleased (<next version>)` (plain English, no lane names or hashes). Format and commands: the docstring of
-`tools/changelog/changelog.py` (same file for all three repos; `lint` checks a file).
+`### Unreleased (<next version>)` in plain player English (describe what the player sees; no code names, compiler/internal
+terms, raw Steam build numbers, raw internal mod IDs, lane names, or commit hashes; technical notes meant for mod authors
+start with `- For mod makers:`). Format and commands: the docstring of `tools/changelog/changelog.py` (same file for all
+three repos; `lint`, `check`, and `roadmap` enforce both format and plain player wording from 2026-12-01 onward).
 - Template: `changelog.py fill --tag <tag> --head <notes head>`: the head's line `<!-- CHANGELOG -->` becomes the entry.
 - Guards: `tools/release_sign/sign_release.sh` refuses to sign a release without a final entry (`### <ver> (<date>)`;
   ds_multiplayer / ds_custommodes: read from their public main) and a kit whose loaders lack it; the gate's
@@ -1526,10 +1528,11 @@ the CHANGELOG bullet that ships it ends with `<!-- roadmap: <name> -->` (both in
 them from the in-game What's new text). Each release moves what it shipped to Done and sets the "Updated: YYYY-MM-DD" line.
 - Template: the three ROADMAP.md of 2026-11-01 (same sections, same "three repos" header).
 - Guard: `changelog.py roadmap --file CHANGELOG.md --roadmap ROADMAP.md` fails on a shipped id still under Now / Next, a
-  Now / Next bullet without an id, or an "Updated:" date older than the newest dated CHANGELOG entry.
-  `sign_release.sh` runs it for every release (ds_multiplayer / ds_custommodes: their public main) and refuses to sign;
-  gate0127 `g027_roadmap` runs it for the three repos. Test: `tools/changelog/roadmap_test.py` (MP_REPO / CM_REPO = the
-  other two trees, to also check their real roadmaps).
+  Now / Next bullet without an id, an "Updated:" date older than the newest dated CHANGELOG entry, or developer jargon in
+  Now / Next / recent Done bullets. `sign_release.sh` runs both `changelog.py check` and `changelog.py roadmap` for every
+  release (ds_multiplayer / ds_custommodes: their public main) and refuses to sign; gate0127 `g027_roadmap` runs it for
+  the three repos. Test: `tools/changelog/roadmap_test.py` (MP_REPO / CM_REPO = the other two trees, to also check their
+  real changelogs and roadmaps).
 
 ## The loader never changes the player's VSync or frame cap (FPS audit 2026-10-26 rows 1, 10; kit 0.1.29, lane fpsvsync) - `src/dsl_soft.c` force_fps / fast_end
 Rule (lead brief 2026-10-26): "Fix the mod loader so it never changes the player's VSync / frame cap." Every frame cap or

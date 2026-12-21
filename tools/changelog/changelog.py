@@ -22,9 +22,10 @@ A tag names its entry: v0.1.27 = (kit, 0.1.27); multiplayer-v0.1.26 = (multiplay
 (bepinex-mac, 0.1.3).
 
 Usage:
-  changelog.py lint   [--file F]                          format check (all entries)
+  changelog.py lint   [--file F]                          format + plain-player-language check (all entries)
   changelog.py check  --tag TAG [--file F] [--binary B]... [--notes N]
-                                                           release check: a DATED entry for that version, not empty;
+                                                           release check: a DATED entry for that version, not empty,
+                                                           written in plain player English (no developer jargon);
                                                            --binary (kit): its in-game text is inside that loader
                                                            (dsload.dylib / baselib.dll, or every loader inside a kit
                                                            release file .dmg / .zip / Setup.exe), so the window shows it;
@@ -36,16 +37,47 @@ Usage:
   changelog.py roadmap --roadmap R [--file F]             release check of ROADMAP.md R (owner 2026-10-16: "a clear to-do
                                                            on all GitHub projects"; PLAN_v013 item 12): FAIL when a "Now"
                                                            or "Next" bullet has no id, when a DATED entry of F ships one of
-                                                           those ids, or when R's "Updated: YYYY-MM-DD" line is older than
-                                                           the newest dated entry of F (see ROADMAP below)
+                                                           those ids, when R's "Updated: YYYY-MM-DD" line is older than
+                                                           the newest dated entry of F, or when player bullets use
+                                                           developer jargon (see ROADMAP below)
 F defaults to CHANGELOG.md of the repo this tool sits in. Exit 1 = a check failed (the line says why).
 """
 import argparse, os, re, sys
 
 COMMENT = re.compile(r"\s*<!--.*?-->")
+MD_LINK = re.compile(r"\[([^\]]+)\]\([^)]+\)")
 RM_ID = re.compile(r"<!--\s*id:\s*([a-z0-9][a-z0-9-]*)\s*-->")
 RM_SHIP = re.compile(r"<!--\s*roadmap:\s*([a-z0-9][a-z0-9-]*)\s*-->")
 RM_UPDATED = re.compile(r"^Updated: (\d{4}-\d{2}-\d{2})\s*$")
+DATE_IN_LINE = re.compile(r"\b(20\d{2}-\d{2}-\d{2})\b")
+MOD_MAKER_LINE = re.compile(r"^-?\s*For mod makers:", re.I)
+PLAYER_CHECK_SINCE = "2026-12-01"
+JARGON_RULES = (
+    ("code call / namespace", re.compile(r"\b\w+\(\)|::|\$\$")),
+    ("code class.member name", re.compile(r"\b[A-Z][A-Za-z0-9_]+\.[A-Za-z_][A-Za-z0-9_]*\b")),
+    ("code identifier with underscore", re.compile(r"\b[A-Za-z0-9]+_[A-Za-z0-9_]+\b")),
+    ("source or binary filename", re.compile(r"\b[\w-]+\.(?:c|h|m|mm|cpp|py|sh|js|ts|tsv|json|dll|dylib|so)\b", re.I)),
+    ("hex address", re.compile(r"\b0x[0-9a-fA-F]{3,}\b")),
+    ("raw Steam build ID", re.compile(r"\b(?:build\s+\d{6,}|\d{8})\b", re.I)),
+    ("raw internal mod ID", re.compile(
+        r"\b(?:gcd-cdr|sound-fix|zetu-suite|live-hp|multi-bar|weapon-slot|locked-slots|"
+        r"custom-modes|hell-difficulty|recruit-passives|dsmp-bridge)\b"
+    )),
+    ("developer jargon", re.compile(
+        r"\b(?:"
+        r"MSVC|inlined|inlining|RVAs?|UCRT|FMA3|il2cpp|QuickJS|arm64|x64|coroutines?|"
+        r"float\s+boxing|dirty-checked|table\s+deltas?|lockstep|determinism|deterministic|"
+        r"hooks?|hooked|fallbacks?|pooled|backend|compiler|minified|content-hashed|"
+        r"PlayerSettings|EquipBypassList|bgsubs|DASText|CheckGameOver|SetUnits|OnSetUnit|TryResolve|"
+        r"fastboot|structs?|predicate|scrubbing|share-link\s+bit|raycastTarget|zero-collision|"
+        r"world-frame|per-frame|slot\s+mapping|static\s+archive|incremental\s+parallel|lazily|"
+        r"lookups?|offsets?|trampolines?|deserializ\w*|serializ\w*|vtable|pointers?|regex|mutex|"
+        r"thread-safe|code\s+patch(?:es)?|binary\s+patch(?:es)?|opcode|bytecode|malloc|refcount|"
+        r"null-deref|segfault"
+        r")\b",
+        re.I,
+    )),
+)
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(os.path.dirname(HERE))
 MARK = "<!-- CHANGELOG -->"
@@ -105,6 +137,33 @@ def parse(path):
     return secs, errs
 
 
+def player_jargon(lines, where):
+    """Return problems when player-facing lines contain developer jargon, code names, or raw internal IDs.
+
+    Lines starting with '- For mod makers:' (and their indented continuation lines) are exempt so explicit
+    mod-author notes remain allowed. Comments and markdown link targets are stripped before scanning.
+    """
+    probs, skip_dev = [], False
+    for raw in lines:
+        s = raw.rstrip()
+        if not s.strip():
+            continue
+        if not s.startswith("  "):
+            skip_dev = bool(MOD_MAKER_LINE.match(s))
+        if skip_dev:
+            continue
+        plain = MD_LINK.sub(r"\1", COMMENT.sub("", s))
+        for label, rx in JARGON_RULES:
+            m = rx.search(plain)
+            if m:
+                probs.append(
+                    f"{where}: player-facing note has {label} {m.group(0)!r} "
+                    f"(rewrite in plain player English, or start a mod-author note with '- For mod makers:')"
+                )
+                break
+    return probs
+
+
 def lint(secs, errs, path):
     for sid, sec in secs.items():
         seen, prev = set(), None
@@ -124,6 +183,8 @@ def lint(secs, errs, path):
                 if l.strip() and not (l.startswith("- ") or l.startswith("  ") or l.endswith(":") or l[0].isalnum()):
                     errs.append(f"{where}: line '{l[:60]}' is not a bullet ('- '), a continuation (two spaces) or a group line")
                     break
+            if e["date"] is None or e["date"] >= PLAYER_CHECK_SINCE:
+                errs.extend(player_jargon(e["body"], where))
     return errs
 
 
@@ -193,6 +254,11 @@ def roadmap(secs, path, rpath):
                     items[i] = (n, part, l)
             elif not l.startswith("- Nothing"):
                 probs.append(f"{rpath}:{n}: a '{part.title()}' item has no id: end it with '<!-- id: <name> -->'")
+            probs.extend(player_jargon([l], f"{rpath}:{n}"))
+        elif part == "done" and l.startswith("- "):
+            dm = DATE_IN_LINE.search(l)
+            if dm and dm.group(1) >= PLAYER_CHECK_SINCE:
+                probs.extend(player_jargon([l], f"{rpath}:{n}"))
     shipped = {}
     for sid, sec in secs.items():
         for e in sec["entries"]:
@@ -287,6 +353,12 @@ def main():
                 f"'### {ver} (<YYYY-MM-DD>)'")
         if not any(l.strip() for l in e["body"]):
             die(f"CHANGELOG FAIL: the {sid} {ver} entry is empty")
+        if e["date"] is None or e["date"] >= PLAYER_CHECK_SINCE:
+            jerrs = player_jargon(e["body"], f"{a.file}:{e['line']}: ({sid}) {ver}")
+            if jerrs:
+                for je in jerrs:
+                    print(je)
+                die(f"CHANGELOG FAIL: the {sid} {ver} entry has {len(jerrs)} developer-jargon problem(s)")
         text, nb = display(e["body"]).encode("utf-8"), 0
         for b in a.binary:
             for what, data in loaders(b):

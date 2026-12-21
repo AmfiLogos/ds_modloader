@@ -6,41 +6,39 @@ What changed in each version, newest first. Downloads: the GitHub releases of th
 
 ### 0.1.42 (2026-12-21)
 
-- Windows: adds full support for Update 4 on the main Steam branch (`DS_B.0.4.41`, Steam build `27498443`) alongside `DS_B.0.4.29` (build `25846389`), verified live on Windows and in Mac <-> Windows cross-play.
-- Windows: removed Global cooldown fix (`gcd-cdr`) and Sound settings fix (`sound-fix`) from the bundled installer and zip kit (matching Mac, as Update 4 fixes both natively), while keeping all 8 Update 4 mods (`multiplayer`, `custom-modes`, `hell-difficulty`, `zetu-suite`, `live-hp`, `multi-bar`, `weapon-slot`, `locked-slots`).
-- Loader: updated Windows fastboot, view-event fallback for MSVC-inlined Update 4 view containers, and `DASText._text` syncing in `tmp_set` so deferred `DASText.Awake()` never overwrites mod labels.
-- Hell difficulty 0.1.10: adds Windows Update 4 (`27498443`) code patches (including both `AbyssTrophyRewardResolver.TryResolve` and its MSVC-inlined copy in `DropHelper.TryDropAbyssTrophy`) and Windows `27498443` table delta.
-- ZET-U Mod Suite 0.1.7: fixes the Expedition Plan member count header showing `(8/4)` instead of `(8/8)` on Windows Update 4 (where MSVC inlines both `SetUnits` and `OnSetUnit`) via a zero-collision world-frame fallback.
-- Multiplayer 0.1.36: adds full Windows Update 4 (`27498443`) support and cross-play determinism, and fixes Update 4 Load Campaign `DASText.Awake()` wiping the blue Multiplayer tag and corrupting the underlined Remove Tag link on pooled/hidden rows.
-- Units Laboratory 0.1.56: fixes a Windows Update 4 startup crash by resolving `Application.get_version()` lazily after Unity initializes `PlayerSettings` instead of during `dsl_plugin_init`.
+- Windows now works with Dungeon Settlers Update 4, including cross-play between Mac and Windows.
+- Windows no longer bundles Global cooldown fix or Sound settings fix, because Update 4 fixes both in the game itself.
+- Fixed a bug on Update 4 where multiplayer worlds in Load Campaign lost their blue Multiplayer tag and showed broken text on the Remove Tag link.
+- Units Laboratory 0.1.56: fixed a crash when starting the game on Windows Update 4.
+- ZET-U Mod Suite 0.1.7: on Windows Update 4, the Expedition Plan header now shows the right party cap (for example 8/8 instead of 8/4).
+- Hell difficulty 0.1.10: now works on Windows Update 4.
+- Multiplayer 0.1.36: now works on Windows Update 4 and stays in sync in Mac and Windows cross-play.
 
 ### 0.1.41 (2026-12-21)
 
-- Auto-updater fix: narrowed the legacy bundle-era repair rule so bundled minor version bumps (such as Weapon skill slot 0.3.0 when the newest standalone release on GitHub is 0.2.0) are never downgraded back to an older incompatible version. Restores Weapon skill slot 0.3.0 cleanly on Update 4.
-- Units Laboratory 0.1.55: in the in-game Unit Builder's Inscriptions tab, Extra Skill Trees now follow the Rarity, Kind, and Search filters (disappearing cleanly when Legendary, Rare, Attack, or Survival is selected), and a Selected Inscriptions section now stays visible at the top whenever any extra skill tree or inscription is active with one-click removal.
+- Fixed the auto-updater replacing a newer bundled mod with an older download (Weapon skill slot 0.3.0 now stays updated on Update 4).
+- Units Laboratory 0.1.55: in the Unit Builder's Inscriptions tab, Extra Skill Trees now follow the Rarity, Kind, and Search filters (disappearing when Legendary, Rare, Attack, or Survival is selected), and a new Selected Inscriptions section at the top shows every active extra tree and inscription with one-click removal.
 
 ### 0.1.40 (2026-12-20)
 
-- Units Laboratory 0.1.54: fixed live wiki cache parsing for minified `savegen.js` and content-hashed `data.js` tags so the in-game Unit Builder and Test Fights pull live updates cleanly; added Update 4 Growth Source (Player prayer 1.0x vs Pre-leveled recruit 1.5x) and natural sub-tree per weapon family selectors across all 10 languages; populated `EquipBypassList` for Inscription of Mastery and Fire Battle Mage; added the 7 Update 4 sub-trees to the Gallery filter; refreshed all built-in tables for `DS_B.0.4.41`.
-- Multiplayer 0.1.35: added lockstep support for Update 4 Capture, Hatch, Livestock Grow, and Livestock Release orders; gated `ResearchTaskGenerateRequested` across builds; fixed `WU_OFFER` (1.0x for player prayers), Black Carapace gear, two-handed Spears, Update 4 natural sub-trees (`bgsubs`), and Foreign Expedition save scrubbing; hover-gated tooltips and added incremental parallel builds.
-- Mod loader and bundled mods backend cleanup: eliminated per-frame float boxing in Live building HP 0.1.3, cached unit readers and dirty-checked bar updates in Multi-unit view 0.1.5, cached `Assembly-CSharp` lookup in `dsl_il2cpp.c`, fixed all C compiler warnings (Mac and Windows), extracted shared string/file helpers into `dsl_util`, added `recruit-passives` to auto-update repos, added arm64-only Mac builds and newest-2 build retention.
+- Units Laboratory 0.1.54: the Unit Builder and Test Fights pull live data from the wiki again, with Update 4 growth choices (player prayer vs pre-leveled recruit), natural sub-tree choices per weapon family, Inscription of Mastery weapon freedom, and the 7 new sub-trees in the Build Gallery filter.
+- Multiplayer 0.1.35: added Update 4 ranching and capture orders (Capture, Hatch, Livestock Grow, and Livestock Release), and updated Bring Units and PvP for Update 4 growth rates, Black Carapace gear, two-handed Spears, and natural sub-trees.
+- Live building HP 0.1.3 and Multi-unit view 0.1.5: smoother performance while playing, and Recruit Passives & Icons is now supported by auto-updates.
 
 ### 0.1.39 (2026-12-20)
 
-- Weapon skill slot 0.3.0: restored the original dedicated 5th weapon-skill slot design. All 4 regular quick slots stay free for other skills; equipping a weapon always puts its skill in the dedicated weapon slot (even when all 4 regular slots are full), loading fills any empty weapon slot from the equipped weapon, and saves stay in vanilla 4-slot format. Removed the 0.2.x client-only greyed-icon and "Hide the copy" workaround.
+- Weapon skill slot 0.3.0: restored the dedicated 5th weapon skill slot. All 4 regular skill slots stay free for other skills, equipping a weapon always puts its skill in the weapon slot even when the 4 regular slots are full, loading a world fills an empty weapon slot automatically, and saves still open in the unmodded game.
 
 ### 0.1.38 (2026-12-19)
 
-- Mac: removed Global cooldown fix (`gcd-cdr`) and Sound settings fix (`sound-fix`) from the bundled kit because Update 4 fixes both bugs in the game itself, while keeping Live building HP (`live-hp`).
-- Existing Update 4 worlds whose saved mod list still names Global cooldown fix or Sound settings fix now load cleanly without a missing-mod warning.
-- Bug-fix mods made for older game versions are now hidden from the Mods window's Fixes tab (and not loaded or auto-updated) on newer game versions where the bug is fixed.
+- Mac: removed Global cooldown fix and Sound settings fix from the bundle because Update 4 fixes both in the game itself (Live building HP stays bundled).
+- Update 4 worlds that previously used Global cooldown fix or Sound settings fix now load cleanly without a missing-mod warning.
+- Bug-fix mods for bugs that the game has already fixed are now hidden from the Mods window's Fixes tab and are no longer loaded or auto-updated on newer game versions.
 
 ### 0.1.37 (2026-12-19)
 
-- Mac: adds full support for Update 4 on the main Steam branch (DS_B.0.4.41, Steam build 27498443) alongside DS_B.0.4.38 (build 27316807) and DS_B.0.4.29 (build 25846389).
-- Bundled mods updated for DS_B.0.4.41 on Mac: Hell difficulty 0.1.9 (updated arm64 patches and table delta), Multi-unit view 0.1.4, Global cooldown fix 0.1.9 and Sound settings fix 0.1.3 (continue standing down natively on Update 4 while staying active on DS_B.0.4.29), Weapon skill slot 0.2.2, Locked Slots 0.1.4, Live building HP 0.1.2, and ZET-U Mod Suite 0.1.6.
-- Multiplayer 0.1.34: full Mac support for DS_B.0.4.41 (build 27498443), dynamic map-ping sound lookup across builds, and updated downed-unit detection for the inverted CheckGameOver check in 0.4.41.
-- Units Laboratory 0.1.53: full Mac support for DS_B.0.4.41 (build 27498443) alongside DS_B.0.4.38 and DS_B.0.4.29.
+- Mac: added support for Dungeon Settlers Update 4 on the main Steam branch, alongside the previous game version and the beta.
+- Updated all bundled Mac mods for Update 4: Hell difficulty 0.1.9, Multi-unit view 0.1.4, Weapon skill slot 0.2.2, Locked Slots 0.1.4, Live building HP 0.1.2, ZET-U Mod Suite 0.1.6, Multiplayer 0.1.34, and Units Laboratory 0.1.53.
 
 ### 0.1.36 (2026-12-11)
 
@@ -48,29 +46,26 @@ What changed in each version, newest first. Downloads: the GitHub releases of th
 
 ### 0.1.35 (2026-12-11)
 
-- ZET-U Mod Suite 0.1.5: fixed the Expedition Plan member count header showing `(8/4)` instead of `(8/8)` on Update 4 Beta (`DS_B.0.4.38`), and kept 5-to-8-unit Inventory, Status, and Skill panels clear of Update 4's new Combat Log panel and right-side quest list.
-- Multi-unit view 0.1.3: switched HUD view lookups to the loader's cached view lookup service so selecting multiple units triggers zero scene searches.
+- ZET-U Mod Suite 0.1.5: fixed the Expedition Plan member count showing 8/4 instead of 8/8 on Update 4 Beta, and kept 5-to-8-unit Inventory, Status, and Skill windows clear of the new Combat Log and quest list.
+- Multi-unit view 0.1.3: smoother performance when selecting multiple units.
 
 ### 0.1.34 (2026-12-11)
 
-- Mac: adds support for Update 4 Beta (DS_B.0.4.38, Steam build 27316807) while keeping full support for DS_B.0.4.29 (build 25846389).
-- Mac: the app now automatically switches to Steam's updated game build once both the mod loader and all of your enabled mods support it, while keeping your previous build's copy intact. If Steam updates to a build that is not yet supported, your game stays safely on your pinned copy.
-- Updated the mod loader for Update 4 Beta's save header layout, save flow, and hover card sizes, with dynamic field lookups so both builds run cleanly.
-- Bundled mods updated for Update 4 Beta on Mac: Hell difficulty 0.1.8 (including Abyss trophy rewards), Multi-unit view 0.1.2 (updated status-effect layout), Global cooldown fix 0.1.8 and Sound settings fix 0.1.2 (stand down cleanly on Update 4 Beta where the game now fixes both natively, while remaining active on DS_B.0.4.29), Weapon skill slot 0.2.1, Locked Slots 0.1.3, Live building HP 0.1.1, and ZET-U Mod Suite 0.1.4.
-- Multiplayer 0.1.33: full Mac dual-build support for Update 4 Beta (lockstep, orders, Foreign Expedition hub and PvP maps, UI, and dynamic deterministic math) alongside DS_B.0.4.29.
-- Units Laboratory 0.1.52: full Mac dual-build support for Update 4 Beta (save formats, hover cards, 7 new sub skill trees, and updated unit/card/wiki tables) alongside DS_B.0.4.29.
+- Mac: added support for Dungeon Settlers Update 4 Beta while keeping full support for the previous game version.
+- Mac: the app now switches to Steam's updated game version automatically once the mod loader and your enabled mods support it. If Steam updates to a version that is not supported yet, your game stays safely on your working copy.
+- Updated all bundled Mac mods for Update 4 Beta: Hell difficulty 0.1.8, Multi-unit view 0.1.2, Weapon skill slot 0.2.1, Locked Slots 0.1.3, Live building HP 0.1.1, ZET-U Mod Suite 0.1.4, Multiplayer 0.1.33, and Units Laboratory 0.1.52.
 
 ### 0.1.33 (2026-12-07)
 
-- Crash reports and in-game bug reports now send to `crashrep.dungeonsettlers.wiki` (the old Vercel address had stopped accepting reports). Privacy scrubbing now also strips JSON-escaped Windows user paths and dash-separated MAC addresses.
-- Windows: auto-updates, mod installs, mod pack imports and Hell difficulty now handle Windows user names with accented letters properly. Raised the kit auto-update file limit so larger updates never roll back mid-install.
+- Crash reports and in-game bug reports now go to crashrep.dungeonsettlers.wiki, and privacy cleanup now removes even more local computer details before sending.
+- Windows: auto-updates, mod installs, mod pack imports, and Hell difficulty now work properly for Windows user names with accented letters. Larger updates no longer roll back partway through installing.
 - Long play sessions with more than 64 saves no longer split a normal game world between the normal and modded save folders.
-- Fixed Steam Cloud backup skipping saves after clock changes or uploading a file while the game is still writing it, and blocked unsafe remote file names.
-- Fixed multi-mod update rollbacks so every failed mod is skipped instead of retrying in a loop, and fixed Mod Pack import naming when re-importing an existing group.
-- Mac: BepInEx and MelonLoader installers now upgrade to their newest bundled versions instead of staying pinned on 0.1.0, and a single failed hook no longer blocks later mods from loading.
-- Bundled mods: fixed compatibility checks in Global cooldown fix and Hell difficulty, fixed negative cooldown reduction handling, and reduced memory pinned across scene loads.
-- Multiplayer 0.1.32: synced shared code with Units Laboratory, fixed connection memory leaks and chat truncation, and hardened Windows web requests and router discovery.
-- Units Laboratory 0.1.51: synced the Foreign Expedition ground-loot recovery fix, fixed Windows web requests, and hardened JSON and save handling.
+- Fixed Steam Cloud backup skipping saves after clock changes or uploading a file while the game is still writing it.
+- Fixed multi-mod update rollbacks so failed mods stop retrying in a loop, and fixed Mod Pack import naming when re-importing an existing group.
+- Mac: BepInEx and MelonLoader installers now upgrade to their newest bundled versions, and one mod failing to load no longer stops later mods from loading.
+- Bundled mods: fixed version checks in Global cooldown fix and Hell difficulty, fixed negative cooldown reduction, and used less memory when loading between menus and worlds.
+- Multiplayer 0.1.32: fixed gradual memory growth after closing connections, fixed long chat messages turning blank, and fixed online connections on Windows when server names have accented letters.
+- Units Laboratory 0.1.51: brought over the Foreign Expedition ground-loot fix and fixed online wiki loading on Windows when addresses have accented letters.
 
 ### 0.1.32 (2026-11-02)
 
@@ -412,11 +407,11 @@ Fixes:
 
 ### 0.1.9 (2026-12-19)
 
-- Enabled for Update 4 (`DS_B.0.4.41`, build `27498443`) alongside `27316807` and `25846389`; continues standing down cleanly on Update 4 builds where the game fixes global cooldown natively while staying active on `DS_B.0.4.29`.
+- Updated for Update 4: turns itself off automatically on Update 4 (where the game fixes global cooldown itself) while staying active on older game versions.
 
 ### 0.1.8 (2026-12-11)
 
-- Mac: adds support for Update 4 Beta (DS_B.0.4.38, build 27316807) alongside DS_B.0.4.29 (build 25846389). Because Update 4 Beta fixes global cooldown reduction natively, the mod stands down cleanly on that build so cooldown reduction is never applied twice, while staying active on DS_B.0.4.29.
+- Mac: updated for Update 4 Beta; turns itself off automatically on Update 4 Beta so cooldown reduction is never applied twice, while staying active on older game versions.
 
 ### 0.1.7 (2026-10-25)
 
@@ -448,15 +443,15 @@ Fixes:
 
 ### 0.1.10 (2026-12-21)
 
-- Windows: adds full support for Update 4 (`DS_B.0.4.41`, Steam build `27498443`) alongside `DS_B.0.4.29` (build `25846389`), including all 25 Windows x64 code patches (covering both `AbyssTrophyRewardResolver.TryResolve` and its MSVC-inlined copy in `DropHelper.TryDropAbyssTrophy`), recruit hook RVAs, and the Windows `27498443` table delta.
+- Windows: now works on Dungeon Settlers Update 4 alongside the previous game version, including Abyss trophy rewards on Hell difficulty.
 
 ### 0.1.9 (2026-12-19)
 
-- Mac: adds support for Update 4 on the main Steam branch (`DS_B.0.4.41`, build `27498443`) alongside `27316807` and `25846389`, with updated arm64 code patches and table delta.
+- Mac: now works on Update 4 on the main Steam branch alongside the previous game version and the beta.
 
 ### 0.1.8 (2026-12-11)
 
-- Mac: adds support for Update 4 Beta (DS_B.0.4.38, build 27316807) alongside DS_B.0.4.29 (build 25846389), including updated game patches, Hell table deltas, Abyss trophy reward support, and dynamic recruit lookups.
+- Mac: now works on Update 4 Beta alongside the previous game version, including Abyss trophy rewards on Hell difficulty.
 
 ### 0.1.7 (2026-10-20)
 
@@ -487,20 +482,20 @@ Fixes:
 
 ### 0.1.7 (2026-12-21)
 
-- Windows: fixes the Expedition Plan member count header showing `(8/4)` instead of `(8/8)` on Update 4 (`DS_B.0.4.41`, build `27498443`), where MSVC inlines both `ExpeditionPlanView.SetUnits` and `SubUI_ExpeditionPlanLowerPanel.OnSetUnit`, using a lightweight `DSL_EV_FRAME` (`DSL_EVF_WORLD`) fallback with zero hook collisions.
+- Windows: fixed the Expedition Plan member count showing 8/4 instead of 8/8 on Update 4.
 
 ### 0.1.6 (2026-12-19)
 
-- Enabled and verified for Update 4 (`DS_B.0.4.41`, build `27498443`) alongside `27316807` and `25846389`.
+- Now works on Update 4 alongside the previous game version and the beta.
 
 ### 0.1.5 (2026-12-11)
 
-- Fixed the Expedition Plan member count header showing `(8/4)` instead of `(8/8)` on Update 4 Beta (`DS_B.0.4.38`, arm64).
-- Kept 5-to-8-unit Inventory, Status, and Skill windows clear of Update 4's new Combat Log panel, Filter tab, and right-side quest list.
+- Fixed the Expedition Plan member count showing 8/4 instead of 8/8 on Update 4 Beta.
+- Kept 5-to-8-unit Inventory, Status, and Skill windows clear of Update 4's new Combat Log panel and right-side quest list.
 
 ### 0.1.4 (2026-12-11)
 
-- Mac: verified and enabled for Update 4 Beta (DS_B.0.4.38, build 27316807) alongside DS_B.0.4.29 (build 25846389).
+- Mac: now works on Update 4 Beta alongside the previous game version.
 
 ### 0.1.3 (2026-10-25)
 
@@ -523,11 +518,11 @@ Fixes:
 
 ### 0.1.3 (2026-12-19)
 
-- Enabled for Update 4 (`DS_B.0.4.41`, build `27498443`) alongside `27316807` and `25846389`; continues standing down cleanly on Update 4 builds where the game fixes sound settings natively while staying active on `DS_B.0.4.29`.
+- Updated for Update 4: turns itself off automatically on Update 4 (where the game fixes sound settings itself) while staying active on older game versions.
 
 ### 0.1.2 (2026-12-11)
 
-- Mac: adds support for Update 4 Beta (DS_B.0.4.38, build 27316807) alongside DS_B.0.4.29 (build 25846389). Because Update 4 Beta fixes the volume and mute bug natively, the mod stands down cleanly on that build while remaining active on DS_B.0.4.29.
+- Mac: updated for Update 4 Beta; turns itself off automatically on Update 4 Beta where the game fixes volume and mute settings itself, while staying active on older game versions.
 
 ### 0.1.1 (2026-10-25)
 
@@ -541,19 +536,19 @@ Fixes:
 
 ### 0.1.5 (2026-12-20)
 
-- Cached unit readers and dirty-checked bar updates to cut per-frame overhead when multiple units are selected, and verified on Update 4 (`DS_B.0.4.41`, Mac and Windows).
+- Smoother performance when multiple units are selected, now ready for Update 4 on Mac and Windows.
 
 ### 0.1.4 (2026-12-19)
 
-- Enabled and verified for Update 4 (`DS_B.0.4.41`, build `27498443`) alongside `27316807` and `25846389`.
+- Now works on Update 4 alongside the previous game version and the beta.
 
 ### 0.1.3 (2026-12-11)
 
-- Switched HUD view lookups to the loader's cached view lookup service (`dsl_view_find`), eliminating scene-search bursts when selecting multiple units.
+- Smoother performance when selecting multiple units.
 
 ### 0.1.2 (2026-12-11)
 
-- Mac: adds support for Update 4 Beta (DS_B.0.4.38, build 27316807) alongside DS_B.0.4.29 (build 25846389), reading status-effect and skill-use struct sizes dynamically so unit cards stay safe across game updates.
+- Mac: now works on Update 4 Beta alongside the previous game version.
 
 ### 0.1.1 (2026-10-26)
 
@@ -567,15 +562,15 @@ Fixes:
 
 ### 0.3.0 (2026-12-20)
 
-- Restored the original dedicated 5th weapon-skill slot design so all 4 regular quick slots stay free for other skills; equipping a weapon always puts its skill in the dedicated weapon slot (even when all 4 regular slots are full), loading fills any empty weapon slot from the equipped weapon, and saves stay in vanilla 4-slot format. Verified on Update 4 (`DS_B.0.4.41`, Mac and Windows).
+- Restored the dedicated 5th weapon skill slot on Update 4 (Mac and Windows). All 4 regular skill slots stay free for other skills, equipping a weapon always puts its skill in the weapon slot even when the 4 regular slots are full, loading a world fills an empty weapon slot automatically, and saves still open in the unmodded game.
 
 ### 0.2.2 (2026-12-19)
 
-- Enabled and verified for Update 4 (`DS_B.0.4.41`, build `27498443`) alongside `27316807` and `25846389`.
+- Now works on Update 4 alongside the previous game version and the beta.
 
 ### 0.2.1 (2026-12-11)
 
-- Mac: verified and enabled for Update 4 Beta (DS_B.0.4.38, build 27316807) alongside DS_B.0.4.29 (build 25846389).
+- Mac: now works on Update 4 Beta alongside the previous game version.
 
 ### 0.2.0 (2026-11-02)
 
@@ -597,11 +592,11 @@ Fixes:
 
 ### 0.1.4 (2026-12-19)
 
-- Enabled and verified for Update 4 (`DS_B.0.4.41`, build `27498443`, Mac and Windows) alongside `27316807` and `25846389`.
+- Now works on Update 4 (Mac and Windows) alongside the previous game version and the beta.
 
 ### 0.1.3 (2026-12-11)
 
-- Mac: verified and enabled for Update 4 Beta (DS_B.0.4.38, build 27316807) alongside DS_B.0.4.29 (build 25846389).
+- Mac: now works on Update 4 Beta alongside the previous game version.
 
 ### 0.1.2 (2026-10-25)
 
@@ -617,15 +612,15 @@ Fixes:
 
 ### 0.1.3 (2026-12-20)
 
-- Eliminated per-frame float boxing in durability updates and verified on Update 4 (`DS_B.0.4.41`, Mac and Windows).
+- Smoother performance while watching building durability, now ready for Update 4 on Mac and Windows.
 
 ### 0.1.2 (2026-12-19)
 
-- Enabled and verified for Update 4 (`DS_B.0.4.41`, build `27498443`) alongside `27316807` and `25846389`.
+- Now works on Update 4 alongside the previous game version and the beta.
 
 ### 0.1.1 (2026-12-11)
 
-- Mac: verified and enabled for Update 4 Beta (DS_B.0.4.38, build 27316807) alongside DS_B.0.4.29 (build 25846389).
+- Mac: now works on Update 4 Beta alongside the previous game version.
 
 ### 0.1.0 (2026-10-25)
 
@@ -636,7 +631,7 @@ Fixes:
 
 ### 0.1.2 (2026-12-20)
 
-- Displays recruit passive icons and paired passive cards on the Recruitment screen, verified for Update 4 (`DS_B.0.4.41`, Mac and Windows) alongside `27316807` and `25846389`.
+- Shows each recruit's passive skill trees with custom icons paired above their matching weapon trees on the Recruitment screen. Now works on Update 4 (Mac and Windows).
 
 ## ZET-U Mod Suite for BepInEx (zetu-suite-bepinex)
 
