@@ -74,6 +74,14 @@ fresh 0.1.5 gcd-cdr@0.10.0; d=$(rel $KIT gcd-cdr-v0.1.5 gcd-cdr-0.1.5.zip)      
 r=$(run)
 check "bundle-era 0.10.0 mod: repaired to the newest signed release" '[[ "$r" == *"MOD	gcd-cdr	0.1.5	"*"	$(shasum -a 256 $d/gcd-cdr-0.1.5.zip | cut -d" " -f1)"* ]]'
 
+fresh 0.1.5 weapon-slot@0.3.0; rel $KIT weapon-slot-v0.2.0 weapon-slot-0.2.0.zip >/dev/null   # kit-bundled minor bump: never downgrade to older standalone minor
+r=$(run)
+check "kit-bundled minor bump (0.3.0 vs standalone 0.2.0): never downgraded" '[[ "$r" == *"(none)"* ]] && ! grep -q "weapon-slot-0.2.0.zip " <(cat $OUT/srv/requests.log)'
+
+fresh 0.1.5 weapon-slot@0.2.0; d=$(rel $KIT weapon-slot-v0.3.0 weapon-slot-0.3.0.zip)         # normal minor bump upgrade still works
+r=$(run)
+check "minor bump upgrade (0.2.0 -> 0.3.0): downloaded for install" '[[ "$r" == *"MOD	weapon-slot	0.3.0	"*"	$(shasum -a 256 $d/weapon-slot-0.3.0.zip | cut -d" " -f1)"* ]]'
+
 # Get the host's mods: the exact version the host runs, unsigned = refused, never downloaded
 fresh 0.1.5 gcd-cdr@0.1.6; d=$(rel $KIT gcd-cdr-v0.1.4 gcd-cdr-0.1.4.zip); touch $d/NO_SIG
 print -r -- 'gcd-cdr@0.1.4' > $OUT/host.txt

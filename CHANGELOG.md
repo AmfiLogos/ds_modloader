@@ -4,6 +4,11 @@ What changed in each version, newest first. Downloads: the GitHub releases of th
 
 ## Dungeon Settlers Modded (kit)
 
+### 0.1.41 (2026-12-21)
+
+- Auto-updater fix: narrowed the legacy bundle-era repair rule so bundled minor version bumps (such as Weapon skill slot 0.3.0 when the newest standalone release on GitHub is 0.2.0) are never downgraded back to an older incompatible version. Restores Weapon skill slot 0.3.0 cleanly on Update 4.
+- Units Laboratory 0.1.55: in the in-game Unit Builder's Inscriptions tab, Extra Skill Trees now follow the Rarity, Kind, and Search filters (disappearing cleanly when Legendary, Rare, Attack, or Survival is selected), and a Selected Inscriptions section now stays visible at the top whenever any extra skill tree or inscription is active with one-click removal.
+
 ### 0.1.40 (2026-12-20)
 
 - Units Laboratory 0.1.54: fixed live wiki cache parsing for minified `savegen.js` and content-hashed `data.js` tags so the in-game Unit Builder and Test Fights pull live updates cleanly; added Update 4 Growth Source (Player prayer 1.0x vs Pre-leveled recruit 1.5x) and natural sub-tree per weapon family selectors across all 10 languages; populated `EquipBypassList` for Inscription of Mastery and Fire Battle Mage; added the 7 Update 4 sub-trees to the Gallery filter; refreshed all built-in tables for `DS_B.0.4.41`.

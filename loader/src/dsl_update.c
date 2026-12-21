@@ -258,12 +258,13 @@ static void check_mods(void) {
                     snprintf(top, sizeof top, "%s", v); snprintf(url, sizeof url, "%s", url_); snprintf(an, sizeof an, "%s", n); tr = r;
                 }
             }
-            /* newer: the normal update. Repair: the installed version has no release of its own and is above every valid
-               one (an old bundle-era build the updater of v0.1.7-v0.1.9 installed, multiplayer 0.10.0 ...): back to the
-               newest valid release. Only when the first two numbers differ (0.10.x vs 0.1.x): a release deleted on GitHub
-               must never make the loader go back to an older signed version (signed updates: never lower) */
+            /* newer: the normal update. Repair: ONLY the ancient v0.1.7-v0.1.9 bundle-era builds (0.10.x..0.99.x
+               while real mod releases are 0.1.x): back to the newest valid release. Never downgrade a real minor/major
+               bump bundled in a kit release (e.g. weapon-slot 0.3.0 when the newest standalone release is 0.2.0) or a
+               release deleted on GitHub (signed updates: never lower). */
             long hv[6], tv[6]; vparse(u->have, hv); vparse(top, tv);
-            int newer = top[0] && vcmp(top, u->have) > 0, repair = top[0] && !own && vcmp(u->have, top) > 0 && (hv[0] != tv[0] || hv[1] != tv[1]);
+            int newer = top[0] && vcmp(top, u->have) > 0,
+                repair = top[0] && !own && hv[0] == 0 && hv[1] >= 10 && tv[0] == 0 && tv[1] == 1;
             if (newer || repair) {                               /* only that release's signed manifest is fetched */
                 char tmp[200]; snprintf(tmp, sizeof tmp, "mod_manifest_%s", u->id);
                 JNode *m = manifest_load(tr, repo, u->id, top, tmp);

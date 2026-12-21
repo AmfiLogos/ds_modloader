@@ -2,7 +2,7 @@
 
 What we are working on, what comes next, and where you can help.
 
-Updated: 2026-12-20
+Updated: 2026-12-21
 
 Dungeon Settlers Modded is made of three repos. Each item below is listed once, in the repo that does the work:
 
@@ -28,6 +28,7 @@ Dungeon Settlers Modded is made of three repos. Each item below is listed once, 
 
 ## Done
 
+- **v0.1.41 (2026-12-21).** Fixed the auto-updater silently downgrading kit-bundled minor mod bumps (restoring Weapon skill slot 0.3.0 on Update 4) and bundled Units Laboratory 0.1.55 (Inscriptions tab now filters Extra Skill Trees by rarity/kind/search and shows Selected Inscriptions at the top with one-click removal).
 - **0.1.40 (2026-12-20).** Units Laboratory 0.1.54 (Update 4 Unit Builder options, natural sub-trees, live wiki cache fix, `EquipBypassList`, Gallery sub-trees), Multiplayer 0.1.35 (Update 4 ranching/capture orders, synced Update 4 tables, hover-gated tooltips), Live building HP 0.1.3, Multi-unit view 0.1.5, and mod loader backend cleanup (0 warnings, cached lookups, shared `dsl_util`, faster builds, newest-2 retention).
 
 - **v0.1.39 (2026-12-20).** Weapon skill slot 0.3.0 restored to its original dedicated 5th weapon-skill slot design so all 4 regular quick slots stay free for other skills while saves remain vanilla-compatible.
