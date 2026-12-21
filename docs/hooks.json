@@ -7308,6 +7308,23 @@
   {
    "owner": "mana-weapons",
    "kind": "detour",
+   "method": "Refactor.Tick.DataApply.TickEventApplier$$Apply",
+   "platforms": {
+    "mac-arm64": {
+     "rva": "0xb6358c"
+    },
+    "win-x64": {
+     "rva": "0x8a7a50"
+    }
+   },
+   "active": "always (mod enabled)",
+   "label": "mana-weapons TickEventApplier.Apply",
+   "source": "ds_modloader:loader/modules/mana-weapons/mana_weapons.c",
+   "key": "mana-weapons|mana_weapons.c|h_tick_event_apply|"
+  },
+  {
+   "owner": "mana-weapons",
+   "kind": "detour",
    "method": "Refactor.UnitVisual$$PaintAll",
    "platforms": {
     "mac-arm64": {

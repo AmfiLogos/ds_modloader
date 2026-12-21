@@ -124,6 +124,7 @@ static struct {
     void *unit_entity, *skill_base, *active_skill, *exec_ctx;
     void *skill_data, *item_data, *ds_mgr, *item_sheet, *subtype_ext;
     void *combat_data, *combat_applier, *uv_presenter;
+    void *tick_applier, *combat_beh_data;
     /* optional fallback for non-readable textures */
     void *rt, *graphics;
 } K;
@@ -135,8 +136,9 @@ static struct {
     int32_t unit_guid;
     int32_t skill_data;
     int32_t sdata_is_basic, sdata_req_equip;
-    int32_t ctx_user, ctx_use_item;
+    int32_t ctx_user, ctx_use_item, ctx_publisher;
     int32_t combat_target, combat_state;
+    int32_t cb_behaviour;
     int32_t dsm_item;
     int32_t item_subtype;
 } O;
@@ -1639,28 +1641,28 @@ static void state_dissolve_secondary(UnitManaState *st, int with_particles) {
 
 /* ---- Hooks ---- */
 
-/* 1. ActiveSkill_Base.GenerateExecution(ExecutionBuilder, IInMapDataSupplier, ExecutionContext)
-   Pure C state updates only — zero Unity calls inside the combat tick (T11 + T12 safe). */
-static Obj (*o_gen_exec)(Obj self, Obj builder, Obj inMapData, Obj context, const void *mi);
-static Obj h_gen_exec(Obj self, Obj builder, Obj inMapData, Obj context, const void *mi) {
-    Obj ret = o_gen_exec(self, builder, inMapData, context, mi);
-    if (!ret || !self || !context) return ret;
+/* Shared pure-C skill cast/execution handler (zero Unity calls inside sim/tick hooks, T11 + T12 safe).
+   Called from TickEventApplier.Apply (allow_basic_return=0: conjures immediately on cast commitment
+   before the unit walks into range!) AND ActiveSkill_Base.GenerateExecution (allow_basic_return=1:
+   refreshes timer on execution with zero double burst & handles basic-attack return to real weapon). */
+static void handle_skill_event(Obj skill, Obj context, int allow_basic_return) {
+    if (!skill || !context) return;
 
     /* Ignore consumable item uses (UseItem.OnStart / UseItemToOther.OnStart) */
-    if (AT(context, O.ctx_use_item, Obj) != NULL) return ret;
+    if (AT(context, O.ctx_use_item, Obj) != NULL) return;
 
     Obj user = AT(context, O.ctx_user, Obj);
-    if (!user) return ret;
+    if (!user) return;
     void *ucls = I.object_get_class(user);
-    if (!ucls || !I.class_is_assignable_from(K.unit_entity, ucls)) return ret;
+    if (!ucls || !I.class_is_assignable_from(K.unit_entity, ucls)) return;
 
     Guid16 g;
     memcpy(&g, (const char *)user + O.unit_guid, sizeof g);
     UnitManaState *st = find_unit_by_guid(g);
-    if (!st || !st->in_world || st->carrying) return ret;
+    if (!st || !st->in_world || st->carrying) return;
 
-    Obj sdata = AT(self, O.skill_data, Obj);
-    if (!sdata) return ret;
+    Obj sdata = AT(skill, O.skill_data, Obj);
+    if (!sdata) return;
     uint8_t is_basic = AT(sdata, O.sdata_is_basic, uint8_t);
     Obj req_str = AT(sdata, O.sdata_req_equip, Obj);
 
@@ -1671,21 +1673,21 @@ static Obj h_gen_exec(Obj self, Obj builder, Obj inMapData, Obj context, const v
     }
 
     if (w < 0) {
-        /* No weapon RequiredEquipment: basic attack restores real weapon; utility skills do nothing */
-        if (is_basic && st->prim_weapon >= 0) {
+        /* No weapon RequiredEquipment: basic attack restores real weapon on execution (not on AI queue) */
+        if (allow_basic_return && is_basic && st->prim_weapon >= 0) {
             if (++g_log_returns <= 20) {
                 H->log(ME, "mana-weapons: basic attack -> dissolve %s (restore real weapon, #%u)",
                        W_SPEC[st->prim_weapon].short_label, g_log_returns);
             }
             state_dissolve_primary(st, 1);
         }
-        return ret;
+        return;
     }
 
     if (w == MW_SHIELD) {
         if (st->real_secondary == W_SPEC[MW_SHIELD].subtype) {
             /* Unit already equips a real shield */
-            return ret;
+            return;
         }
         if (!st->sec_active) {
             st->sec_active = 1;
@@ -1698,34 +1700,35 @@ static Obj h_gen_exec(Obj self, Obj builder, Obj inMapData, Obj context, const v
             st->dirty_paint = 1;
             recount_active();
             if (++g_log_conjures <= 25) {
-                H->log(ME, "mana-weapons: conjure Mana Shield (real_prim=%d, dur=%ds, #%u)",
-                       st->real_primary, g_duration_sec, g_log_conjures);
+                H->log(ME, "mana-weapons: conjure Mana Shield (real_prim=%d, dur=%ds, src=%s, #%u)",
+                       st->real_primary, g_duration_sec, allow_basic_return ? "exec" : "cast", g_log_conjures);
             }
         } else {
-            /* Already active: refresh independent timer */
+            /* Already active: refresh independent timer cleanly with zero double burst */
             st->sec_expire = -1.0;
         }
-        return ret;
+        return;
     }
 
     /* Primary weapon skill (0..7) */
     if (st->real_primary == W_SPEC[w].subtype) {
-        /* Skill matches unit's real equipped primary weapon -> return to real weapon */
+        /* Skill matches unit's real equipped primary weapon -> return to real weapon immediately */
         if (st->prim_weapon >= 0) {
             if (++g_log_returns <= 20) {
-                H->log(ME, "mana-weapons: real-weapon skill %s -> dissolve %s (#%u)",
-                       W_SPEC[w].short_label, W_SPEC[st->prim_weapon].short_label, g_log_returns);
+                H->log(ME, "mana-weapons: real-weapon skill %s -> dissolve %s (src=%s, #%u)",
+                       W_SPEC[w].short_label, W_SPEC[st->prim_weapon].short_label,
+                       allow_basic_return ? "exec" : "cast", g_log_returns);
             }
             state_dissolve_primary(st, 1);
         }
-        return ret;
+        return;
     }
 
     /* Off-weapon primary skill */
     if (st->prim_weapon == w) {
-        /* Same mana weapon already active: refresh timer cleanly */
+        /* Same mana weapon already active: refresh timer cleanly with zero double burst */
         st->prim_expire = -1.0;
-        return ret;
+        return;
     }
 
     if (st->prim_weapon >= 0) {
@@ -1733,13 +1736,14 @@ static Obj h_gen_exec(Obj self, Obj builder, Obj inMapData, Obj context, const v
            cancel any active dissolve overlay and play ONLY the blue energy burst for the new weapon */
         int old_w = st->prim_weapon;
         if (++g_log_swaps <= 20) {
-            H->log(ME, "mana-weapons: swap %s -> %s (2H=%d, no bubbles, #%u)",
-                   W_SPEC[old_w].short_label, W_SPEC[w].short_label, W_SPEC[w].is_2h, g_log_swaps);
+            H->log(ME, "mana-weapons: swap %s -> %s (2H=%d, no bubbles, src=%s, #%u)",
+                   W_SPEC[old_w].short_label, W_SPEC[w].short_label, W_SPEC[w].is_2h,
+                   allow_basic_return ? "exec" : "cast", g_log_swaps);
         }
     } else if (++g_log_conjures <= 25) {
-        H->log(ME, "mana-weapons: conjure Mana %s (2H=%d, real_prim=%d, real_sec=%d, dur=%ds, #%u)",
+        H->log(ME, "mana-weapons: conjure Mana %s (2H=%d, real_prim=%d, real_sec=%d, dur=%ds, src=%s, #%u)",
                W_SPEC[w].short_label, W_SPEC[w].is_2h, st->real_primary, st->real_secondary,
-               g_duration_sec, g_log_conjures);
+               g_duration_sec, allow_basic_return ? "exec" : "cast", g_log_conjures);
     }
 
     st->prim_weapon = w;
@@ -1751,6 +1755,15 @@ static Obj h_gen_exec(Obj self, Obj builder, Obj inMapData, Obj context, const v
     fx_queue(&st->fx_prim_mat, w, 0, FX_MAT, MAT_DUR);
     st->dirty_paint = 1;
     recount_active();
+}
+
+/* 1. ActiveSkill_Base.GenerateExecution(ExecutionBuilder, IInMapDataSupplier, ExecutionContext)
+   Pure C state updates only — zero Unity calls inside the combat tick (T11 + T12 safe). */
+static Obj (*o_gen_exec)(Obj self, Obj builder, Obj inMapData, Obj context, const void *mi);
+static Obj h_gen_exec(Obj self, Obj builder, Obj inMapData, Obj context, const void *mi) {
+    Obj ret = o_gen_exec(self, builder, inMapData, context, mi);
+    if (!ret) return ret;
+    handle_skill_event(self, context, 1);
     return ret;
 }
 
@@ -1920,6 +1933,26 @@ static void h_combat_apply(Obj self, Obj data, Obj deriveDatas, const void *mi) 
         state_dissolve_primary(st, 1);
         state_dissolve_secondary(st, 1);
     }
+}
+
+/* 6. TickEventApplier.Apply(IApplyData data, List<IApplyData> deriveDatas)
+   Virtual Slot 4, ICF=1, 2-pointer ABI, clean Mac/Win prologues. Pure C state updates only.
+   Fires immediately after ActiveSkill_Base.CheckForActivate succeeds and BEFORE SetSkillMoveTarget
+   begins walking, so conjured Mana weapons appear the moment the skill is cast (even from afar!). */
+static void (*o_tick_event_apply)(Obj self, Obj data, Obj deriveDatas, const void *mi);
+static void h_tick_event_apply(Obj self, Obj data, Obj deriveDatas, const void *mi) {
+    o_tick_event_apply(self, data, deriveDatas, mi);
+    if (!data) return;
+    if (I.object_get_class(data) != K.combat_beh_data) return;
+
+    Obj ctx = AT(data, O.cb_behaviour, Obj);
+    if (!ctx) return;
+    Obj pub = AT(ctx, O.ctx_publisher, Obj);
+    if (!pub) return;
+    void *pcls = I.object_get_class(pub);
+    if (!pcls || !I.class_is_assignable_from(K.active_skill, pcls)) return;
+
+    handle_skill_event(pub, ctx, 0);
 }
 
 /* ---- Loader event callbacks (API 7: DSL_EV_FRAME / WORLD / SCENE) ---- */
@@ -2144,11 +2177,14 @@ DSL_EXPORT int dsl_plugin_init(const DSLHost *host, DSLPlugin *self) {
     K.combat_data    = dsl_need_class(H, ME, "Refactor", "CombatStateApplyData");
     K.combat_applier = dsl_need_class(H, ME, "Refactor.Tick.DataApply", "CombatStateApplier");
     K.uv_presenter   = dsl_need_class(H, ME, "Refactor.Main", "UnitVisualViewPresenter");
+    K.tick_applier   = dsl_need_class(H, ME, "Refactor.Tick.DataApply", "TickEventApplier");
+    K.combat_beh_data= dsl_need_class(H, ME, "Refactor", "CombatBehaviourApplyData");
     if (!K.object || !K.comp || !K.go || !K.tr || !K.renderer || !K.sr || !K.texture || !K.tex2d
         || !K.sprite || !K.color32 || !K.time_cls || !K.uv || !K.uv_dm || !K.parts_dict
         || !K.bp_str_dict || !K.unit_entity || !K.skill_base || !K.active_skill || !K.exec_ctx
         || !K.skill_data || !K.item_data || !K.ds_mgr || !K.item_sheet || !K.subtype_ext
-        || !K.combat_data || !K.combat_applier || !K.uv_presenter) {
+        || !K.combat_data || !K.combat_applier || !K.uv_presenter || !K.tick_applier
+        || !K.combat_beh_data) {
         return 3;
     }
 
@@ -2168,14 +2204,17 @@ DSL_EXPORT int dsl_plugin_init(const DSLHost *host, DSLPlugin *self) {
     O.sdata_req_equip   = dsl_need_field(H, ME, "Util.Sheet", "SkillTableData", "RequiredEquipment");
     O.ctx_user          = dsl_need_field(H, ME, "Refactor.Combat", "ExecutionContext", "<User>k__BackingField");
     O.ctx_use_item      = dsl_need_field(H, ME, "Refactor.Combat", "ExecutionContext", "<UseItem>k__BackingField");
+    O.ctx_publisher     = dsl_need_field(H, ME, "Refactor.Combat", "ExecutionContext", "<Publisher>k__BackingField");
     O.combat_target     = dsl_need_field(H, ME, "Refactor", "CombatStateApplyData", "<Target>k__BackingField");
     O.combat_state      = dsl_need_field(H, ME, "Refactor", "CombatStateApplyData", "<State>k__BackingField");
+    O.cb_behaviour      = dsl_need_field(H, ME, "Refactor", "CombatBehaviourApplyData", "Behaviour");
     O.dsm_item          = dsl_need_field(H, ME, "Refactor.Util", "DataSheetManager", "_item");
     O.item_subtype      = dsl_need_field(H, ME, "Util.Sheet", "ItemTableData", "ItemSubType");
     if (O.cached_ptr < 0 || O.uv_main_sr < 0 || O.uv_gen_main_spr < 0 || O.uv_body_renderers < 0
         || O.uv_min_off < 0 || O.unit_guid < 0 || O.skill_data < 0 || O.sdata_is_basic < 0
-        || O.sdata_req_equip < 0 || O.ctx_user < 0 || O.ctx_use_item < 0 || O.combat_target < 0
-        || O.combat_state < 0 || O.dsm_item < 0 || O.item_subtype < 0) {
+        || O.sdata_req_equip < 0 || O.ctx_user < 0 || O.ctx_use_item < 0 || O.ctx_publisher < 0
+        || O.combat_target < 0 || O.combat_state < 0 || O.cb_behaviour < 0 || O.dsm_item < 0
+        || O.item_subtype < 0) {
         return 4;
     }
 
@@ -2274,7 +2313,7 @@ DSL_EXPORT int dsl_plugin_init(const DSLHost *host, DSLPlugin *self) {
         if (r2h) W_SPEC[i].is_2h = (*(uint8_t *)I.object_unbox(r2h)) ? 1 : 0;
     }
 
-    /* Install 5 verified cross-platform hooks (all ICF=1, non-inlined, clean Mac/Win prologues) */
+    /* Install 6 verified cross-platform hooks (all pointer-only ABI, ICF=1, non-inlined, clean Mac/Win prologues) */
     int r = H->hook_method(ME, "Refactor.Combat", "ActiveSkill_Base", "GenerateExecution", 3,
                            (void *)h_gen_exec, (void **)&o_gen_exec);
     if (r) { H->log(ME, "mana-weapons: hook ActiveSkill_Base.GenerateExecution failed (%d)", r); return 6; }
@@ -2295,17 +2334,21 @@ DSL_EXPORT int dsl_plugin_init(const DSLHost *host, DSLPlugin *self) {
                        (void *)h_combat_apply, (void **)&o_combat_apply);
     if (r) { H->log(ME, "mana-weapons: hook CombatStateApplier.Apply failed (%d)", r); return 10; }
 
+    r = H->hook_method(ME, "Refactor.Tick.DataApply", "TickEventApplier", "Apply", 2,
+                       (void *)h_tick_event_apply, (void **)&o_tick_event_apply);
+    if (r) { H->log(ME, "mana-weapons: hook TickEventApplier.Apply failed (%d)", r); return 11; }
+
     /* Subscribe to API 7 loader events & local setting change */
     if (dsl_on_event(H, ME, DSL_EV_FRAME, DSL_EVF_WORLD, NULL, on_world_frame, NULL) != 0) {
         H->log(ME, "mana-weapons: dsl_on_event(DSL_EV_FRAME) failed");
-        return 11;
+        return 12;
     }
     dsl_on_event(H, ME, DSL_EV_WORLD_LOADED, 0, NULL, on_world_loaded, NULL);
     dsl_on_event(H, ME, DSL_EV_WORLD_CLOSED, 0, NULL, on_world_closed, NULL);
     dsl_on_event(H, ME, DSL_EV_SCENE, 0, NULL, on_scene_changed, NULL);
     dsl_on_setting_change(H, ME, on_setting_changed, NULL);
 
-    H->log(ME, "mana-weapons ready (5 hooks, duration_sec=%d, Spear2H=%d, build=%s)",
+    H->log(ME, "mana-weapons ready (6 hooks, duration_sec=%d, Spear2H=%d, build=%s)",
            g_duration_sec, W_SPEC[MW_SPEAR].is_2h, H->game_build ? H->game_build : "?");
     return 0;
 }

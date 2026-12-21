@@ -65,4 +65,5 @@ mana-weapons	mana_weapons.c	h_presenter_refresh	-	active: always (mod enabled)
 mana-weapons	mana_weapons.c	h_uv_refresh_equip	-	active: always (mod enabled)
 mana-weapons	mana_weapons.c	h_uv_paint_all	-	active: always (mod enabled)
 mana-weapons	mana_weapons.c	h_combat_apply	-	active: always (mod enabled)
+mana-weapons	mana_weapons.c	h_tick_event_apply	-	active: always (mod enabled)
 loader	dsl_view.c	sg_fn[i]	UnityEngine.*[ts]$$Find[!G]*bject*[esl]	active: test copies only (background-only app, or DSRIG_CTL=1): the SCAN-RULE guard counts each scene search by caller
