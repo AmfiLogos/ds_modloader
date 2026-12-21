@@ -37,7 +37,7 @@ typedef struct { float r, g, b, a; } Color;
 #define FX_PAD_TOP 32             /* generous top headroom so rising bubbles and burst never clip */
 #define MAX_BUBBLES 18            /* max rising evaporation bubbles per dissolve burst */
 #define MAX_UNITS 256
-#define MAT_LOCK_DUR 0.14         /* when baked UnitVisual locks in under peak appear flash */
+#define MAT_LOCK_DUR 0.10         /* when baked UnitVisual locks in under peak appear flash (before 0.20s PlayTween lunges) */
 #define MAT_DUR 0.38              /* materialize-in total energy burst duration (seconds) */
 #define DISS_DUR 0.72             /* dissolve-out duration (seconds; bubble evaporation) */
 #define FX_STEP_SEC 0.016         /* ~60 fps particle texture upload throttle */
@@ -1190,9 +1190,9 @@ static void fx_render_frame(OverlayFx *fx, double now) {
         float ca = fast_cos(seed_ang);
         float sa = fast_sin(seed_ang);
 
-        /* Layer 1 (0.04 .. 0.19s): center-outward weapon flash handing off cleanly over 0.14s PaintAll bake */
-        if (el >= 0.04f && el <= 0.19f) {
-            float wf = (el - 0.04f) / 0.10f;
+        /* Layer 1 (0.03 .. 0.15s): center-outward weapon flash handing off cleanly over 0.10s PaintAll bake */
+        if (el >= 0.03f && el <= 0.15f) {
+            float wf = (el - 0.03f) / 0.07f;
             if (wf > 1.0f) wf = 1.0f;
             float fade = 1.0f;
             if (el > (float)MAT_LOCK_DUR) {
@@ -1692,6 +1692,8 @@ static Obj h_gen_exec(Obj self, Obj builder, Obj inMapData, Obj context, const v
             st->sec_phase = PHASE_MAT_IN;
             st->sec_anim_t0 = -1.0;
             st->sec_expire = -1.0;
+            st->fx_sec_diss.active = 0;
+            st->fx_sec_diss.needs_start = 0;
             fx_queue(&st->fx_sec_mat, MW_SHIELD, 1, FX_MAT, MAT_DUR);
             st->dirty_paint = 1;
             recount_active();
@@ -1727,11 +1729,11 @@ static Obj h_gen_exec(Obj self, Obj builder, Obj inMapData, Obj context, const v
     }
 
     if (st->prim_weapon >= 0) {
-        /* Swap: dissolve old mana weapon while materializing the new one */
+        /* Mana-to-Mana swap: skip rising bubbles (save bubbles for return to normal / timeout / combat end),
+           cancel any active dissolve overlay and play ONLY the blue energy burst for the new weapon */
         int old_w = st->prim_weapon;
-        fx_queue(&st->fx_prim_diss, old_w, 0, FX_DISS, DISS_DUR);
         if (++g_log_swaps <= 20) {
-            H->log(ME, "mana-weapons: swap %s -> %s (2H=%d, #%u)",
+            H->log(ME, "mana-weapons: swap %s -> %s (2H=%d, no bubbles, #%u)",
                    W_SPEC[old_w].short_label, W_SPEC[w].short_label, W_SPEC[w].is_2h, g_log_swaps);
         }
     } else if (++g_log_conjures <= 25) {
@@ -1744,6 +1746,8 @@ static Obj h_gen_exec(Obj self, Obj builder, Obj inMapData, Obj context, const v
     st->prim_phase = PHASE_MAT_IN;
     st->prim_anim_t0 = -1.0;
     st->prim_expire = -1.0;
+    st->fx_prim_diss.active = 0;
+    st->fx_prim_diss.needs_start = 0;
     fx_queue(&st->fx_prim_mat, w, 0, FX_MAT, MAT_DUR);
     st->dirty_paint = 1;
     recount_active();
@@ -1982,6 +1986,9 @@ static void on_world_frame(void *ud, const DSLEvent *ev) {
         if (!st->fx_prim_mat.active && st->fx_prim_mat.mode != FX_NONE) {
             fx_hide(&st->fx_prim_mat);
         }
+        if (!st->fx_prim_diss.active && st->fx_prim_diss.mode != FX_NONE) {
+            fx_hide(&st->fx_prim_diss);
+        }
 
         if (st->sec_active) {
             if (st->sec_anim_t0 < 0.0) st->sec_anim_t0 = now;
@@ -2000,6 +2007,9 @@ static void on_world_frame(void *ud, const DSLEvent *ev) {
         }
         if (!st->fx_sec_mat.active && st->fx_sec_mat.mode != FX_NONE) {
             fx_hide(&st->fx_sec_mat);
+        }
+        if (!st->fx_sec_diss.active && st->fx_sec_diss.mode != FX_NONE) {
+            fx_hide(&st->fx_sec_diss);
         }
 
         /* Re-bake UnitVisual BEFORE starting/updating overlays so _mainRenderer.sprite pivot is current */
