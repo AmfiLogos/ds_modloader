@@ -120,7 +120,14 @@ for i in multiplayer custom-modes; do [[ -d $L/build/mods/$i ]] && cp -R $L/buil
 simple() {   # id src
   local id=$1 src=$2 s built=$L/build/mods/$id/$id.dylib
   for s in $SIDES; do mkdir -p $OUT/$s/$id; done
-  if [[ -f $built && ! $MD/$id/$src -nt $built && ! $L/sdk/dsl_sdk.h -nt $built ]]; then
+  local stale=0 f
+  [[ -f $built ]] || stale=1
+  if (( ! stale )); then
+    for f in $MD/$id/*.{c,h}(N) $L/sdk/dsl_sdk.h; do
+      [[ $f -nt $built ]] && { stale=1; break; }
+    done
+  fi
+  if (( ! stale )); then
     cp $built $OUT/mac/$id/$id.dylib.tmp && mv -f $OUT/mac/$id/$id.dylib.tmp $OUT/mac/$id/$id.dylib
   else
     nice -n 19 clang $CFM -dynamiclib -install_name @rpath/$id.dylib -o $OUT/mac/$id/$id.dylib.tmp $MD/$id/$src
@@ -174,8 +181,13 @@ hell_stock_bundle() {   # os (mac|win) build
 }
 T=$L/build/hell_delta; mkdir -p $T
 H_OS=(win mac); (( MAC_ONLY_ON )) && H_OS=(mac)
+hell_has_plat() {   # os (mac|win) build
+  local pk="mac-arm64"; [[ $1 == win ]] && pk="win-x64"
+  python3 -c 'import json,sys; t=(json.load(open(sys.argv[1])).get("tables") or {}).get(sys.argv[2]) or {}; sys.exit(0 if sys.argv[3] in t else 1)' $MD/hell-difficulty/mod.json "$2" "$pk"
+}
 for b in $HBUILDS; do
   for os in $H_OS; do
+    if ! hell_has_plat $os $b; then echo "Hell: skipping $os build $b (not in hell-difficulty/mod.json tables)"; continue; fi
     f=$(hell_stock_bundle $os $b)
     [[ -n $f && -f $f ]] || { echo "Hell: stock table bundle for $os build $b not found (set HELL_STOCK_${os:u}_${b}): ${f:-<none>}" >&2; exit 1; }
     built_d=$L/build/mods/hell-difficulty/rva/${b}_mac_tables.dsdelta
@@ -203,6 +215,7 @@ if (( ! MAC_ONLY_ON )); then
       mkdir -p $WT.tmp; git -C $MP_REPO archive $SHA | tar -x -C $WT.tmp; mv $WT.tmp $WT
     fi
     [[ -e $WT/win/25846389 ]] || ln -s $MP_REPO/win/25846389 $WT/win/25846389    # game files + dump: local only, never in git
+    [[ -e $WT/win/27498443 || ! -d $MP_REPO/win/27498443 ]] || ln -s $MP_REPO/win/27498443 $WT/win/27498443
   fi
   # Custom Modes from its own pin (cm_pin.txt), not the multiplayer tree's custom/: the ds_custommodes tree replaces
   # $WT/custom (same folder as before: the Windows DLLs keep quickjs' __FILE__ paths, so the bytes do not change)

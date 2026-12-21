@@ -26,7 +26,7 @@ sys.path.insert(0, HERE)
 import hostmods_pair as HP  # noqa: E402  (copies, kits, start/stop, guard, checks)
 from hostmods_pair import lrig, realrig, c, st, wait, flog, fsize, check, log  # noqa: E402
 
-HP.H, HP.G = H, G = 'BCH', 'BCG'
+HP.H, HP.G = H, G = os.environ.get('BC_HOST', 'BCH'), os.environ.get('BC_GUEST', 'BCG')
 A = sys.argv
 DIVE = int(A[A.index('--dive') + 1]) if '--dive' in A else 420
 ONLY_OPEN = '--only-open' in A
@@ -40,7 +40,15 @@ if LANGTYPE:
     lrig.prepare_data = _prep_lang
 MP = os.path.expanduser(os.environ.get('BC_MP', '~/ds_multiplayer'))
 FIX = os.path.expanduser('~/ds_multiplayer/ext/foreign_expedition/fixtures')            # test saves (not in git)
-TPL = os.path.expanduser('~/dungeonsettlersdb/site/assets/saves/base_25846389.json')      # hub / PvP base template
+_src_app = os.environ.get('HM_SRC_APP', '')
+_bfile = os.path.join(os.path.dirname(_src_app), '.build') if _src_app else ''
+_ds_build = os.environ.get('DS_BUILD') or (open(_bfile).read().strip() if _bfile and os.path.exists(_bfile) else '27498443')
+_tpl_cands = [
+    os.path.expanduser(f'~/dungeonsettlersdb/site/assets/saves/base_{_ds_build}.json'),
+    os.path.expanduser('~/dungeonsettlersdb/site/assets/saves/base_27498443.json'),
+    os.path.expanduser('~/dungeonsettlersdb/site/assets/saves/base_25846389.json'),
+]
+TPL = next((p for p in _tpl_cands if os.path.exists(p)), _tpl_cands[0])      # hub / PvP base template
 HP.OUT = OUT = os.path.join(L, 'test_env', 'bringcards', time.strftime('%Y%m%d-%H%M%S')); os.makedirs(OUT, exist_ok=True)
 HP.SHOTS = OUT
 info = HP.info
@@ -56,7 +64,13 @@ def driver_pkg():
                     '-framework', 'CoreFoundation', '-framework', 'CoreGraphics', '-lobjc', '-install_name', f'@rpath/{DRV}.dylib',
                     '-o', os.path.join(d, f'{DRV}.dylib'), os.path.join(MP, 'ext/units13/driver/units_driver.c')], check=True)
     subprocess.run(['codesign', '-f', '-s', '-', os.path.join(d, f'{DRV}.dylib')], capture_output=True)
-    shutil.copy2(os.path.join(MP, 'ext/units13/driver/mod.json'), os.path.join(d, 'mod.json'))
+    _mj = json.load(open(os.path.join(MP, 'ext/units13/driver/mod.json'), encoding='utf-8'))
+    _gb = list(_mj.get('game_builds') or [])
+    for _b in ('27316807', '27498443'):
+        if _b not in _gb:
+            _gb.append(_b)
+    _mj['game_builds'] = _gb
+    json.dump(_mj, open(os.path.join(d, 'mod.json'), 'w', encoding='utf-8'), indent=1)
     zp = os.path.join(OUT, 'pkg', f'{DRV}.zip')
     with zipfile.ZipFile(zp, 'w', zipfile.ZIP_DEFLATED) as zf:
         for f in ('mod.json', f'{DRV}.dylib'):
@@ -448,9 +462,14 @@ def prepare(pk):
         I = lrig.idir(x)
         for sub in ('data/fe', 'data/mp_owners', 'mp.json'):
             HP.park(os.path.join(I, sub))
+        _ver = {'27498443': 'DS_B.0.4.41', '27316807': 'DS_B.0.4.38'}.get(_ds_build, 'DS_B.0.4.29')
+        def _copy_fix(src, dst):
+            d_ = json.load(open(src, encoding='utf-8-sig'))
+            if isinstance(d_.get('CampaignSaveHeader'), dict): d_['CampaignSaveHeader']['Version'] = _ver
+            json.dump(d_, open(dst, 'w', encoding='utf-8'))
         hs = os.path.join(I, 'data', 'Saves', 'home_Elven.json')     # this game version (the kit's autosave is an older one)
-        shutil.copy2(os.path.join(FIX, 'home_Elven.json'), hs); tt = time.time() + 86400; os.utime(hs, (tt, tt))   # newest = row 0
-        gs = os.path.join(OUT, f'game_saves_{x}'); os.makedirs(gs, exist_ok=True); shutil.copy2(os.path.join(FIX, f), os.path.join(gs, f))
+        _copy_fix(os.path.join(FIX, 'home_Elven.json'), hs); tt = time.time() + 86400; os.utime(hs, (tt, tt))   # newest = row 0
+        gs = os.path.join(OUT, f'game_saves_{x}'); os.makedirs(gs, exist_ok=True); _copy_fix(os.path.join(FIX, f), os.path.join(gs, f))
         cache = os.path.join(I, 'data', 'Mods', 'multiplayer', 'wiki', 'saves'); os.makedirs(cache, exist_ok=True)
         shutil.copy2(TPL, os.path.join(cache, os.path.basename(TPL)))
         d = drv_dir(x); os.makedirs(os.path.join(d, 'cap'), exist_ok=True)

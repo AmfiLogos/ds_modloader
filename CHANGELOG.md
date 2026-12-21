@@ -4,6 +4,16 @@ What changed in each version, newest first. Downloads: the GitHub releases of th
 
 ## Dungeon Settlers Modded (kit)
 
+### 0.1.42 (2026-12-21)
+
+- Windows: adds full support for Update 4 on the main Steam branch (`DS_B.0.4.41`, Steam build `27498443`) alongside `DS_B.0.4.29` (build `25846389`), verified live on Windows and in Mac <-> Windows cross-play.
+- Windows: removed Global cooldown fix (`gcd-cdr`) and Sound settings fix (`sound-fix`) from the bundled installer and zip kit (matching Mac, as Update 4 fixes both natively), while keeping all 8 Update 4 mods (`multiplayer`, `custom-modes`, `hell-difficulty`, `zetu-suite`, `live-hp`, `multi-bar`, `weapon-slot`, `locked-slots`).
+- Loader: updated Windows fastboot, view-event fallback for MSVC-inlined Update 4 view containers, and `DASText._text` syncing in `tmp_set` so deferred `DASText.Awake()` never overwrites mod labels.
+- Hell difficulty 0.1.10: adds Windows Update 4 (`27498443`) code patches (including both `AbyssTrophyRewardResolver.TryResolve` and its MSVC-inlined copy in `DropHelper.TryDropAbyssTrophy`) and Windows `27498443` table delta.
+- ZET-U Mod Suite 0.1.7: fixes the Expedition Plan member count header showing `(8/4)` instead of `(8/8)` on Windows Update 4 (where MSVC inlines both `SetUnits` and `OnSetUnit`) via a zero-collision world-frame fallback.
+- Multiplayer 0.1.36: adds full Windows Update 4 (`27498443`) support and cross-play determinism, and fixes Update 4 Load Campaign `DASText.Awake()` wiping the blue Multiplayer tag and corrupting the underlined Remove Tag link on pooled/hidden rows.
+- Units Laboratory 0.1.56: fixes a Windows Update 4 startup crash by resolving `Application.get_version()` lazily after Unity initializes `PlayerSettings` instead of during `dsl_plugin_init`.
+
 ### 0.1.41 (2026-12-21)
 
 - Auto-updater fix: narrowed the legacy bundle-era repair rule so bundled minor version bumps (such as Weapon skill slot 0.3.0 when the newest standalone release on GitHub is 0.2.0) are never downgraded back to an older incompatible version. Restores Weapon skill slot 0.3.0 cleanly on Update 4.
@@ -400,6 +410,10 @@ Fixes:
 
 ## Global cooldown fix (gcd-cdr)
 
+### 0.1.9 (2026-12-19)
+
+- Enabled for Update 4 (`DS_B.0.4.41`, build `27498443`) alongside `27316807` and `25846389`; continues standing down cleanly on Update 4 builds where the game fixes global cooldown natively while staying active on `DS_B.0.4.29`.
+
 ### 0.1.8 (2026-12-11)
 
 - Mac: adds support for Update 4 Beta (DS_B.0.4.38, build 27316807) alongside DS_B.0.4.29 (build 25846389). Because Update 4 Beta fixes global cooldown reduction natively, the mod stands down cleanly on that build so cooldown reduction is never applied twice, while staying active on DS_B.0.4.29.
@@ -432,6 +446,14 @@ Fixes:
 
 ## Hell difficulty (hell-difficulty)
 
+### 0.1.10 (2026-12-21)
+
+- Windows: adds full support for Update 4 (`DS_B.0.4.41`, Steam build `27498443`) alongside `DS_B.0.4.29` (build `25846389`), including all 25 Windows x64 code patches (covering both `AbyssTrophyRewardResolver.TryResolve` and its MSVC-inlined copy in `DropHelper.TryDropAbyssTrophy`), recruit hook RVAs, and the Windows `27498443` table delta.
+
+### 0.1.9 (2026-12-19)
+
+- Mac: adds support for Update 4 on the main Steam branch (`DS_B.0.4.41`, build `27498443`) alongside `27316807` and `25846389`, with updated arm64 code patches and table delta.
+
 ### 0.1.8 (2026-12-11)
 
 - Mac: adds support for Update 4 Beta (DS_B.0.4.38, build 27316807) alongside DS_B.0.4.29 (build 25846389), including updated game patches, Hell table deltas, Abyss trophy reward support, and dynamic recruit lookups.
@@ -463,6 +485,14 @@ Fixes:
 
 ## ZET-U Mod Suite (zetu-suite)
 
+### 0.1.7 (2026-12-21)
+
+- Windows: fixes the Expedition Plan member count header showing `(8/4)` instead of `(8/8)` on Update 4 (`DS_B.0.4.41`, build `27498443`), where MSVC inlines both `ExpeditionPlanView.SetUnits` and `SubUI_ExpeditionPlanLowerPanel.OnSetUnit`, using a lightweight `DSL_EV_FRAME` (`DSL_EVF_WORLD`) fallback with zero hook collisions.
+
+### 0.1.6 (2026-12-19)
+
+- Enabled and verified for Update 4 (`DS_B.0.4.41`, build `27498443`) alongside `27316807` and `25846389`.
+
 ### 0.1.5 (2026-12-11)
 
 - Fixed the Expedition Plan member count header showing `(8/4)` instead of `(8/8)` on Update 4 Beta (`DS_B.0.4.38`, arm64).
@@ -491,6 +521,10 @@ Fixes:
 
 ## Sound settings fix (sound-fix)
 
+### 0.1.3 (2026-12-19)
+
+- Enabled for Update 4 (`DS_B.0.4.41`, build `27498443`) alongside `27316807` and `25846389`; continues standing down cleanly on Update 4 builds where the game fixes sound settings natively while staying active on `DS_B.0.4.29`.
+
 ### 0.1.2 (2026-12-11)
 
 - Mac: adds support for Update 4 Beta (DS_B.0.4.38, build 27316807) alongside DS_B.0.4.29 (build 25846389). Because Update 4 Beta fixes the volume and mute bug natively, the mod stands down cleanly on that build while remaining active on DS_B.0.4.29.
@@ -504,6 +538,14 @@ Fixes:
 - First release: the Volume sliders and Mute buttons of the Sound settings change the sound at once, at the title screen and in a world.
 
 ## Multi-unit view (multi-bar)
+
+### 0.1.5 (2026-12-20)
+
+- Cached unit readers and dirty-checked bar updates to cut per-frame overhead when multiple units are selected, and verified on Update 4 (`DS_B.0.4.41`, Mac and Windows).
+
+### 0.1.4 (2026-12-19)
+
+- Enabled and verified for Update 4 (`DS_B.0.4.41`, build `27498443`) alongside `27316807` and `25846389`.
 
 ### 0.1.3 (2026-12-11)
 
@@ -522,6 +564,14 @@ Fixes:
 - First release: select 2 to 4 of your units and each one gets its own card at the bottom of the screen, with its portrait, name, mood and status bars, behaviour buttons (F/G/H), status effects, item slot and its full skill bar.
 
 ## Weapon skill slot (weapon-slot)
+
+### 0.3.0 (2026-12-20)
+
+- Restored the original dedicated 5th weapon-skill slot design so all 4 regular quick slots stay free for other skills; equipping a weapon always puts its skill in the dedicated weapon slot (even when all 4 regular slots are full), loading fills any empty weapon slot from the equipped weapon, and saves stay in vanilla 4-slot format. Verified on Update 4 (`DS_B.0.4.41`, Mac and Windows).
+
+### 0.2.2 (2026-12-19)
+
+- Enabled and verified for Update 4 (`DS_B.0.4.41`, build `27498443`) alongside `27316807` and `25846389`.
 
 ### 0.2.1 (2026-12-11)
 
@@ -545,6 +595,10 @@ Fixes:
 
 ## Locked Slots (locked-slots)
 
+### 0.1.4 (2026-12-19)
+
+- Enabled and verified for Update 4 (`DS_B.0.4.41`, build `27498443`, Mac and Windows) alongside `27316807` and `25846389`.
+
 ### 0.1.3 (2026-12-11)
 
 - Mac: verified and enabled for Update 4 Beta (DS_B.0.4.38, build 27316807) alongside DS_B.0.4.29 (build 25846389).
@@ -561,6 +615,14 @@ Fixes:
 
 ## Live building HP (live-hp)
 
+### 0.1.3 (2026-12-20)
+
+- Eliminated per-frame float boxing in durability updates and verified on Update 4 (`DS_B.0.4.41`, Mac and Windows).
+
+### 0.1.2 (2026-12-19)
+
+- Enabled and verified for Update 4 (`DS_B.0.4.41`, build `27498443`) alongside `27316807` and `25846389`.
+
 ### 0.1.1 (2026-12-11)
 
 - Mac: verified and enabled for Update 4 Beta (DS_B.0.4.38, build 27316807) alongside DS_B.0.4.29 (build 25846389).
@@ -569,6 +631,12 @@ Fixes:
 
 - First release, a fix: when a building is selected, its durability number and bar in the bottom panel and its rows in the Inspect window follow its real durability when it takes damage or gets repaired, not only the value it had when you selected it.
 - On by default, on the Fixes tab of the Mods window.
+
+## Recruit Passives & Icons (recruit-passives)
+
+### 0.1.2 (2026-12-20)
+
+- Displays recruit passive icons and paired passive cards on the Recruitment screen, verified for Update 4 (`DS_B.0.4.41`, Mac and Windows) alongside `27316807` and `25846389`.
 
 ## ZET-U Mod Suite for BepInEx (zetu-suite-bepinex)
 

@@ -199,8 +199,12 @@ static void *h_deactivate(void *a, void *b, void *c, void *d) {
 }
 /* the return address of the one direct call (E8 rel32) of callee inside the first n bytes of fn; 0 = none or several */
 static uintptr_t call_ret(const void *fn, size_t n, const void *callee) {
+    if (!fn || !callee) return 0;
+    uintptr_t a = (uintptr_t)fn;
+    if (dsl_text_hi && a >= dsl_ga_base && a < dsl_ga_base + dsl_text_hi && a + n > dsl_ga_base + dsl_text_hi)
+        n = (size_t)(dsl_ga_base + dsl_text_hi - a);
     const uint8_t *p = fn; uintptr_t r = 0; int hits = 0;
-    for (size_t i = 0; p && i + 5 <= n; i++) {
+    for (size_t i = 0; i + 5 <= n; i++) {
         if (p[i] != 0xE8) continue;
         int32_t d; memcpy(&d, p + i + 1, 4);
         if ((uintptr_t)(p + i + 5) + (intptr_t)d == (uintptr_t)callee) { r = (uintptr_t)(p + i + 5); hits++; }
@@ -260,8 +264,12 @@ void dsl_events_install(void) {
 #ifdef _WIN32
     void *a_pav = dsl_find_method_address("Refactor.UI", "PopUpViewContainer", "ActivateView", 1);
     void *a_pdv = dsl_find_method_address("Refactor.UI", "PopUpViewContainer", "DeactivateView", 1);
-    ret_act = a_pav && a_act ? call_ret(a_pav, 0x400, a_act) : 0;
-    ret_deact = a_pdv && a_deact ? call_ret(a_pdv, 0x400, a_deact) : 0;
+    void *a_sav = dsl_find_method_address("Refactor.UI", "StaticViewContainer", "ActivateView", 1);
+    if (ok_init && ((a_pav && !call_ret(a_pav, 0x420, a_init)) || (a_sav && !call_ret(a_sav, 0x300, a_init)))) {
+        ok_init = 0; dsl_log("events: UI_Base.InitOnCreateUI inlined in view containers: views created by the records check");
+    }
+    ret_act = a_pav && a_act ? call_ret(a_pav, 0x420, a_act) : 0;
+    ret_deact = a_pdv && a_deact ? call_ret(a_pdv, 0x300, a_deact) : 0;
     if (!ret_act) { ok_act = 0; dsl_log("events: the call of UI_Base.Activate in PopUpViewContainer.ActivateView not found: popups shown by the records check"); }
     if (!ret_deact) { ok_deact = 0; dsl_log("events: the call of UI_Base.Deactivate in PopUpViewContainer.DeactivateView not found: popups hidden by the records check"); }
 #elif defined(__aarch64__)

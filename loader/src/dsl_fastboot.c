@@ -29,6 +29,7 @@ static const struct { const char *build, *plat, *outer; } SITE[] = {          /*
     { "25846389", "win", "66904533c94533c0e9" },
     { "27316807", "mac", "020080d24affff17" },
     { "27498443", "mac", "020080d24affff17" },
+    { "27498443", "win", "66904533c94533c0e9" },
 };
 #define ICALL "UnityEngine.AssetBundle::LoadFromFileAsync_Internal_Injected"
 #ifdef _WIN32

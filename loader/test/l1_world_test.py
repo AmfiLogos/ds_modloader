@@ -16,6 +16,10 @@ os.makedirs(OUT, exist_ok=True); T.OUT = OUT; V.OUT = OUT
 V.UI = os.path.join(OUT, 'ui'); os.makedirs(V.UI, exist_ok=True)
 check, log = T.check, T.log
 MANUAL = 'WorldModsManual'
+DS_BUILD = os.environ.get('DS_BUILD') or (open(os.path.join(T.I, '.build')).read().strip() if os.path.exists(os.path.join(T.I, '.build')) else '25846389')
+TEST_MOD = 'locked-slots' if DS_BUILD in ('27316807', '27498443') else 'gcd-cdr'
+TEST_NAME = 'Locked Slots' if TEST_MOD == 'locked-slots' else 'Global cooldown fix'
+TEST_SHORT = 'Locked Slots' if TEST_MOD == 'locked-slots' else 'Global cooldown'
 
 
 def worlds():
@@ -32,22 +36,22 @@ def main():
     S = {'violations': T.violations, 'checks': T.checks}
     try:
         guid = T.GUID; T.GUID = T.SAVE                       # start_a writes {T.GUID: set}: an old per-save entry
-        a = T.start_a(extra_env={'DSL_UI_TEST': V.UI}); T.GUID = guid
+        a = T.start_a(extra_env={'DSL_UI_TEST': V.UI}, worlds={T.SAVE: f'{TEST_MOD}+multiplayer'}); T.GUID = guid
         T.wait(lambda s: s.get('scene') == 1 and not s.get('busy'), 'A title'); time.sleep(3)
         w = worlds(); S['worlds_after_start'] = w
-        check('per-save entry moved to the world', w.get(guid) == 'gcd-cdr' and T.SAVE not in w, w)
+        check('per-save entry moved to the world', w.get(guid) == TEST_MOD and T.SAVE not in w, w)
         # 2 heading
         r.send(T.X, {'cmd': 'mpm_open_load'}, timeout=20, connect_wait=0)
         check('Load list rows rebuilt', T.wait_log('rows: Load list rebuilt', 20)); time.sleep(1.5)
-        # the row: the world's GAME mods only (gcd-cdr; multiplayer is a launcher feature since v0.1.17, featsplit);
+        # the row: the world's GAME mods only (TEST_MOD; multiplayer is a launcher feature since v0.1.17, featsplit);
         # the card lists the game mods, then the features in their own block
         mark = len(T.dlog()); m, text = V.tip('row:0', '1_row_card')
         b = V.wait_line(r"reg test: tip row:0 body '([^']*)'", mark, 5)
         body = b.group(1).split('|') if b else []
         S['row_text'] = text; S['card_lines'] = body
-        check('row shows the game mod and no launcher feature', bool(text) and 'Global cooldown' in text and '+1' not in text and 'Multiplayer' not in text, text)
+        check('row shows the game mod and no launcher feature', bool(text) and TEST_SHORT in text and '+1' not in text and 'Multiplayer' not in text, text)
         gm = body[:body.index('')] if '' in body else body
-        check('card lists the game mods, then Multiplayer under launcher features', gm == ['Global cooldown fix'] and bool(body) and body[-1] == 'Multiplayer' and any('Launcher features' in x for x in body), body)
+        check('card lists the game mods, then Multiplayer under launcher features', gm == [TEST_NAME] and bool(body) and body[-1] == 'Multiplayer' and any('Launcher features' in x for x in body), body)
         T.request({'cmd': 'change', 'row': 0}); st = {}
         for _ in range(15):
             time.sleep(1); st = V.ui('state')
@@ -57,16 +61,17 @@ def main():
         check('heading names the world, not a save file', hd == ['Mods for Elven Expedition'], hd)
         T.shot('2_world_mods')
         # 3 the world's set
-        V.ui('click', target='mod:gcd-cdr'); V.ui('click', target='apply'); time.sleep(1)
-        check('Save for this world -> world set without gcd-cdr', worlds().get(guid) == 'vanilla', worlds())
+        V.ui('click', target=f'mod:{TEST_MOD}'); V.ui('click', target='apply'); time.sleep(1)
+        check(f'Save for this world -> world set without {TEST_MOD}', worlds().get(guid) == 'vanilla', worlds())
         # gcd-cdr is a fix "On in all worlds" (default): switched off here = this world's own off, which must hold
-        fo = json.load(open(os.path.join(T.MODS, 'worlds.json'))).get('fix_off', {})
-        check("the fix switched off is this world's own off", fo.get(guid) == 'gcd-cdr', fo)
+        if TEST_MOD == 'gcd-cdr':
+            fo = json.load(open(os.path.join(T.MODS, 'worlds.json'))).get('fix_off', {})
+            check("the fix switched off is this world's own off", fo.get(guid) == 'gcd-cdr', fo)
         V.ui('close'); time.sleep(1)
-        T.clear_flags(); t_req = time.time(); T.request({'cmd': 'apply', 'ids': ['multiplayer', 'gcd-cdr']})
+        T.clear_flags(); t_req = time.time(); T.request({'cmd': 'apply', 'ids': ['multiplayer', TEST_MOD]})
         dt, b = T.wait_swap(a, t_req, 1)
         T.wait(lambda s: s.get('scene') == 1 and not s.get('busy'), 'B title', 60); time.sleep(2)
-        check('B runs gcd-cdr', 'reg: running gameplay set gcd-cdr' in T.dlog())
+        check(f'B runs {TEST_MOD}', f'reg: running gameplay set {TEST_MOD}' in T.dlog())
         check("the world's set survives the Apply", worlds().get(guid) == 'vanilla', worlds())
         # 4 autosave with the world's set, then a manual save of that world
         mark = len(T.dlog()); r.send(T.X, {'cmd': 'load_save', 'name': T.SAVE}, timeout=20, connect_wait=0)

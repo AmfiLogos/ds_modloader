@@ -28,7 +28,13 @@ check, log = T.check, T.log
 I, X = S.I, S.X
 GSAVES, MSAVES, ELVEN, MOON, SEED = S.GSAVES, S.MSAVES, S.ELVEN, S.MOON, S.SEED
 ELVEN_GUID, MOON_GUID = S.GUID, '41e9c1bb-8790-492c-bdc1-0f4dcad22179'
-TPL_SRC = os.path.expanduser('~/dungeonsettlersdb/site/assets/saves/base_25846389.json')   # public (the wiki's base save)
+_ds_build = os.environ.get('DS_BUILD') or (open(os.path.join(I, '.build')).read().strip() if os.path.exists(os.path.join(I, '.build')) else '25846389')
+_tpl_cands = [
+    os.path.expanduser(f'~/dungeonsettlersdb/site/assets/saves/base_{_ds_build}.json'),
+    os.path.expanduser('~/dungeonsettlersdb/site/assets/saves/base_27498443.json'),
+    os.path.expanduser('~/dungeonsettlersdb/site/assets/saves/base_25846389.json'),
+]
+TPL_SRC = next((p for p in _tpl_cands if os.path.exists(p)), _tpl_cands[0])   # public (the wiki's base save)
 TPL_GUID = '491bc260-98aa-4cd1-b63f-82da78369aaf'
 TPL_NEW, TPL_OLD = 'Template__AutoSave_491bc26098aa4cd1b63f82da78369aaf_0', 'Template older'
 SLOT_GUID = '5107aa11-0000-4c1e-9a7e-000000000001'                   # the base save as another world: gcd-cdr + weapon-slot

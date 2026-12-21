@@ -36,8 +36,8 @@ def _soft_nice(n):                                         # preexec_fn: never f
 rp = lrig.rigports                                              # each run's own TCP port + the EXTRA PLAYER guard (rigports.py)
 
 lrig.INST = os.path.join(L, 'test_env', 'instances')
-H, G = 'NRH', 'NRG'
-X_ID = 'gcd-cdr'
+H, G = os.environ.get('HM_HOST', 'NRH'), os.environ.get('HM_GUEST', 'NRG')
+X_ID = os.environ.get('HM_X_ID', 'locked-slots')
 STAGE = '-20000,-20000'
 SAVE = os.path.join(lrig.SEED_DATA, 'Saves', 'MoonlightBrigade__AutoSave_41e9c1bb8790492cbdc10f4dcad22179_0.json')
 B = dict(MULTIPLAYER=1, JOIN_ADDR=14, CONNECT=15)                  # src/mpmenu.h enum mpm_button

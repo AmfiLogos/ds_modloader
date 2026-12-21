@@ -408,7 +408,7 @@ static int grow_portraits(ZObj sel) {
     return 0;
 }
 
-static uintptr_t s_sel_h;                                       /* the count text of the region step (gc handle) */
+static uintptr_t s_sel_h, s_sel_go_h;                           /* the count text of the region step (gc handle) + its GameObject */
 typedef void (*plan_init_fn)(ZObj, ZObj, ZObj, ZObj, ZObj, ZObj, ZObj, ZObj, ZObj, const void *);
 static plan_init_fn o_plan_init;                                /* Init(8 Actions): the view's callbacks */
 static void my_plan_init(ZObj view, ZObj a, ZObj b, ZObj c, ZObj d, ZObj e, ZObj f, ZObj g, ZObj h, const void *mi) {
@@ -420,39 +420,51 @@ static void my_plan_init(ZObj view, ZObj a, ZObj b, ZObj c, ZObj d, ZObj e, ZObj
     void (*hf)(uintptr_t) = H->il2cpp_fn("il2cpp_gchandle_free");
     if (s_sel_h && hf) hf(s_sel_h);
     s_sel_h = tx && hn ? hn(tx, 0) : 0;
+    zh_set(&s_sel_go_h, tx ? z_go(tx) : NULL);
     o_plan_init(view, a, b, c, d, e, f, g, h, mi);
 }
 
 /* "(n/4)" -> "(n/N)" in the count text of the region step. Build 25846389 inlines ExpeditionPlanView.SetUnits into its
-   callers while keeping SubUI_ExpeditionPlanLowerPanel.OnSetUnit out-of-line; build 27316807 inlines OnSetUnit into
-   SetUnits while keeping SetUnits out-of-line. Hooking both with a re-entrancy guard handles every build cleanly. */
-static void fix_count_text(void) {
+   callers while keeping SubUI_ExpeditionPlanLowerPanel.OnSetUnit out-of-line; Mac 27316807+ inlines OnSetUnit into
+   SetUnits while keeping SetUnits out-of-line; Windows 27498443 MSVC inlines BOTH into ExpeditionPlanPresenter (whose
+   methods are already hooked by multiplayer via unnamed hook_rva, so chaining by hook_method is refused on Windows).
+   Keep SetUnits + OnSetUnit for immediate rewrite whenever either is not inlined; when neither has fired (s_direct_ok
+   == 0), a cheap DSL_EV_FRAME (DSL_EVF_WORLD) callback checks the active count text and rewrites "/4)" -> "/N)". */
+static int fix_count_text(int from_frame) {
     ZObj (*hget)(uintptr_t) = H->il2cpp_fn("il2cpp_gchandle_get_target");
     ZObj tx = s_sel_h && hget ? hget(s_sel_h) : NULL;
-    if (!z_isa(tx, zk_tmp)) { static int nt; if (nt++ < 3) H->log(ME, "count text: not found (handle %d)", s_sel_h != 0); return; }
+    if (!z_isa(tx, zk_tmp)) { static int nt; if (!from_frame && nt++ < 3) H->log(ME, "count text: not found (handle %d)", s_sel_h != 0); return 0; }
     void *g = ZI.object_get_virtual_method(tx, zm_tmp_get), *st = ZI.object_get_virtual_method(tx, zm_tmp_set);
     ZObj s = ZCALL(g, ZObj, ZObj)(tx, g);
     int32_t n = s ? ZAT(s, 0x10, int32_t) : 0;
-    if (n < 3 || n > 500) return;
+    if (n < 3 || n > 500) return 0;
     uint16_t buf[512]; memcpy(buf, (char *)s + 0x14, (size_t)n * 2);
     for (int32_t i = n - 3; i >= 0; i--)
         if (buf[i] == '/' && buf[i + 1] == '0' + party_stock && buf[i + 2] == ')') {
+            int32_t j = i; int count = 0;
+            while (j > 0 && buf[j - 1] >= '0' && buf[j - 1] <= '9') j--;
+            for (int32_t k = j; k < i; k++) count = count * 10 + (int)(buf[k] - '0');
             buf[i + 1] = (uint16_t)('0' + s_max_units);
             ZCALL(st, void, ZObj, ZObj)(tx, ZI.string_new_utf16(buf, n), st);
             char a[96]; int k = 0;
-            for (int32_t j = 0; j < n && k < 95; j++) a[k++] = buf[j] < 0x80 ? (char)buf[j] : '?';
+            for (int32_t m = 0; m < n && k < 95; m++) a[k++] = buf[m] < 0x80 ? (char)buf[m] : '?';
             a[k] = 0;
             static int said; if (said++ < 40) H->log(ME, "count text now '%s'", a);
-            return;
+            if (from_frame && j < i) {
+                static int sel_said; if (sel_said++ < 40) H->log(ME, "expedition: %d selected", count);
+            }
+            return 1;
         }
-    static int miss; if (miss++ < 3) H->log(ME, "count text: no \"/%d)\" in it (%d chars)", party_stock, n);
+    static int miss; if (!from_frame && miss++ < 3) H->log(ME, "count text: no \"/%d)\" in it (%d chars)", party_stock, n);
+    return 0;
 }
-static int s_in_setunits;
+static int s_in_setunits, s_direct_ok;
 static void (*o_on_set_unit)(ZObj, int32_t, const void *);
 static void my_on_set_unit(ZObj lower, int32_t count, const void *mi) {
     o_on_set_unit(lower, count, mi);
     if (!s_in_setunits) {
-        fix_count_text();
+        s_direct_ok = 1;
+        fix_count_text(0);
         static int said; if (said++ < 40) H->log(ME, "expedition: %d selected", count);
     }
 }
@@ -461,9 +473,18 @@ static void my_plan_setunits(ZObj view, ZObj units, const void *mi) {
     s_in_setunits++;
     o_plan_setunits(view, units, mi);
     s_in_setunits--;
-    fix_count_text();
+    s_direct_ok = 1;
+    fix_count_text(0);
     int count = list_count(units);
     static int said; if (said++ < 40) H->log(ME, "expedition: %d selected", count);
+}
+static int z_go_active_inh(ZObj go);
+static void on_world_frame(void *ud, const DSLEvent *ev) {
+    (void)ud; (void)ev;
+    if (s_direct_ok || !s_sel_h) return;
+    ZObj g = zh_get(s_sel_go_h);
+    if (!g || !z_go_active_inh(g)) return;
+    fix_count_text(1);
 }
 /* ------------------------------------------------------------------------------------------------ result screen */
 /* SetPlayerData(List<UnitEntity> units, List<int> transferList, List<UnitEntity> deadUnits, List<string> missingKeys) */
@@ -850,6 +871,7 @@ static int zetu_ui_init(void) {
         || hook_named(ui, "SubUI_ExpeditionPlanLowerPanel", "OnSetUnit", 1, (void *)my_on_set_unit, (void **)&o_on_set_unit)
         || hook_named(ui, "DungeonResultView", "SetPlayerData", 4, (void *)my_result_set, (void **)&o_result_set))
         return 23;
+    dsl_on_event(H, ME, DSL_EV_FRAME, DSL_EVF_WORLD, NULL, on_world_frame, NULL);
     H->log(ME, "expedition UI: %d unit panels, portraits and result portraits; count text /%d; unit windows %d panels", s_max_units, s_max_units, s_max_units);
     return 0;
 }

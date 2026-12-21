@@ -34,7 +34,13 @@ opt = lambda k, d=None: a[a.index(k) + 1] if k in a else d
 X = opt('--copy', 'NVE'); I = r.idir(X)
 LOADER = os.path.dirname(HERE)
 DSLOAD = os.path.abspath(os.path.expanduser(opt('--dsload', os.path.join(LOADER, 'build', 'dsload.dylib'))))
-BASE = os.path.expanduser('~/dungeonsettlersdb/site/assets/saves/base_25846389.json')   # public (the wiki's base save)
+DS_BUILD = os.environ.get('DS_BUILD') or (open(os.path.join(I, '.build')).read().strip() if os.path.exists(os.path.join(I, '.build')) else '25846389')
+_base_cands = [
+    os.path.expanduser(f'~/dungeonsettlersdb/site/assets/saves/base_{DS_BUILD}.json'),
+    os.path.expanduser('~/dungeonsettlersdb/site/assets/saves/base_27498443.json'),
+    os.path.expanduser('~/dungeonsettlersdb/site/assets/saves/base_25846389.json'),
+]
+BASE = next((p for p in _base_cands if os.path.exists(p)), _base_cands[0])   # public (the wiki's base save)
 FAKE_SRC = os.path.join(HERE, 'cloud', 'fake_steam_api.c')
 DRV_SRC = os.path.join(HERE, 'scanrate', 'scan_drv.c')
 PROBE_SRC = os.path.join(HERE, 'mods_src', 'ev-probe')
@@ -95,7 +101,7 @@ class Drv:
 def world_save(path, guid, stem, clan):
     w = json.load(open(BASE)); h, cl = w['CampaignSaveHeader'], w['ClanSaveData']
     h['CampaignGuid'] = cl['CampaignGuid'] = guid
-    h['SaveName'] = stem; h['ClanName'] = cl['ClanName'] = clan; h['Version'] = 'DS_B.0.4.29'
+    h['SaveName'] = stem; h['ClanName'] = cl['ClanName'] = clan; h['Version'] = {'27498443': 'DS_B.0.4.41', '27316807': 'DS_B.0.4.38'}.get(DS_BUILD, 'DS_B.0.4.29')
     css = w.get('CampaignSettingSaveData', {}).get('CampaignStartSettingSaveData')
     if css is not None:
         css['CampaignName'] = clan; css['LockConsecrationNoticeAcknowledged'] = True; css.setdefault('LockConsecrationEnabled', False)
@@ -114,7 +120,10 @@ def parse(text, mode, guid=None):
     sub = [l for l in L if 'EVPROBE subscribed' in l]
     chk('probe subscribed, duplicate refused', sub and 'subscribed ok; duplicate refused' in sub[-1], sub[-1].strip() if sub else 'no line')
     hk = [l for l in L if 'events: view hooks:' in l or 'DSL_EV_NOHOOK=1' in l]
-    if mode in ('hooks', 'slow'): chk('view hooks all on', hk and 'created on, shown on, hidden on, scene clear on / on' in hk[-1], hk[-1].strip() if hk else 'no line')
+    if mode in ('hooks', 'slow'):
+        inlined = any('inlined in' in l for l in L)
+        want = 'scene clear on / on' if inlined else 'created on, shown on, hidden on, scene clear on / on'
+        chk('view hooks all on' if not inlined else 'view hooks on (records fallback for inlined UI_Base)', hk and want in hk[-1], hk[-1].strip() if hk else 'no line')
     else: chk('no view hooks (records mode)', hk and 'DSL_EV_NOHOOK=1' in hk[-1], hk[-1].strip() if hk else 'no line')
     sc = [(int(m.group(1)), int(m.group(2))) for l in L for m in [re.search(r'EVPROBE scene (-?\d+) -> (-?\d+)', l)] if m]
     chk('scene events: the title, then a world', any(s == 1 for _, s in sc) and any(s == 2 for _, s in sc), str(sc))

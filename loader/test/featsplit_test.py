@@ -21,6 +21,9 @@ os.makedirs(OUT, exist_ok=True); T.OUT = OUT; V.OUT = OUT
 V.UI = os.path.join(OUT, 'ui'); os.makedirs(V.UI, exist_ok=True)
 check, log = T.check, T.log
 FEAT = {'multiplayer', 'custom-modes'}
+DS_BUILD = os.environ.get('DS_BUILD') or (open(os.path.join(T.I, '.build')).read().strip() if os.path.exists(os.path.join(T.I, '.build')) else '25846389')
+TEST_MOD = 'locked-slots' if DS_BUILD in ('27316807', '27498443') else 'gcd-cdr'
+TEST_LABEL = 'Locked Slots' if TEST_MOD == 'locked-slots' else 'Global cooldown'
 LANGTYPE = os.environ.get('LANGTYPE')                    # the game's LanguageType (3 de, 4 ru)
 LANGCODE = {'3': 'de', '4': 'ru', '1': 'ko', '2': 'fr', '5': 'zh-Hans', '6': 'zh-Hant', '7': 'ja', '8': 'es', '9': 'pt-BR'}.get(LANGTYPE or '', 'en')
 if LANGTYPE:
@@ -71,7 +74,7 @@ def one_run(n, enabled, key, S):
         check('Launcher mods tab = Multiplayer + Units Laboratory only', set(feat) == FEAT, feat)
         T.shot('1b_launcher_tab')
         if not LANGTYPE:
-            check('stored key lost custom-modes at start', worlds().get(T.GUID) == 'gcd-cdr', worlds())
+            check('stored key lost custom-modes at start', worlds().get(T.GUID) == TEST_MOD, worlds())
             V.ui('click', target='mod:custom-modes'); time.sleep(0.5)
             V.ui('click', target='tab-mods:game'); time.sleep(1); st = V.ui('state'); c = ctl(st)
             check('Game tab: no launcher row, the pending change is listed', not (set(mods_of(st)) & FEAT)
@@ -101,16 +104,16 @@ def one_run(n, enabled, key, S):
         b = V.wait_line(r"reg test: tip row:0 body '([^']*)'", mark, 5)
         body = b.group(1) if b else ''
         S['run2_row'], S['run2_card'] = text, body
-        check('row line names only the game mod', text and 'Global cooldown' in text and 'Multiplayer' not in text and 'Laboratory' not in text and '+' not in text.split('Global cooldown')[-1], text)
+        check('row line names only the game mod', text and TEST_LABEL in text and 'Multiplayer' not in text and 'Laboratory' not in text and '+' not in text.split(TEST_LABEL)[-1], text)
         check('card: features in their own block', 'Launcher features' in body and 'Multiplayer' in body and 'Units Laboratory' in body
-              and body.index('Global cooldown') < body.index('Launcher features'), body)
+              and body.index(TEST_LABEL) < body.index('Launcher features'), body)
         T.request({'cmd': 'change', 'row': 0}); st = {}
         for _ in range(15):
             time.sleep(1); st = V.ui('state')
             if st.get('open'): break
         names = [c['name'] for c in st.get('controls', [])]
         S['run2_world_controls'] = names
-        check("world's Mods tab: no launcher mod, no tabs", 'mod:gcd-cdr' in names and not any(x[4:] in FEAT for x in names if x.startswith('mod:'))
+        check("world's Mods tab: no launcher mod, no tabs", f'mod:{TEST_MOD}' in names and not any(x[4:] in FEAT for x in names if x.startswith('mod:'))
               and not any(x.startswith('tab-mods:') for x in names), names)
         T.shot('2_world_mods')
         V.ui('close'); time.sleep(1)
@@ -134,8 +137,8 @@ def main():
     g = threading.Thread(target=T.guard, daemon=True); g.start()
     S = {'violations': T.violations, 'checks': T.checks}
     try:
-        one_run(1, ('multiplayer', 'gcd-cdr'), 'custom-modes+gcd-cdr', S)
-        if not LANGTYPE: one_run(2, ('multiplayer', 'custom-modes', 'gcd-cdr'), 'gcd-cdr', S)
+        one_run(1, ('multiplayer', TEST_MOD), f'custom-modes+{TEST_MOD}', S)
+        if not LANGTYPE: one_run(2, ('multiplayer', 'custom-modes', TEST_MOD), TEST_MOD, S)
     except Exception as e:
         check('run finished', False, repr(e))
     finally:

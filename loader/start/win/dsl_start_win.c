@@ -25,14 +25,15 @@
 #include <string.h>
 #include "dsl_u8_names_win.h"                     /* last: paths and environment are UTF-8 (wide Windows calls) */
 
-/* GameAssembly.dll builds this loader knows: PE TimeDateStamp + SizeOfImage -> Steam build */
-static const struct { uint32_t ts, size; const char *build; } WIN_BUILDS[] = {
-    { 0x6AC9E3E7u, 0x5951000u, "25846389" },
+/* GameAssembly.dll builds this loader knows: PE TimeDateStamp + SizeOfImage -> Steam build + per-build Windows RVAs */
+typedef struct { uint32_t ts, size; const char *build; uint32_t pdp, str_new, store_start; } WinBuild;
+static const WinBuild WIN_BUILDS[] = {
+    /* 25846389 (DS_B.0.4.29): Application.get_persistentDataPath, il2cpp_string_new, StoreRuntimeHandler.Start */
+    { 0x6AC9E3E7u, 0x5951000u, "25846389", 0x38E9DD0u, 0x49E320u, 0xA3F240u },
+    /* 27498443 (DS_B.0.4.41): Application.get_persistentDataPath, il2cpp_string_new, StoreRuntimeHandler.Start */
+    { 0x6B23C3F7u, 0x5C4E000u, "27498443", 0x3B23670u, 0x4C0390u, 0xB30750u },
 };
-/* Windows RVAs of build 25846389 (win/win_map.tsv in ds_multiplayer) */
-#define W_PERSISTENT_PATH 0x38E9DD0       /* UnityEngine.Application$$get_persistentDataPath */
-#define W_STRING_NEW      0x49E320        /* il2cpp_string_new (export) */
-#define W_STORE_START     0xA3F240        /* Refactor.Main.StoreRuntimeHandler$$Start (Steam gate; test builds only) */
+static const WinBuild *cur_build;
 
 static char data_dir[3300];                 /* UTF-8 */
 static HMODULE self_mod;
@@ -76,8 +77,12 @@ static const char *ga_build(HMODULE ga, uint64_t *text_lo, uint64_t *text_hi, ui
     }
     *image_end = nt->OptionalHeader.SizeOfImage;
     snprintf(id, idn, "PE stamp %08X size %08X", (unsigned)nt->FileHeader.TimeDateStamp, (unsigned)nt->OptionalHeader.SizeOfImage);
+    cur_build = NULL;
     for (size_t i = 0; i < sizeof WIN_BUILDS / sizeof WIN_BUILDS[0]; i++)
-        if (WIN_BUILDS[i].ts == nt->FileHeader.TimeDateStamp && WIN_BUILDS[i].size == nt->OptionalHeader.SizeOfImage) return WIN_BUILDS[i].build;
+        if (WIN_BUILDS[i].ts == nt->FileHeader.TimeDateStamp && WIN_BUILDS[i].size == nt->OptionalHeader.SizeOfImage) {
+            cur_build = &WIN_BUILDS[i];
+            return WIN_BUILDS[i].build;
+        }
     return NULL;
 }
 
@@ -85,8 +90,8 @@ static const char *ga_build(HMODULE ga, uint64_t *text_lo, uint64_t *text_hi, ui
 typedef void *Obj;
 static Obj (*o_pdp)(void *);
 static Obj my_pdp(void *mi) {
-    (void)mi; (void)o_pdp;
-    return ((Obj (*)(const char *))(dsl_ga_base + W_STRING_NEW))(data_dir);
+    if (!cur_build || !cur_build->str_new) return o_pdp(mi);
+    return ((Obj (*)(const char *))(dsl_ga_base + cur_build->str_new))(data_dir);
 }
 
 /* dsl_core_prereq: the save folder, before any module hook. <DSRIG_DIR>/data is always a folder of its own (owner
@@ -104,7 +109,7 @@ static int save_folder(char *why, size_t n) {
     for (char *p = data_dir; *p; p++) if (*p == '\\') *p = '/';
     int test = getenv("DSL_TEST_REDIRECT_FAIL") && *getenv("DSL_TEST_REDIRECT_FAIL") == '1';
     if (test) dsl_log("DSL_TEST_REDIRECT_FAIL=1: save folder hook not tried");
-    if (!test && wn && !dsl_hook(DSL_OWNER_LOADER, (void *)(dsl_ga_base + W_PERSISTENT_PATH), (void *)my_pdp, (void **)&o_pdp, "Application.get_persistentDataPath")) {
+    if (!test && wn && cur_build && cur_build->pdp && !dsl_hook(DSL_OWNER_LOADER, (void *)(dsl_ga_base + cur_build->pdp), (void *)my_pdp, (void **)&o_pdp, "Application.get_persistentDataPath")) {
         dsl_log("save folder: %s", data_dir);
         return 0;
     }
@@ -125,8 +130,8 @@ static int my_store_start(Obj self, Obj on_signal, void *mi) {
 }
 static void steam_check(void) {
     const char *st = getenv("DSL_STEAM");
-    if (!st || *st != '1')
-        dsl_hook(DSL_OWNER_LOADER, (void *)(dsl_ga_base + W_STORE_START), (void *)my_store_start, (void **)&o_store_start, "StoreRuntimeHandler.Start (Steam check off, DSL_TEST_NOSTEAM)");
+    if ((!st || *st != '1') && cur_build && cur_build->store_start)
+        dsl_hook(DSL_OWNER_LOADER, (void *)(dsl_ga_base + cur_build->store_start), (void *)my_store_start, (void **)&o_store_start, "StoreRuntimeHandler.Start (Steam check off, DSL_TEST_NOSTEAM)");
 }
 #else
 static void steam_check(void) {}                    /* release: the game's own Steam check, never changed */
@@ -181,7 +186,7 @@ static void start(HMODULE ga) {
 }
 
 /* ---- arming: a jump at the entry of il2cpp_init and il2cpp_init_utf16 to gate_*; memory writes only, safe under the
-   loader lock. In build 25846389 both functions are longer than the 14 bytes written. */
+   loader lock. In builds 25846389 and 27498443 both functions are longer than the 14 bytes written. */
 #define GATE_N 14
 static HMODULE ga_mod;
 static uint8_t *gate_site[2], gate_old[2][GATE_N];

@@ -1,0 +1,6 @@
+# Hell difficulty, GameAssembly.dll x64 build 27498443 (DS_B.0.4.41): functions used by the module (staff strip).
+# From ~/ds_multiplayer/win/27498443/dump/script.json; return = call ParseItems (0xb6d7a5, E8 rel32) + 5.
+# patch table: 27498443_win_patches.tsv
+RecruitHelper.DetermineInitialEquipments	0xb6d700
+RecruitHelper.ParseItems	0xb703d0
+DetermineInitialEquipments.ParseItems_return	0xb6d7aa

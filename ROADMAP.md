@@ -28,6 +28,7 @@ Dungeon Settlers Modded is made of three repos. Each item below is listed once, 
 
 ## Done
 
+- **v0.1.42 (2026-12-21).** Full Windows support for Update 4 (`DS_B.0.4.41`, Steam build `27498443`) alongside `DS_B.0.4.29` (`25846389`), verified live on Windows and Mac <-> Windows cross-play: updated Windows loader, fastboot, event fallback, and 8-mod Update 4 installer/zip kit; Hell difficulty 0.1.10 (Windows Update 4 code patches and table delta); ZET-U Mod Suite 0.1.7 (Windows Update 4 Expedition Plan `(8/8)` count header fix without hook collisions); Multiplayer 0.1.36 (Windows Update 4 port + Load Campaign `DASText` Multiplayer tag / Remove Tag fix); Units Laboratory 0.1.56 (fixed Windows Update 4 startup crash via lazy game-version lookup); loader `DASText._text` sync.
 - **v0.1.41 (2026-12-21).** Fixed the auto-updater silently downgrading kit-bundled minor mod bumps (restoring Weapon skill slot 0.3.0 on Update 4) and bundled Units Laboratory 0.1.55 (Inscriptions tab now filters Extra Skill Trees by rarity/kind/search and shows Selected Inscriptions at the top with one-click removal).
 - **0.1.40 (2026-12-20).** Units Laboratory 0.1.54 (Update 4 Unit Builder options, natural sub-trees, live wiki cache fix, `EquipBypassList`, Gallery sub-trees), Multiplayer 0.1.35 (Update 4 ranching/capture orders, synced Update 4 tables, hover-gated tooltips), Live building HP 0.1.3, Multi-unit view 0.1.5, and mod loader backend cleanup (0 warnings, cached lookups, shared `dsl_util`, faster builds, newest-2 retention).
 

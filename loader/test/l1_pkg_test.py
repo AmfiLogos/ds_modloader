@@ -17,6 +17,9 @@ V.UI = os.path.join(OUT, 'ui'); os.makedirs(V.UI, exist_ok=True)
 check, log = T.check, T.log
 UM = os.path.join(T.I, 'usermods')
 APPMODS = os.path.join(T.I, 'DungeonSettlers.app', 'Contents', 'Resources', 'mods')
+DS_BUILD = os.environ.get('DS_BUILD') or (open(os.path.join(T.I, '.build')).read().strip() if os.path.exists(os.path.join(T.I, '.build')) else '25846389')
+TEST_MOD = 'locked-slots' if DS_BUILD in ('27316807', '27498443') else 'gcd-cdr'
+TEST_TAB = 'tab-mods:game' if TEST_MOD == 'locked-slots' else 'tab-mods:fixes'
 
 
 def park(p):
@@ -36,18 +39,18 @@ def main():
     for p in T.game_pids(): raise SystemExit(f'copy S already running: {p}')
     os.makedirs(T.SDIR, exist_ok=True)
     V.install()
-    park(os.path.join(APPMODS, 'gcd-cdr')); park(UM); os.makedirs(UM)
-    ver = json.load(open(os.path.join(V.BUILD, 'mods', 'gcd-cdr', 'mod.json')))['version']
-    zp = os.environ.get('PKG_ZIP', os.path.expanduser(f'~/ds_launcher/loader/build/packages/gcd-cdr-{ver}.zip'))   # the real package
+    park(os.path.join(APPMODS, TEST_MOD)); park(UM); os.makedirs(UM)
+    ver = json.load(open(os.path.join(V.BUILD, 'mods', TEST_MOD, 'mod.json')))['version']
+    zp = os.environ.get('PKG_ZIP', os.path.expanduser(f'~/ds_launcher/loader/build/packages/{TEST_MOD}-{ver}.zip'))   # the real package
     if not os.path.exists(zp):
-        zp = os.path.join(OUT, f'gcd-cdr-{ver}.zip')
-        subprocess.run(['/usr/bin/ditto', '-c', '-k', '--keepParent', os.path.join(V.BUILD, 'mods', 'gcd-cdr'), zp], check=True)
+        zp = os.path.join(OUT, f'{TEST_MOD}-{ver}.zip')
+        subprocess.run(['/usr/bin/ditto', '-c', '-k', '--keepParent', os.path.join(V.BUILD, 'mods', TEST_MOD), zp], check=True)
     g = threading.Thread(target=T.guard, daemon=True); g.start()
     S = {'violations': T.violations, 'checks': T.checks}
     try:
         a = T.start_a(extra_env={'DSL_UI_TEST': V.UI, 'DSML_USER_MODS_DIR': UM})
         T.wait(lambda s: s.get('scene') == 1 and not s.get('busy'), 'A title'); time.sleep(3)
-        check('gcd-cdr not installed at start', bool(re.search(r'reg: running gameplay set (vanilla|hell-difficulty) ', T.dlog())) and not os.path.exists(os.path.join(APPMODS, 'gcd-cdr')))
+        check(f'{TEST_MOD} not installed at start', bool(re.search(r'reg: running gameplay set (vanilla|hell-difficulty) ', T.dlog())) and not os.path.exists(os.path.join(APPMODS, TEST_MOD)))
         shutil.copy2(zp, os.path.join(UM, os.path.basename(zp)))       # the player drops the zip while the game runs
         V.ui('open'); st = {}
         for _ in range(15):
@@ -55,9 +58,9 @@ def main():
             if st.get('open'): break
         S['note_open'] = control(st, 'status')
         check('note: 1 new mod, turn it on + Apply', control(st, 'status') and 'Found 1 new mod' in control(st, 'status')['text'], control(st, 'status'))
-        V.ui('click', target='tab-mods:fixes'); time.sleep(1); st = state()   # gcd-cdr is a fix: its own tab (owner 2026-10-24)
-        check('Mods window lists the new mod', control(st, 'mod:gcd-cdr') is not None and control(st, 'mod:gcd-cdr')['on'] == 0, [c['name'] for c in st.get('controls', [])])
-        check('zip installed (.installed, loader copy with marker)', os.path.exists(os.path.join(UM, '.installed', os.path.basename(zp))) and os.path.exists(os.path.join(APPMODS, 'gcd-cdr', '.player_mod')))
+        V.ui('click', target=TEST_TAB); time.sleep(1); st = state()
+        check('Mods window lists the new mod', control(st, f'mod:{TEST_MOD}') is not None and control(st, f'mod:{TEST_MOD}')['on'] == 0, [c['name'] for c in st.get('controls', [])])
+        check('zip installed (.installed, loader copy with marker)', os.path.exists(os.path.join(UM, '.installed', os.path.basename(zp))) and os.path.exists(os.path.join(APPMODS, TEST_MOD, '.player_mod')))
         T.shot('2_new_mod')
         open(os.path.join(UM, 'not-a-mod.zip'), 'wb').write(b'this is not a zip')
         V.ui('click', target='mods-refresh'); time.sleep(1.5); st = state()
@@ -65,13 +68,13 @@ def main():
         check('Refresh: bad zip -> .failed with one line', os.path.exists(os.path.join(UM, '.failed', 'not-a-mod.zip')) and 'not-a-mod.zip is not a mod' in (control(st, 'status') or {}).get('text', ''), control(st, 'status'))
         T.shot('3_refresh_failed')
         T.clear_flags()
-        V.ui('click', target='mod:gcd-cdr'); time.sleep(0.5)
+        V.ui('click', target=f'mod:{TEST_MOD}'); time.sleep(0.5)
         t_req = time.time(); V.ui('click', target='apply')
         dt, b = T.wait_swap(a, t_req, 1)
         S['apply_seconds'] = round(dt, 2)
         T.wait(lambda s: s.get('scene') == 1 and not s.get('busy'), 'B title', 60); time.sleep(2)
         L = T.dlog()
-        check('after Apply the new game runs gcd-cdr', 'reg: running gameplay set gcd-cdr' in L and 'gcd-cdr' in json.load(open(os.path.join(T.MODS, 'active.json'))).get('enabled', []))
+        check(f'after Apply the new game runs {TEST_MOD}', f'reg: running gameplay set {TEST_MOD}' in L and TEST_MOD in json.load(open(os.path.join(T.MODS, 'active.json'))).get('enabled', []))
     except Exception as e:
         check('run finished', False, repr(e))
     finally:

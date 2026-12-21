@@ -1,7 +1,7 @@
 Dungeon Settlers Modded - Windows
 =================================
 
-A mod loader for Dungeon Settlers (Steam build 25846389). It plays a copy of the game with mods.
+A mod loader for Dungeon Settlers (Steam build 27498443). It plays a copy of the game with mods.
 Steam's game, your normal saves and your settings do not change. The modded game uses a copy of your saves.
 
 

@@ -51,11 +51,11 @@ def _soft_nice(n):                                         # preexec_fn: never f
 rp = lrig.rigports                                              # each run's own TCP port + the EXTRA PLAYER guard (rigports.py)
 
 lrig.INST = os.path.join(L, 'test_env', 'instances')          # our own copies, not the shared ones
-H, G = 'HMH', 'HMG'
-X_ID, Y_ID = 'gcd-cdr', 'hell-difficulty'
+H, G = os.environ.get('HM_HOST', 'HMH'), os.environ.get('HM_GUEST', 'HMG')
+X_ID, Y_ID = os.environ.get('HM_X_ID', 'locked-slots'), 'hell-difficulty'
 REPO = 'AmfiLogos/ds_modloader'                                 # MOD_REPOS (dsl_update.c) of both
 OFFICIAL = {'multiplayer': 'AmfiLogos/ds_multiplayer', 'custom-modes': 'AmfiLogos/ds_custommodes',
-            'gcd-cdr': REPO, 'hell-difficulty': REPO}
+            'gcd-cdr': REPO, 'hell-difficulty': REPO, 'locked-slots': REPO, 'weapon-slot': REPO}
 STAGE = '-20000,-20000'
 SAVE = os.path.join(lrig.SEED_DATA, 'Saves', 'MoonlightBrigade__AutoSave_41e9c1bb8790492cbdc10f4dcad22179_0.json')
 B = dict(MULTIPLAYER=1, JOIN_ADDR=14, CONNECT=15)
@@ -420,7 +420,7 @@ def run(port, api, rel, pk):
     info['box_line'] = box
     gtxt = flog(G, 'rig.log', rpos)
     refusal = [l for l in gtxt.splitlines() if 'modset refusal' in l or 'REJ_MODSET' in l]
-    check('guest refused (MODSET), the box shows the host mods', bool(refusal) and (X_ID in box or 'Global cooldown' in box), f'refusal {refusal[-1:]}; box {box}')
+    check('guest refused (MODSET), the box shows the host mods', bool(refusal) and (X_ID in box or x_name in box or 'Global cooldown' in box), f'refusal {refusal[-1:]}; box {box}')
     boxtext = box.split('[button')[0]
     check(f'the box names the missing mod by its display name ("{x_name}"), never by its id', x_name in boxtext and not re.search(r'(?<![\w/-])%s(?![\w/-])' % re.escape(X_ID), boxtext), box)
 

@@ -5,14 +5,14 @@
 #   kit/                             the friend kit: install.bat, uninstall.bat, README.txt, files/ (+ mods/ when given)
 # Mods (built in their own repos) are put into kit/files/mods/<id>/ by MODS="<dir> <dir> ..." (each a module folder
 # with mod.json and its .dll), e.g. MODS=~/ds_multiplayer/win/build/mods/multiplayer.
-# DSMP_ROOT: a ds_multiplayer checkout (MinHook in win/third_party, the game's baselib.dll in win/25846389).
+# DSMP_ROOT: a ds_multiplayer checkout (MinHook in win/third_party, the game's baselib.dll in win/27498443).
 # DSL_TEST_NOSTEAM=1: a TEST build into loader/build/win_test (never shipped): the starter's DSMODDED_NO_STEAM=1 and the
 # proxy's DSL_STEAM=0 turn the game's Steam check off (Wine, the VM's no-Steam runs). A release build (loader/build/win)
 # fails when any binary of its kit has such a path (steam_gate.py; owner 2026-10-18: "require Steam, like Mac").
 set -e; cd "${0:A:h}"; W="$PWD"; L="${W:h:h}"
 B=~/tools/llvm-mingw/bin; TC=$B/x86_64-w64-mingw32-clang
 D=${DSMP_ROOT:-~/ds_multiplayer}; MH=$D/win/third_party/minhook
-GAME=${DSL_WIN_GAME:-~/ds_multiplayer/win/25846389}             # read-only copies of the Windows game files
+GAME=${DSL_WIN_GAME:-~/ds_multiplayer/win/27498443}             # read-only copies of the Windows game files
 O=$L/build/win; NS=(); [[ ${DSL_TEST_NOSTEAM:-} == 1 ]] && { O=$L/build/win_test; NS=(-DDSL_TEST_NOSTEAM); echo "TEST build (DSL_TEST_NOSTEAM): $O, never ship it"; }
 OBJ=$O/obj; mkdir -p $OBJ $O/old
 olds=($OBJ/*.o(N)); (( ${#olds} )) && mv -f $olds $O/old/
@@ -65,8 +65,8 @@ mkdir -p $K/licenses; cp $L/../licenses/LICENSE.txt $L/../licenses/THIRD_PARTY_N
 cp $O/baselib.dll "$O/Dungeon Settlers Modded.exe" $K/files/
 # the texts staged above (files\lang): install.bat puts them next to the loader, ROOT\game\lang (the starter reads them too)
 mkdir -p $K/files/lang; cp $LS/* $K/files/lang/
-print 25846389 > $K/files/BUILD.txt      # first line only: install.bat and the 0.1.13 starters read it
-print 25846389 > $K/files/BUILDS.txt     # every game build this kit runs on, one a line (the update install, dsl_update_win.c)
+print 27498443 > $K/files/BUILD.txt      # first line only: install.bat and the 0.1.13 starters read it
+printf '27498443\n25846389\n' > $K/files/BUILDS.txt     # every game build this kit runs on, one a line (the update install, dsl_update_win.c)
 print ${DSM_RELEASE:-$(head -1 $L/../RELEASE)} > $K/files/RELEASE     # the kit release (auto-update compares it)
 stat -f %z $GAME/GameAssembly.dll > $K/files/GASIZE.txt
 for m in ${=MODS}; do cp -R $m $K/files/mods/; done

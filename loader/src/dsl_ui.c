@@ -67,6 +67,7 @@ static struct {
     int32_t (*class_value_size)(void *, uint32_t *);
     bool (*method_is_generic)(void *);
     void (*il_free)(void *);
+    void (*gc_wbarrier_set_field)(Obj, void **, Obj);
 } I;
 
 /* ------------------------------------------------------------------ classes, methods, fields (by name) */
@@ -101,7 +102,7 @@ static void *m_sl_setmin, *m_sl_setmax, *m_sl_whole, *m_sl_get, *m_sl_set;      
 static int32_t f_gov_general = -1, f_gs_cam = -1, f_ss_slider = -1, f_ss_value = -1, f_ss_toggle = -1, f_ss_toggletext = -1;                             /* LayoutRebuilder.ForceRebuildLayoutImmediate, CanvasUpdateRegistry.PerformUpdate */
 
 static int32_t f_tb_label = -1, f_tv_btn[7], f_tv_credit = -1, f_nv_text = -1, f_nv_tok = -1, f_nv_tcancel = -1,
-               f_das_usekey = -1, f_etc_title = -1, f_etc_sublayout = -1, f_etc_desc = -1, f_etc_flavor = -1, f_tb_canhold = -1, f_tb_align = -1,
+               f_das_usekey = -1, f_das_text = -1, f_etc_title = -1, f_etc_sublayout = -1, f_etc_desc = -1, f_etc_flavor = -1, f_tb_canhold = -1, f_tb_align = -1,
                f_ctx_hidehold = -1, f_uif_prefabs = -1, f_slv_field = -1, f_cs_field = -1, f_asset_mat = -1,
                f_das_style = -1, f_das_fmat = -1;
 static int32_t ctx_size;
@@ -242,8 +243,12 @@ static Obj tmp_get(Obj t) { if (!isa(t, K.TMP_Text)) return NULL; void *m = vmi(
 static void fit_text(Obj t, const char *s);
 static void tmp_set(Obj t, const char *s) {
     if (!isa(t, K.TMP_Text)) return;
-    if (f_das_usekey >= 0 && isa(t, K.DASText)) AT(t, f_das_usekey, bool) = false;   /* DASText: keep our raw text (no text key) */
-    void *m = vmi(t, m_tmp_set); CALL(m, void, Obj, Obj)(t, str(s), m);
+    Obj u = str(s);
+    if (isa(t, K.DASText)) {
+        if (f_das_usekey >= 0) AT(t, f_das_usekey, bool) = false;   /* DASText: keep our raw text (no text key) */
+        if (f_das_text >= 0 && I.gc_wbarrier_set_field) I.gc_wbarrier_set_field(t, (void **)((char *)t + f_das_text), u);
+    }
+    void *m = vmi(t, m_tmp_set); CALL(m, void, Obj, Obj)(t, u, m);
     fit_text(t, s);
 }
 
@@ -3428,6 +3433,7 @@ void dsl_ui_install(void) {
     X(type_get_name, "il2cpp_type_get_name"); X(class_get_parent, "il2cpp_class_get_parent");
     X(object_get_virtual_method, "il2cpp_object_get_virtual_method"); X(class_value_size, "il2cpp_class_value_size");
     X(method_is_generic, "il2cpp_method_is_generic"); X(il_free, "il2cpp_free");
+    X(gc_wbarrier_set_field, "il2cpp_gc_wbarrier_set_field");
 #undef X
     if (!I.string_new || !I.gchandle_new || !I.gchandle_get_target || !I.gchandle_free || !I.object_get_class || !I.class_is_assignable_from
         || !I.class_get_type || !I.type_get_object || !I.object_new || !I.array_new || !I.class_get_methods || !I.method_get_name
@@ -3539,7 +3545,7 @@ void dsl_ui_install(void) {
     { static const char *const nm[7] = { "_continueButton", "_newGameButton", "_loadCampaignButton", "_settingButton", "_creditButton", "_reportBugButton", "_quitButton" };
       for (int i = 0; i < 7; i++) f_tv_btn[i] = fld(K.TitleMenuView, nm[i]); f_tv_credit = f_tv_btn[4]; }
     f_nv_text = fld(K.Notice, "_noticeText"); f_nv_tok = fld(K.Notice, "_txtConfirm"); f_nv_tcancel = fld(K.Notice, "_txtCancle");
-    f_das_usekey = fld(K.DASText, "_useTextKey"); f_das_style = fld(K.DASText, "_fontStyle"); f_das_fmat = fld(K.DASText, "_fontMaterial");
+    f_das_usekey = fld(K.DASText, "_useTextKey"); f_das_text = fld(K.DASText, "_text"); f_das_style = fld(K.DASText, "_fontStyle"); f_das_fmat = fld(K.DASText, "_fontMaterial");
     f_etc_title = fld(K.TooltipETC, "_titleText"); f_etc_sublayout = fld(K.TooltipETC, "_subtitleLayout");
     f_etc_desc = fld(K.TooltipETC, "_desText"); f_etc_flavor = fld(K.TooltipETC, "_flavorText"); f_tb_canhold = fld(kTB, "_canShowHoldLayout"); f_tb_align = fld(kTB, "_alignmentRoutine");
     { int32_t o = fld(K.TipCtx, "<HideHoldLayout>k__BackingField"); f_ctx_hidehold = o >= 0x10 ? o - 0x10 : -1;   /* value type: minus the object header */
