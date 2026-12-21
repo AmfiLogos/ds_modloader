@@ -32,11 +32,14 @@ typedef struct { float r, g, b, a; } Color;
 #define AT(o, off, T) (*(T *)((char *)(o) + (off)))
 #define AHDR 0x20                 /* il2cpp array header: klass, monitor, bounds, max_length */
 #define UNIT_PPU 16.0f
-#define FX_PAD 12                 /* pixel margin around weapon canvas for drifting particles */
+#define FX_PAD_X 12               /* horizontal pixel margin around weapon canvas */
+#define FX_PAD_BOT 10             /* bottom pixel margin around weapon canvas */
+#define FX_PAD_TOP 32             /* generous top headroom so rising bubbles never clip */
+#define MAX_BUBBLES 18            /* max rising evaporation bubbles per dissolve burst */
 #define MAX_UNITS 256
-#define MAT_DUR 0.16              /* materialize-in duration (seconds) */
-#define DISS_DUR 0.45             /* dissolve-out duration (seconds) */
-#define FX_STEP_SEC 0.032         /* ~30 fps particle texture upload throttle */
+#define MAT_DUR 0.26              /* materialize-in duration (seconds; reverse burst) */
+#define DISS_DUR 0.72             /* dissolve-out duration (seconds; bubble evaporation) */
+#define FX_STEP_SEC 0.016         /* ~60 fps particle texture upload throttle */
 
 /* ---- 9 weapon/shield archetypes ---- */
 enum {
@@ -74,9 +77,9 @@ static WeaponSpec W_SPEC[MW_COUNT] = {
     { "Equipment_Shield",      "ITEM_ArcronShield",                  "Shield",      304, 1, 304, 0 },
 };
 
-/* 6-stop Mana Stone crystalline blue ramp (#1a263b -> #35374d -> #206990 -> #398ab7 -> #66d3e6 -> #b6fbff) */
+/* 6-stop Mana Stone crystalline blue ramp (#1d2b44 -> #35374d -> #206990 -> #398ab7 -> #66d3e6 -> #b6fbff) */
 static const uint8_t MANA_RAMP[6][3] = {
-    { 0x1a, 0x26, 0x3b },
+    { 0x1d, 0x2b, 0x44 },
     { 0x35, 0x37, 0x4d },
     { 0x20, 0x69, 0x90 },
     { 0x39, 0x8a, 0xb7 },
@@ -189,16 +192,30 @@ static ManaWeaponAsset g_assets[MW_COUNT];
 enum { FX_NONE = 0, FX_MAT = 1, FX_DISS = 2 };
 
 typedef struct {
+    float x0, y0;                 /* spawn pixel inside weapon silhouette */
+    float delay;                  /* staggered birth delay (s) */
+    float life;                   /* bubble lifetime (s) */
+    float rise_spd;               /* buoyant upward velocity (px/s, always positive) */
+    float sway_amp;               /* gentle horizontal sine-wave wobble amplitude (px) */
+    float sway_freq;              /* horizontal wobble angular frequency (rad/s) */
+    float sway_phase;             /* initial wobble phase (rad) */
+    uint8_t size_cls;             /* 2 = 3x3 hollow, 1 = 2x2 small, 0 = 1x1 micro-mote */
+} ManaBubble;
+
+typedef struct {
     int active;
     int mode;                     /* FX_MAT or FX_DISS */
     int weapon_idx;               /* 0..8 */
-    int is_secondary;             /* 0 = primary (+1), 1 = secondary (-1) */
+    int is_secondary;             /* 0 = primary (+1/+2), 1 = secondary (-1) */
     int needs_start;              /* 1 = start/position on next frame */
     double t0;                    /* < 0 means stamp now on first frame */
     double dur;
     double last_upload;
     uint32_t seed;
     int cw, ch;
+    int bubbles_init;
+    int n_bubbles;
+    ManaBubble bubbles[MAX_BUBBLES];
     uintptr_t h_go;               /* weak GC handle */
     uintptr_t h_tr;               /* weak GC handle */
     uintptr_t h_sr;               /* weak GC handle */
@@ -649,7 +666,7 @@ static int build_mana_weapon_asset(int idx) {
         return 0;
     }
 
-    /* Pass 1: compute luminance range & opaque pixel count */
+    /* Pass 1: find darkest outline luminance & interior luminance range strictly above outline */
     const float *src_c = (const float *)((const char *)col_arr + AHDR);
     int npix = rw * rh;
     int min_l = 255, max_l = 0, n_op = 0;
@@ -672,8 +689,24 @@ static int build_mana_weapon_asset(int idx) {
         A->state = -1;
         return 0;
     }
-    int span = max_l - min_l;
-    if (span < 32) span = 32;
+    int int_min = 255, int_max = 0;
+    for (int i = 0; i < npix; i++) {
+        if (src_c[i * 4 + 3] < 0.5f) continue;
+        int rr = (int)(src_c[i * 4 + 0] * 255.0f + 0.5f);
+        int gg = (int)(src_c[i * 4 + 1] * 255.0f + 0.5f);
+        int bb = (int)(src_c[i * 4 + 2] * 255.0f + 0.5f);
+        if (rr < 0) rr = 0; else if (rr > 255) rr = 255;
+        if (gg < 0) gg = 0; else if (gg > 255) gg = 255;
+        if (bb < 0) bb = 0; else if (bb > 255) bb = 255;
+        int lum = (77 * rr + 150 * gg + 29 * bb) >> 8;
+        if (lum > min_l + 4) {
+            if (lum < int_min) int_min = lum;
+            if (lum > int_max) int_max = lum;
+        }
+    }
+    if (int_min > int_max) { int_min = min_l; int_max = max_l; }
+    int span = int_max - int_min;
+    if (span < 24) span = 24;
 
     /* Create managed Color32[] for new readable Texture2D + compact CPU opaque pixel table */
     Obj dst_arr = I.array_new(K.color32, (uintptr_t)npix);
@@ -704,18 +737,18 @@ static int build_mana_weapon_asset(int idx) {
             if (gg < 0) gg = 0; else if (gg > 255) gg = 255;
             if (bb < 0) bb = 0; else if (bb > 255) bb = 255;
             int lum = (77 * rr + 150 * gg + 29 * bb) >> 8;
-            float t = (float)(lum - min_l) / (float)span;
-            if (t < 0.0f) t = 0.0f;
-            if (t > 1.0f) t = 1.0f;
-            /* Keep dark outlines crisp (#1a263b..#35374d) and interior vibrant Mana Stone blue (#206990..#b6fbff) */
-            float ramp_t;
-            if (t < 0.14f) {
-                ramp_t = (t / 0.14f) * 0.20f;
-            } else {
-                ramp_t = 0.28f + ((t - 0.14f) / 0.86f) * 0.72f;
-            }
             uint8_t mr, mg, mb;
-            mana_ramp_sample(ramp_t, &mr, &mg, &mb);
+            if (lum <= min_l + 4) {
+                /* Crisp 1px pixel-art border outline -> dark Mana Stone navy (#1d2b44) */
+                mr = MANA_RAMP[0][0]; mg = MANA_RAMP[0][1]; mb = MANA_RAMP[0][2];
+            } else {
+                /* Perceptual lift over interior range -> vibrant Mana Stone stops 2..5 (#206990..#b6fbff) */
+                float t = (float)(lum - int_min) / (float)span;
+                if (t < 0.0f) t = 0.0f;
+                if (t > 1.0f) t = 1.0f;
+                float u = 0.35f * t + 0.65f * sqrtf(t);
+                mana_ramp_sample(0.40f + 0.60f * u, &mr, &mg, &mb);
+            }
             dst[i * 4 + 0] = mr;
             dst[i * 4 + 1] = mg;
             dst[i * 4 + 2] = mb;
@@ -923,9 +956,9 @@ static int fx_ensure_objects(OverlayFx *fx, Obj main_sr, int cw, int ch, float p
         void *a_ap[2] = { &u_mip, &no_read };
         invoke(M.tex2d_apply2, tex, a_ap);
 
-        /* Pivot at pixel (FX_PAD, FX_PAD) = weapon pixel (0, 0) for exact 16-PPU alignment */
+        /* Pivot at pixel (FX_PAD_X, FX_PAD_BOT) = weapon pixel (0, 0) for exact 16-PPU alignment */
         Rect rc = { 0.0f, 0.0f, (float)cw, (float)ch };
-        V2 pv = { (float)FX_PAD / (float)cw, (float)FX_PAD / (float)ch };
+        V2 pv = { (float)FX_PAD_X / (float)cw, (float)FX_PAD_BOT / (float)ch };
         float use_ppu = ppu > 0.0f ? ppu : UNIT_PPU;
         void *a_cr[4] = { tex, &rc, &pv, &use_ppu };
         spr = invoke(M.spr_create, NULL, a_cr);
@@ -951,11 +984,12 @@ static void fx_sync_transform_and_sorting(OverlayFx *fx, Obj uv, Obj main_sr, co
     Obj sr = fx->h_sr ? I.gch_target(fx->h_sr) : NULL;
     if (!alive(tr) || !alive(sr) || !alive(main_sr)) return;
 
-    /* Sync sortingLayerID, sortingOrder (+1 primary / -1 secondary), and fog-of-war visibility */
+    /* Sync sortingLayerID, sortingOrder (+1 primary mat / +2 primary dissolve / -1 secondary), and fog-of-war visibility */
     int32_t layer_id = rend_get_sorting_layer(main_sr);
     int32_t order    = rend_get_sorting_order(main_sr);
+    int32_t order_off = fx->is_secondary ? -1 : (fx->mode == FX_DISS ? 2 : 1);
     rend_set_sorting_layer(sr, layer_id);
-    rend_set_sorting_order(sr, order + (fx->is_secondary ? -1 : 1));
+    rend_set_sorting_order(sr, order + order_off);
     uint8_t vis = rend_get_enabled(main_sr);
     if (vis && M.sr_get_color) {
         Obj cbox = invoke(M.sr_get_color, main_sr, NULL);
@@ -994,6 +1028,16 @@ static void fx_sync_transform_and_sorting(OverlayFx *fx, Obj uv, Obj main_sr, co
     tr_set_local_scale(tr, one_sc);
 }
 
+/* Pure-polynomial sine approximation (zero libm/UCRT math dependency, identical Mac & Win) */
+static float fast_sin(float x) {
+    const float TWO_PI = 6.2831853f;
+    const float PI = 3.14159265f;
+    const float INV_TWO_PI = 0.15915494f;
+    x -= floorf((x + PI) * INV_TWO_PI) * TWO_PI;   /* wrap to [-PI, PI] */
+    float y = 1.27323954f * x - 0.405284735f * x * fabsf(x);
+    return 0.225f * (y * fabsf(y) - y) + y;
+}
+
 static inline void plot_bright(uint8_t *buf, int cw, int ch, int x, int y,
                                uint8_t r, uint8_t g, uint8_t b, uint8_t a) {
     if (x < 0 || x >= cw || y < 0 || y >= ch || a == 0) return;
@@ -1001,6 +1045,95 @@ static inline void plot_bright(uint8_t *buf, int cw, int ch, int x, int y,
     if (a > p[3] || (a == p[3] && ((int)r + g + b > (int)p[0] + p[1] + p[2]))) {
         p[0] = r; p[1] = g; p[2] = b; p[3] = a;
     }
+}
+
+/* Porter-Duff src-over blend so translucent bubble centers let fading silhouette show through cleanly */
+static inline void plot_blend(uint8_t *buf, int cw, int ch, int x, int y,
+                              uint8_t r, uint8_t g, uint8_t b, uint8_t a) {
+    if (x < 0 || x >= cw || y < 0 || y >= ch || a == 0) return;
+    uint8_t *p = buf + ((y * cw + x) << 2);
+    uint8_t da = p[3];
+    if (da == 0 || a == 255) {
+        p[0] = r; p[1] = g; p[2] = b; p[3] = a;
+        return;
+    }
+    int inv_a = 255 - (int)a;
+    int out_a = (int)a + ((int)da * inv_a + 127) / 255;
+    if (out_a <= 0) return;
+    int nr = ((int)r * (int)a * 255 + (int)p[0] * (int)da * inv_a + (out_a * 127)) / (out_a * 255);
+    int ng = ((int)g * (int)a * 255 + (int)p[1] * (int)da * inv_a + (out_a * 127)) / (out_a * 255);
+    int nb = ((int)b * (int)a * 255 + (int)p[2] * (int)da * inv_a + (out_a * 127)) / (out_a * 255);
+    p[0] = (uint8_t)(nr > 255 ? 255 : nr);
+    p[1] = (uint8_t)(ng > 255 ? 255 : ng);
+    p[2] = (uint8_t)(nb > 255 ? 255 : nb);
+    p[3] = (uint8_t)(out_a > 255 ? 255 : out_a);
+}
+
+static void draw_mana_bubble(uint8_t *buf, int cw, int ch, int bx, int by, int sz, float amul) {
+    if (amul <= 0.02f) return;
+    if (amul > 1.0f) amul = 1.0f;
+    if (sz >= 2) {
+        /* 3x3 hollow rounded pixel-art Mana bubble (top-left #b6fbff glint, #66d3e6/#398ab7 rim, #206990 center) */
+        static const struct { int8_t dx, dy; uint8_t r, g, b, a; } B3[9] = {
+            { -1,  1, 0xb6, 0xfb, 0xff, 245 }, {  0,  1, 0x66, 0xd3, 0xe6, 235 }, {  1,  1, 0x39, 0x8a, 0xb7, 155 },
+            { -1,  0, 0x66, 0xd3, 0xe6, 230 }, {  0,  0, 0x20, 0x69, 0x90, 105 }, {  1,  0, 0x39, 0x8a, 0xb7, 220 },
+            { -1, -1, 0x39, 0x8a, 0xb7, 155 }, {  0, -1, 0x39, 0x8a, 0xb7, 215 }, {  1, -1, 0x20, 0x69, 0x90, 130 },
+        };
+        for (int k = 0; k < 9; k++) {
+            uint8_t a = (uint8_t)((float)B3[k].a * amul + 0.5f);
+            plot_blend(buf, cw, ch, bx + B3[k].dx, by + B3[k].dy, B3[k].r, B3[k].g, B3[k].b, a);
+        }
+    } else if (sz == 1) {
+        /* 2x2 small Mana bubble with crisp #b6fbff specular highlight */
+        static const struct { int8_t dx, dy; uint8_t r, g, b, a; } B2[4] = {
+            { 0, 1, 0xb6, 0xfb, 0xff, 250 }, { 1, 1, 0x66, 0xd3, 0xe6, 225 },
+            { 0, 0, 0x66, 0xd3, 0xe6, 210 }, { 1, 0, 0x39, 0x8a, 0xb7, 190 },
+        };
+        for (int k = 0; k < 4; k++) {
+            uint8_t a = (uint8_t)((float)B2[k].a * amul + 0.5f);
+            plot_blend(buf, cw, ch, bx + B2[k].dx, by + B2[k].dy, B2[k].r, B2[k].g, B2[k].b, a);
+        }
+    } else {
+        /* 1x1 luminous micro-mote */
+        uint8_t a = (uint8_t)(245.0f * amul + 0.5f);
+        plot_blend(buf, cw, ch, bx, by, 0xb6, 0xfb, 0xff, a);
+    }
+}
+
+static void fx_init_bubbles(OverlayFx *fx, const ManaWeaponAsset *A) {
+    fx->bubbles_init = 1;
+    fx->n_bubbles = 0;
+    if (!A || A->n_opaque <= 0 || !A->op_xy) return;
+
+    int nb = 8 + A->n_opaque / 10;
+    if (nb < 10) nb = 10;
+    if (nb > MAX_BUBBLES) nb = MAX_BUBBLES;
+
+    uint32_t s = fx->seed ^ 0xA53C9E21u;
+    for (int i = 0; i < nb; i++) {
+        /* Stratified spawn picks across occupied weapon pixels so bubbles stream evenly across the whole weapon */
+        int lo = (i * A->n_opaque) / nb;
+        int hi = ((i + 1) * A->n_opaque) / nb;
+        if (hi <= lo) hi = lo + 1;
+        int pick = lo + (int)(rng_next(&s) % (uint32_t)(hi - lo));
+        if (pick >= A->n_opaque) pick = A->n_opaque - 1;
+
+        ManaBubble *b = &fx->bubbles[i];
+        b->x0 = (float)(A->op_xy[pick] & 0xFF);
+        b->y0 = (float)(A->op_xy[pick] >> 8);
+        b->delay = 0.02f + rng_f01(&s) * 0.22f;
+        float rem_life = (float)fx->dur - b->delay;
+        float want_life = 0.36f + rng_f01(&s) * 0.16f;
+        b->life = want_life < rem_life ? want_life : rem_life;
+        if (b->life < 0.18f) b->life = 0.18f;
+        b->rise_spd = 28.0f + rng_f01(&s) * 20.0f;    /* buoyant gentle upward float (never falls) */
+        b->sway_amp = 1.0f + rng_f01(&s) * 1.6f;
+        b->sway_freq = 6.5f + rng_f01(&s) * 4.5f;
+        b->sway_phase = rng_f01(&s) * 6.2831853f;
+        float rv = rng_f01(&s);
+        b->size_cls = rv < 0.48f ? 2 : (rv < 0.82f ? 1 : 0);
+    }
+    fx->n_bubbles = nb;
 }
 
 static void fx_render_frame(OverlayFx *fx, double now) {
@@ -1016,69 +1149,18 @@ static void fx_render_frame(OverlayFx *fx, double now) {
     uint8_t *buf = (uint8_t *)arr + AHDR;
     memset(buf, 0, (size_t)(cw * ch * 4));
 
-    float u = (float)((now - fx->t0) / fx->dur);
+    float el = (float)(now - fx->t0);
+    if (el < 0.0f) el = 0.0f;
+    float u = (float)(el / fx->dur);
     if (u < 0.0f) u = 0.0f;
     if (u > 1.0f) u = 1.0f;
 
     if (fx->mode == FX_MAT) {
-        /* Materialize-in: Mana Stone pixel motes zip inward onto weapon silhouette with cyan-white flash */
-        float rem = (1.0f - u) * (1.0f - u);
-        float flash = 0.0f;
-        if (u > 0.50f && u < 0.96f) {
-            float d = fabsf(u - 0.78f) / 0.22f;
-            flash = d < 1.0f ? (1.0f - d) * 0.82f : 0.0f;
-        }
-        uint8_t base_a = (u < 0.30f) ? (uint8_t)(u / 0.30f * 255.0f) : 255;
-
-        for (int i = 0; i < A->n_opaque; i++) {
-            int px = A->op_xy[i] & 0xFF;
-            int py = A->op_xy[i] >> 8;
-            uint32_t col = A->op_rgba[i];
-            uint32_t s = A->op_seed[i] ^ fx->seed;
-
-            float rx = (float)px - A->cx;
-            float ry = (float)py - A->cy;
-            float len = sqrtf(rx * rx + ry * ry);
-            if (len < 0.01f) { rx = 1.0f; ry = 0.0f; len = 1.0f; }
-            float nx = rx / len, ny = ry / len;
-
-            float r1 = (float)(s & 0xFFu) * (1.0f / 255.0f);
-            float r2 = (float)((s >> 8) & 0xFFu) * (1.0f / 255.0f) - 0.5f;
-            float dist = 4.0f + r1 * 6.5f;
-            /* Radial + slight swirl inward convergence */
-            float ox = (nx * dist - ny * r2 * 4.0f) * rem;
-            float oy = (ny * dist + nx * r2 * 4.0f) * rem;
-
-            int cx = FX_PAD + px + (int)floorf(ox + 0.5f);
-            int cy = FX_PAD + py + (int)floorf(oy + 0.5f);
-
-            uint8_t r = (uint8_t)(col & 0xFFu);
-            uint8_t g = (uint8_t)((col >> 8) & 0xFFu);
-            uint8_t b = (uint8_t)((col >> 16) & 0xFFu);
-
-            /* Early motes glow luminous cyan (#66d3e6 -> #b6fbff), locking to crisp Mana palette */
-            float glow = (1.0f - u) * 0.70f + flash;
-            if (glow > 1.0f) glow = 1.0f;
-            r = (uint8_t)(r + (0xb6 - r) * glow);
-            g = (uint8_t)(g + (0xfb - g) * glow);
-            b = (uint8_t)(b + (0xff - b) * glow);
-
-            plot_bright(buf, cw, ch, cx, cy, r, g, b, base_a);
-        }
-        /* Extra outer energy sparks converging */
-        uint32_t sp = fx->seed ^ 0x7F4A7C15u;
-        for (int k = 0; k < 12; k++) {
-            float ang_x = (rng_f01(&sp) * 2.0f - 1.0f);
-            float ang_y = (rng_f01(&sp) * 2.0f - 1.0f);
-            float rad = (A->max_r + 4.0f + rng_f01(&sp) * 5.0f) * rem;
-            int sx = FX_PAD + (int)(A->cx + ang_x * rad);
-            int sy = FX_PAD + (int)(A->cy + ang_y * rad);
-            uint8_t sa = (uint8_t)((1.0f - u) * 230.0f);
-            plot_bright(buf, cw, ch, sx, sy, 0xb6, 0xfb, 0xff, sa);
-        }
-    } else if (fx->mode == FX_DISS) {
-        /* Dissolve-out: wave detaches weapon pixels, flashes bright cyan-white, drifts upward/outward into mana dust */
+        /* Materialize-in (~0.26s): crisp reverse of the bright cyan-white pixel burst.
+           Glowing #398ab7/#66d3e6/#b6fbff mana pixels converge inward onto the weapon silhouette,
+           flashing cyan-white as they lock in and cooling seamlessly into solid Mana Stone blue. */
         float inv_h = A->h > 1 ? 1.0f / (float)(A->h - 1) : 0.0f;
+        float ru = 1.0f - u;
         for (int i = 0; i < A->n_opaque; i++) {
             int px = A->op_xy[i] & 0xFF;
             int py = A->op_xy[i] >> 8;
@@ -1089,58 +1171,118 @@ static void fx_render_frame(OverlayFx *fx, double now) {
             float r2 = (float)((s >> 8) & 0xFFu) * (1.0f / 255.0f);
             float r3 = (float)((s >> 16) & 0xFFu) * (1.0f / 255.0f);
 
-            /* Wave sweeps from top/tip downward with organic pixel scatter */
             float top_bias = 1.0f - (float)py * inv_h;
-            float thresh = top_bias * 0.28f + r1 * 0.16f;   /* 0.00 .. 0.44 */
+            float thresh = top_bias * 0.28f + r1 * 0.16f;   /* 0.00 .. 0.44 in reverse time */
 
-            uint8_t r = (uint8_t)(col & 0xFFu);
-            uint8_t g = (uint8_t)((col >> 8) & 0xFFu);
-            uint8_t b = (uint8_t)((col >> 16) & 0xFFu);
+            uint8_t mr = (uint8_t)(col & 0xFFu);
+            uint8_t mg = (uint8_t)((col >> 8) & 0xFFu);
+            uint8_t mb = (uint8_t)((col >> 16) & 0xFFu);
 
-            if (u < thresh) {
-                /* Still intact: brighten toward luminous cyan as the dissolve front approaches */
-                float lead = thresh - u;
-                if (lead < 0.10f) {
-                    float f = 1.0f - (lead / 0.10f);
-                    r = (uint8_t)(r + (0x66 - r) * f * 0.65f);
-                    g = (uint8_t)(g + (0xd3 - g) * f * 0.65f);
-                    b = (uint8_t)(b + (0xe6 - b) * f * 0.65f);
+            if (ru < thresh) {
+                /* Locked onto silhouette: crisp cyan-white flash cooling smoothly into exact Mana palette */
+                float lead = thresh - ru;
+                if (lead < 0.14f) {
+                    float f = 1.0f - (lead / 0.14f);
+                    mr = (uint8_t)(mr + (0xb6 - mr) * f * 0.78f);
+                    mg = (uint8_t)(mg + (0xfb - mg) * f * 0.78f);
+                    mb = (uint8_t)(mb + (0xff - mb) * f * 0.78f);
                 }
-                plot_bright(buf, cw, ch, FX_PAD + px, FX_PAD + py, r, g, b, 255);
+                plot_bright(buf, cw, ch, FX_PAD_X + px, FX_PAD_BOT + py, mr, mg, mb, 255);
             } else {
-                /* Detached mana dust mote: bright flash -> drift upward/outward -> fade */
-                float p = (u - thresh) / (1.0f - thresh);
+                /* Converging inward from radial + buoyant scatter */
+                float p = (ru - thresh) / (1.0f - thresh);
                 if (p > 1.0f) p = 1.0f;
 
                 float rx = (float)px - A->cx;
                 float ry = (float)py - A->cy;
                 float len = sqrtf(rx * rx + ry * ry);
                 float nx = len > 0.1f ? rx / len : (r2 - 0.5f);
+                float ny = len > 0.1f ? ry / len : (r3 - 0.5f);
 
-                float drift_x = (nx * (2.5f + r2 * 4.5f) + (r3 - 0.5f) * 3.5f) * p;
-                float drift_y = (4.5f + r3 * 6.5f) * p + 1.5f * p * p;
+                float drift_x = (nx * (3.0f + r2 * 4.5f) + (r3 - 0.5f) * 3.0f) * p;
+                float drift_y = (ny * (2.5f + r2 * 3.5f) + (2.0f + r3 * 3.5f)) * p + 1.0f * p * p;
 
-                int cx = FX_PAD + px + (int)floorf(drift_x + 0.5f);
-                int cy = FX_PAD + py + (int)floorf(drift_y + 0.5f);
+                int cx = FX_PAD_X + px + (int)floorf(drift_x + 0.5f);
+                int cy = FX_PAD_BOT + py + (int)floorf(drift_y + 0.5f);
 
                 uint8_t dr, dg, db, da;
-                if (p < 0.22f) {
-                    /* Bright crystalline flash (#b6fbff) */
+                if (p < 0.24f) {
                     dr = 0xb6; dg = 0xfb; db = 0xff; da = 255;
-                } else if (p < 0.55f) {
-                    float f = (p - 0.22f) / 0.33f;
+                } else if (p < 0.58f) {
+                    float f = (p - 0.24f) / 0.34f;
                     dr = (uint8_t)(0xb6 + (0x66 - 0xb6) * f);
                     dg = (uint8_t)(0xfb + (0xd3 - 0xfb) * f);
                     db = (uint8_t)(0xff + (0xe6 - 0xff) * f);
-                    da = (uint8_t)(255.0f - f * 45.0f);
+                    da = (uint8_t)(255.0f - f * 35.0f);
                 } else {
-                    float f = (p - 0.55f) / 0.45f;
+                    float f = (p - 0.58f) / 0.42f;
                     dr = (uint8_t)(0x66 + (0x39 - 0x66) * f);
                     dg = (uint8_t)(0xd3 + (0x8a - 0xd3) * f);
                     db = (uint8_t)(0xe6 + (0xb7 - 0xe6) * f);
-                    da = (uint8_t)(210.0f * (1.0f - f));
+                    da = (uint8_t)(220.0f * (1.0f - f * 0.72f));
                 }
                 plot_bright(buf, cw, ch, cx, cy, dr, dg, db, da);
+            }
+        }
+    } else if (fx->mode == FX_DISS) {
+        /* Dissolve-out (~0.72s): evaporate upward into small buoyant rising Mana Stone blue bubbles. */
+        if (!fx->bubbles_init) fx_init_bubbles(fx, A);
+
+        /* Phase A (0.00 .. 0.24s): smooth upward mist erosion of the mana weapon silhouette */
+        if (el < 0.25f) {
+            float inv_h = A->h > 1 ? 1.0f / (float)(A->h - 1) : 0.0f;
+            for (int i = 0; i < A->n_opaque; i++) {
+                int px = A->op_xy[i] & 0xFF;
+                int py = A->op_xy[i] >> 8;
+                uint32_t col = A->op_rgba[i];
+                uint32_t s = A->op_seed[i] ^ fx->seed;
+                float r1 = (float)(s & 0xFFu) * (1.0f / 255.0f);
+
+                float st = (1.0f - (float)py * inv_h) * 0.07f + r1 * 0.06f;
+                const float evap_dur = 0.11f;
+                uint8_t mr = (uint8_t)(col & 0xFFu);
+                uint8_t mg = (uint8_t)((col >> 8) & 0xFFu);
+                uint8_t mb = (uint8_t)((col >> 16) & 0xFFu);
+
+                if (el < st) {
+                    plot_blend(buf, cw, ch, FX_PAD_X + px, FX_PAD_BOT + py, mr, mg, mb, 245);
+                } else if (el < st + evap_dur) {
+                    float f = (el - st) / evap_dur;
+                    uint8_t rr = (uint8_t)(mr + (0x66 - mr) * f * 0.72f);
+                    uint8_t gg = (uint8_t)(mg + (0xd3 - mg) * f * 0.72f);
+                    uint8_t bb = (uint8_t)(mb + (0xe6 - mb) * f * 0.72f);
+                    uint8_t aa = (uint8_t)(245.0f * (1.0f - f) * (1.0f - f));
+                    int dy = (int)(f * 2.5f);
+                    plot_blend(buf, cw, ch, FX_PAD_X + px, FX_PAD_BOT + py + dy, rr, gg, bb, aa);
+                }
+            }
+        }
+
+        /* Phase B (0.02 .. 0.72s): small rising pixel-art Mana bubbles with sine wobble & pop sparkle */
+        for (int i = 0; i < fx->n_bubbles; i++) {
+            const ManaBubble *b = &fx->bubbles[i];
+            if (el < b->delay || el >= b->delay + b->life) continue;
+            float t = el - b->delay;
+            float age = t / b->life;
+            /* Buoyant upward rise (always upward, gentle ease-out) + soft horizontal sine wobble */
+            float dy = b->rise_spd * (t - 0.16f * t * age);
+            float dx = fast_sin(t * b->sway_freq + b->sway_phase) * b->sway_amp;
+            int bx = FX_PAD_X + (int)floorf(b->x0 + dx + 0.5f);
+            int by = FX_PAD_BOT + (int)floorf(b->y0 + dy + 0.5f);
+
+            if (age < 0.12f) {
+                float amul = age / 0.12f;
+                int sz = b->size_cls > 0 ? (int)b->size_cls - 1 : 0;
+                draw_mana_bubble(buf, cw, ch, bx, by, sz, amul);
+            } else if (age < 0.78f) {
+                draw_mana_bubble(buf, cw, ch, bx, by, (int)b->size_cls, 1.0f);
+            } else if (age < 0.90f) {
+                int sz = b->size_cls > 0 ? (int)b->size_cls - 1 : 0;
+                draw_mana_bubble(buf, cw, ch, bx, by, sz, 0.92f);
+            } else {
+                /* Brief #b6fbff 1x1 pop sparkle before vanishing */
+                float amul = (1.0f - age) / 0.10f;
+                plot_blend(buf, cw, ch, bx, by, 0xb6, 0xfb, 0xff, (uint8_t)(255.0f * amul));
             }
         }
     }
@@ -1163,6 +1305,8 @@ static void fx_queue(OverlayFx *fx, int weapon_idx, int is_secondary, int mode, 
     fx->dur = dur;
     fx->last_upload = -1.0;
     fx->seed = rng_next(&g_prng);
+    fx->bubbles_init = 0;
+    fx->n_bubbles = 0;
 }
 
 static int fx_tick(OverlayFx *fx, Obj uv, Obj main_sr, double now) {
@@ -1179,8 +1323,8 @@ static int fx_tick(OverlayFx *fx, Obj uv, Obj main_sr, double now) {
     }
 
     if (fx->needs_start) {
-        int cw = A->w + 2 * FX_PAD;
-        int ch = A->h + 2 * FX_PAD;
+        int cw = A->w + 2 * FX_PAD_X;
+        int ch = A->h + FX_PAD_BOT + FX_PAD_TOP;
         if (!fx_ensure_objects(fx, main_sr, cw, ch, A->ppu)) {
             fx_hide(fx);
             return 0;
@@ -1193,7 +1337,7 @@ static int fx_tick(OverlayFx *fx, Obj uv, Obj main_sr, double now) {
         return 1;
     }
 
-    /* Keep sortingOrder synced while unit moves vertically & throttle pixel upload to ~30fps */
+    /* Keep sortingOrder synced while unit moves vertically & throttle pixel upload to ~60fps */
     if (fx->last_upload < 0.0 || now - fx->last_upload >= FX_STEP_SEC) {
         if (now != fx->last_upload) {
             fx_sync_transform_and_sorting(fx, uv, main_sr, A);
