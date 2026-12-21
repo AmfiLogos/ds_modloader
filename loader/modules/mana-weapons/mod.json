@@ -1,0 +1,130 @@
+{
+ "id": "mana-weapons",
+ "name": "Mana Weapons",
+ "short_name": "Mana weapons",
+ "version": "0.1.0",
+ "author": "AmfiLogos",
+ "kind": "code",
+ "api": 7,
+ "scope": "client",
+ "sim": false,
+ "save_dependent": false,
+ "vanilla_plus": true,
+ "default_on": false,
+ "game_builds": [
+  "25846389",
+  "27316807",
+  "27498443"
+ ],
+ "platforms": {
+  "mac-arm64": {
+   "entry": "mana-weapons.dylib"
+  },
+  "win-x64": {
+   "entry": "mana-weapons.dll"
+  }
+ },
+ "requires": [
+  "loader>=3.2.0"
+ ],
+ "conflicts": [],
+ "description": "When a unit casts a skill requiring a weapon or shield it does not currently have equipped (such as with the Inscription of Mastery), conjures a glowing Mana Stone blue weapon or shield in its hands with pixel-art materialize and dissolve animations. Purely visual client-only mod.",
+ "settings": [
+  {
+   "id": "duration_sec",
+   "type": "int",
+   "default": 10,
+   "min": 1,
+   "max": 60,
+   "step": 1,
+   "scope": "local",
+   "label": "Mana weapon duration (seconds)",
+   "help": "How long a conjured mana weapon or shield remains in the unit's hand before dissolving when no skill of that type is used again.",
+   "i18n": {
+    "fr": {
+     "label": "Durée des armes de mana (secondes)",
+     "help": "Durée pendant laquelle une arme ou un bouclier de mana reste visible avant de se dissoudre si aucune autre compétence de ce type n'est utilisée."
+    },
+    "de": {
+     "label": "Dauer der Manawaffen (Sekunden)",
+     "help": "Wie viele Sekunden eine beschworene Manawaffe oder ein Manaschild sichtbar bleibt, bevor sie sich auflöst, wenn keine weitere Fertigkeit dieses Typs eingesetzt wird."
+    },
+    "es": {
+     "label": "Duración de armas de maná (segundos)",
+     "help": "Cuántos segundos permanece visible un arma o escudo de maná conjurado antes de disolverse si no se vuelve a usar una habilidad de ese tipo."
+    },
+    "pt-BR": {
+     "label": "Duração das armas de mana (segundos)",
+     "help": "Quantos segundos uma arma ou escudo de mana conjurado permanece visível antes de se dissolver caso nenhuma outra habilidade desse tipo seja usada."
+    },
+    "ru": {
+     "label": "Длительность оружия из маны (сек.)",
+     "help": "Сколько секунд призванное оружие или щит из маны остаётся в руках перед растворением, если не использовать снова навык этого типа."
+    },
+    "ja": {
+     "label": "マナ武器の持続時間（秒）",
+     "help": "同じ種類のスキルを再度使わなかったとき、召喚されたマナ武器やマナ盾が消滅するまでの秒数です。"
+    },
+    "ko": {
+     "label": "마나 무기 지속 시간(초)",
+     "help": "같은 종류의 스킬을 다시 사용하지 않을 때 소환된 마나 무기나 방패가 사라지기까지 유지되는 시간(초)입니다."
+    },
+    "zh-Hans": {
+     "label": "魔力武器持续时间（秒）",
+     "help": "若未再次使用该类型技能，召唤出的魔力武器或魔力盾牌在消散前保持显示的秒数。"
+    },
+    "zh-Hant": {
+     "label": "魔力武器持續時間（秒）",
+     "help": "若未再次使用該類型技能，召喚出的魔力武器或魔力盾牌在消散前保持顯示的秒數。"
+    }
+   }
+  }
+ ],
+ "i18n": {
+  "fr": {
+   "name": "Armes de mana",
+   "short_name": "Armes de mana",
+   "description": "Lorsqu'une unité lance une compétence exigeant une arme ou un bouclier qu'elle n'a pas équipé (par exemple avec l'Inscription de maîtrise), fait apparaître une arme ou un bouclier bleu pierre de mana dans ses mains avec animations pixel-art d'apparition et de dissolution. Mod purement visuel côté client."
+  },
+  "de": {
+   "name": "Manawaffen",
+   "short_name": "Manawaffen",
+   "description": "Wenn eine Einheit eine Fertigkeit einsetzt, die eine nicht ausgerüstete Waffe oder einen Schild erfordert (z. B. mit der Inschrift der Meisterschaft), erscheint eine leuchtend blaue Manastein-Waffe oder ein Schild in ihren Händen mit Pixel-Art-Materialisierungs- und Auflösungsanimationen. Rein visueller Client-Mod."
+  },
+  "es": {
+   "name": "Armas de maná",
+   "short_name": "Armas de maná",
+   "description": "Cuando una unidad usa una habilidad que requiere un arma o escudo que no lleva equipado (por ejemplo con la Inscripción de maestría), conjura un arma o escudo azul piedra de maná en sus manos con animaciones pixel-art de materialización y disolución. Mod puramente visual solo de cliente."
+  },
+  "pt-BR": {
+   "name": "Armas de mana",
+   "short_name": "Armas de mana",
+   "description": "Quando uma unidade usa uma habilidade que exige uma arma ou escudo não equipado (como com a Inscrição de maestria), conjura uma arma ou escudo azul pedra de mana em suas mãos com animações pixel-art de materialização e dissolução. Mod puramente visual apenas para o cliente."
+  },
+  "ru": {
+   "name": "Оружие из маны",
+   "short_name": "Оружие из маны",
+   "description": "Когда юнит применяет навык, требующий оружие или щит, которых на нём нет (например, с Начертанием мастерства), в его руках материализуется сияющее голубое оружие или щит из камня маны с пиксельной анимацией появления и растворения. Чисто визуальный клиентский мод."
+  },
+  "ja": {
+   "name": "マナ武器",
+   "short_name": "マナ武器",
+   "description": "装備していない武器や盾を必要とするスキルをユニットが使用したとき（熟達の刻印など）、ドット絵の出現・消滅アニメーション付きでマナストーン色の青い武器や盾を手に召喚します。見た目のみのクライアント専用MODです。"
+  },
+  "ko": {
+   "name": "마나 무기",
+   "short_name": "마나 무기",
+   "description": "장착하지 않은 무기나 방패가 필요한 스킬을 유닛이 사용할 때(숙련의 각인 등), 도트 스타일의 생성·소멸 애니메이션과 함께 마나석 푸른빛의 무기나 방패를 손에 소환합니다. 순수 시각 효과 클라이언트 전용 모드입니다."
+  },
+  "zh-Hans": {
+   "name": "魔力武器",
+   "short_name": "魔力武器",
+   "description": "当单位施放需要未装备武器或盾牌的技能（如搭配精通铭文）时，会在手中凝结出魔力石蓝色的武器或盾牌，并带有像素风凝聚与消散动画。纯视觉客户端模组。"
+  },
+  "zh-Hant": {
+   "name": "魔力武器",
+   "short_name": "魔力武器",
+   "description": "當單位施放需要未裝備武器或盾牌的技能（如搭配精通銘文）時，會在手中凝結出魔力石藍色的武器或盾牌，並帶有像素風凝聚與消散動畫。純視覺用戶端模組。"
+  }
+ }
+}

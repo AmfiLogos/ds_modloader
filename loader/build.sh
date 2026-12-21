@@ -160,6 +160,13 @@ put $RP/recruit-passives.dylib
 cp modules/recruit-passives/mod.json $RP/
 echo "built $RP"
 
+# mana-weapons (Mana Weapons): one source, every hook by il2cpp name (no per-build table)
+MW=build/mods/mana-weapons; mkdir -p $MW
+nice -n 19 clang -arch arm64 $CF -Isdk -dynamiclib -install_name @rpath/mana-weapons.dylib -o $MW/mana-weapons.dylib.tmp modules/mana-weapons/mana_weapons.c
+put $MW/mana-weapons.dylib
+cp modules/mana-weapons/mod.json $MW/
+echo "built $MW"
+
 # hell-difficulty: code half + table half (hell_data.c rebuilds the Hell table bundle from the player's stock one and the
 # delta rva/<build>_mac_tables.dsdelta; without the delta the module turns Hell off). The delta is made from the stock
 # Mac table bundle (game file, read only; HELL_STOCK_MAC / HELL_STOCK_MAC_<build> / HELL_STOCK_DIR) by

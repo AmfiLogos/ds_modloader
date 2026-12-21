@@ -7270,6 +7270,91 @@
    "label": "recruit-passives SubUI_CandidateCard.SetCard",
    "source": "ds_modloader:loader/modules/recruit-passives/recruit_passives.c",
    "key": "recruit-passives|recruit_passives.c|h_card_set|"
+  },
+  {
+   "owner": "mana-weapons",
+   "kind": "detour",
+   "method": "Refactor.Combat.ActiveSkill_Base$$GenerateExecution",
+   "platforms": {
+    "mac-arm64": {
+     "rva": "0x903c08"
+    },
+    "win-x64": {
+     "rva": "0x64be40"
+    }
+   },
+   "active": "always (mod enabled)",
+   "label": "mana-weapons ActiveSkill_Base.GenerateExecution",
+   "source": "ds_modloader:loader/modules/mana-weapons/mana_weapons.c",
+   "key": "mana-weapons|mana_weapons.c|h_gen_exec|"
+  },
+  {
+   "owner": "mana-weapons",
+   "kind": "detour",
+   "method": "Refactor.Tick.DataApply.CombatStateApplier$$Apply",
+   "platforms": {
+    "mac-arm64": {
+     "rva": "0xb4d4f0"
+    },
+    "win-x64": {
+     "rva": "0x86aa10"
+    }
+   },
+   "active": "always (mod enabled)",
+   "label": "mana-weapons CombatStateApplier.Apply",
+   "source": "ds_modloader:loader/modules/mana-weapons/mana_weapons.c",
+   "key": "mana-weapons|mana_weapons.c|h_combat_apply|"
+  },
+  {
+   "owner": "mana-weapons",
+   "kind": "detour",
+   "method": "Refactor.UnitVisual$$PaintAll",
+   "platforms": {
+    "mac-arm64": {
+     "rva": "0x83c97c"
+    },
+    "win-x64": {
+     "rva": "0x5a8e90"
+    }
+   },
+   "active": "always (mod enabled)",
+   "label": "mana-weapons UnitVisual.PaintAll",
+   "source": "ds_modloader:loader/modules/mana-weapons/mana_weapons.c",
+   "key": "mana-weapons|mana_weapons.c|h_uv_paint_all|"
+  },
+  {
+   "owner": "mana-weapons",
+   "kind": "detour",
+   "method": "Refactor.UnitVisual$$RefreshAllEquipment",
+   "platforms": {
+    "mac-arm64": {
+     "rva": "0x83e348"
+    },
+    "win-x64": {
+     "rva": "0x5a9860"
+    }
+   },
+   "active": "always (mod enabled)",
+   "label": "mana-weapons UnitVisual.RefreshAllEquipment",
+   "source": "ds_modloader:loader/modules/mana-weapons/mana_weapons.c",
+   "key": "mana-weapons|mana_weapons.c|h_uv_refresh_equip|"
+  },
+  {
+   "owner": "mana-weapons",
+   "kind": "detour",
+   "method": "Refactor.Main.UnitVisualViewPresenter$$RefreshEquipVisual",
+   "platforms": {
+    "mac-arm64": {
+     "rva": "0xe0bddc"
+    },
+    "win-x64": {
+     "rva": "0xb1d130"
+    }
+   },
+   "active": "always (mod enabled)",
+   "label": "mana-weapons UnitVisualViewPresenter.RefreshEquipVisual",
+   "source": "ds_modloader:loader/modules/mana-weapons/mana_weapons.c",
+   "key": "mana-weapons|mana_weapons.c|h_presenter_refresh|"
   }
  ],
  "notes": [
