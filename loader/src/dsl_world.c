@@ -20,6 +20,7 @@
 /* in a world (Esc menu Load): no restart there (owner 2026-10-16 #10), flow K only from the title */
 #define REFUSE_IN_WORLD TR("This world uses other mods. Go back to the title screen to load it.")
 int dsl_reg_scene(void);                             /* dsl_reg.c: MainFlow._currentScene, 1 title, 2 world */
+void dsl_reg_note_loaded_world(void);                /* dsl_reg.c: LoadCampaign started (not a new world) */
 void dsl_saves_notice_later(const char *text);       /* dsl_saves.c: the kit's notice box a few frames from now */
 /* CancelIronModeLoad's notice (CommonNoticeView.Show_Confirm, build 25846389): a text that starts with "TEXTKEY" is
    looked up in the game's table, any other text shows as it is. So these plain sentences show; the box does not grow. */
@@ -125,6 +126,7 @@ static void *my_load(void *self, void *name, const void *mi) {
     char g[40];
     if (!dsl_hdr_guid(hdr, g)) { dsl_log("world check: save header guid field missing for %s: load allowed", nm); json_free(s); return it; }
     { int lc, lm; if (dsl_hdr_levels(hdr, &lc, &lm)) dsl_world_note_level(g, lc, lm); }   /* custom difficulty: by its level */
+    dsl_reg_note_loaded_world();                                         /* existing save loaded, not a brand-new world */
     dsl_world_hello(g);                                                  /* a host's multiplayer set: as this world uses it */
     dsl_saves_loading(nm, g);                                            /* a game world: its next saves go to the game's folder */
     JNode *worlds = json_get(s, "worlds"), *w = NULL;

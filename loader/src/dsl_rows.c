@@ -305,7 +305,7 @@ static void decorate(void) {
     int at_title = dsl_reg_scene() != 2;                                  /* in a world mods do not change (owner #10) */
     for (int i = 0; i < nw; i++) {
         WRow *w = &W[i]; Obj cs = gc_get(w->cs); if (!live(cs) || w->hid) continue;
-        char extra[800] = "", all[1400], one[400], txt[1200];
+        char extra[800] = "", all[2048], one[400], txt[1200];
         int n0 = world_texts(w->guid, 64, 0, txt, sizeof txt, all, sizeof all); (void)n0;
         for (int r = 0; r < nr; r++) {
             one[0] = 0; R[r].r.text(R[r].r.ud, w->guid, w->save, one, sizeof one);
@@ -325,7 +325,7 @@ static void decorate(void) {
         world_warning(w->guid, all, sizeof all);
         dsi_utf8_fix_end(all); u->tooltip(w->line, TR("Mods of this world"), all);
         if (at_title) {                                                   /* no line (a long multiplayer tag): [Change]'s card lists them */
-            char cb[1800]; snprintf(cb, sizeof cb, "%s", TR("Choose the mods this world loads with."));
+            char cb[2400]; snprintf(cb, sizeof cb, "%s", TR("Choose the mods this world loads with."));
             if (!shown_line) { strlcat(cb, "\n\n", sizeof cb); strlcat(cb, all, sizeof cb); dsi_utf8_fix_end(cb); }
             u->tooltip(w->chg, TR("Change"), cb);
         }

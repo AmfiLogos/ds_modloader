@@ -90,30 +90,114 @@ static const DSLModInfo *mod_of(const char *id) {
     for (int i = 0; i < dsl_mods_count(); i++) { const DSLModInfo *m = dsl_mods_at(i); if (m && !strcmp(m->id, id)) return m; }
     return NULL;
 }
-/* <data>/Mods/newgame.json {"show": {"<id>": bool}, "unlock_devastation": bool}: absent = off by default */
+/* <data>/Mods/newgame.json {"show": {"<id>": bool}, "unlock_devastation": bool, "last_mods": [...], "last_settings": [...]}:
+   show flags absent = off by default; last_mods absent = never recorded yet */
 static struct { char id[64]; int on; } SH[16]; static int nsh, sh_read, sh_unlock_devastation;
+static char last_mods[64][64]; static int n_last_mods = -1; /* -1 = never recorded */
+static char last_settings[16384];
+static int ng_creating;                                      /* 1 after New Game settings opened, cleared on load or consume */
+static int ng_reopen_step;                                   /* 1 = wait title idle -> open, 2 = wait vt 0 -> next */
+static double ng_reopen_t;
 static void show_path(char *p, size_t n) { snprintf(p, n, "%s/newgame.json", dsl_reg_data_dir()); }
 static void show_load(void) {
     if (sh_read) return; sh_read = 1;
     char p[1300]; show_path(p, sizeof p);
     FILE *f = fopen(p, "rb"); if (!f) return;
-    char b[4096]; size_t n = fread(b, 1, sizeof b - 1, f); fclose(f); b[n] = 0;
+    char b[32768]; size_t n = fread(b, 1, sizeof b - 1, f); fclose(f); b[n] = 0;
     JNode *j = json_parse(b), *s = json_get(j, "show"), *ud = json_get(j, "unlock_devastation");
+    JNode *lm = json_get(j, "last_mods"), *ls = json_get(j, "last_settings");
     if (s && s->t == JN_OBJ) for (JNode *c = s->child; c && nsh < 16; c = c->next)
         if (c->key && c->t == JN_BOOL) { snprintf(SH[nsh].id, sizeof SH[nsh].id, "%s", c->key); SH[nsh].on = c->b != 0; nsh++; }
     if (ud && ud->t == JN_BOOL) sh_unlock_devastation = ud->b != 0;
+    if (lm && lm->t == JN_ARR) {
+        n_last_mods = 0;
+        for (JNode *c = lm->child; c && n_last_mods < 64; c = c->next)
+            if (c->t == JN_STR && c->str && c->str[0]) snprintf(last_mods[n_last_mods++], sizeof last_mods[0], "%s", c->str);
+    }
+    last_settings[0] = 0;
+    if (ls && ls->t == JN_ARR) for (JNode *c = ls->child; c; c = c->next)
+        if (c->t == JN_STR && c->str && c->str[0]) {
+            if (last_settings[0]) strlcat(last_settings, "\n", sizeof last_settings);
+            strlcat(last_settings, c->str, sizeof last_settings);
+        }
     json_free(j);
 }
 static int show_save(void) {
     char p[1300], tmp[1340]; show_path(p, sizeof p); snprintf(tmp, sizeof tmp, "%s.tmp", p);
     FILE *f = fopen(tmp, "w"); int bad = !f;
     if (f) {
+        char e[512];
         bad |= fprintf(f, "{\"show\": {") < 0;
-        for (int k = 0; k < nsh; k++) bad |= fprintf(f, "%s\"%s\": %s", k ? ", " : "", SH[k].id, SH[k].on ? "true" : "false") < 0;   /* ids: a-z 0-9 - */
-        bad |= fprintf(f, "}, \"unlock_devastation\": %s}\n", sh_unlock_devastation ? "true" : "false") < 0;
+        for (int k = 0; k < nsh; k++) { dsl_util_jesc(e, sizeof e, SH[k].id); bad |= fprintf(f, "%s\"%s\": %s", k ? ", " : "", e, SH[k].on ? "true" : "false") < 0; }
+        bad |= fprintf(f, "}, \"unlock_devastation\": %s", sh_unlock_devastation ? "true" : "false") < 0;
+        if (n_last_mods >= 0) {
+            bad |= fprintf(f, ", \"last_mods\": [") < 0;
+            for (int k = 0; k < n_last_mods; k++) { dsl_util_jesc(e, sizeof e, last_mods[k]); bad |= fprintf(f, "%s\"%s\"", k ? ", " : "", e) < 0; }
+            bad |= fprintf(f, "]") < 0;
+        }
+        if (last_settings[0]) {
+            char tmp_s[sizeof last_settings]; snprintf(tmp_s, sizeof tmp_s, "%s", last_settings);
+            int first = 1;
+            bad |= fprintf(f, ", \"last_settings\": [") < 0;
+            for (char *sv = NULL, *ln = strtok_r(tmp_s, "\n", &sv); ln; ln = strtok_r(NULL, "\n", &sv)) {
+                if (!*ln) continue;
+                dsl_util_jesc(e, sizeof e, ln);
+                bad |= fprintf(f, "%s\"%s\"", first ? "" : ", ", e) < 0;
+                first = 0;
+            }
+            bad |= fprintf(f, "]") < 0;
+        }
+        bad |= fprintf(f, "}\n") < 0;
         bad |= fclose(f) != 0;
     }
     if (bad || rename(tmp, p)) { dsl_log("newgame: %s not saved", p); return -1; }
+    return 0;
+}
+int dsl_newgame_consume_creating(void) { int r = ng_creating; ng_creating = 0; return r; }
+void dsl_newgame_cancel_creating(void) { ng_creating = 0; }
+void dsl_newgame_reopen_request(void) { ng_reopen_step = 1; ng_reopen_t = dsl_util_now_s(); dsl_log("newgame: reopen queued after Apply"); }
+int dsl_newgame_save_last_mods(const char *const *ids, int n, const char *settings_lines) {
+    show_load();
+    n_last_mods = 0;
+    for (int i = 0; i < n && n_last_mods < 64; i++) {
+        if (!ids[i] || !ids[i][0]) continue;
+        const DSLModInfo *m = mod_of(ids[i]);
+        if (m && (m->hidden || dsl_mod_is_difficulty(m->id) || (m->fix && m->wrong_build))) continue;
+        int dup = 0; for (int j = 0; j < n_last_mods; j++) dup |= !strcmp(last_mods[j], ids[i]);
+        if (!dup) snprintf(last_mods[n_last_mods++], sizeof last_mods[0], "%s", ids[i]);
+    }
+    snprintf(last_settings, sizeof last_settings, "%s", settings_lines ? settings_lines : "");
+    int r = show_save();
+    if (!r) dsl_log("newgame: remembered %d mod(s) from new world setup%s", n_last_mods, last_settings[0] ? " (with settings)" : "");
+    return r;
+}
+int dsl_newgame_last_mods(const char **ids, int max) {
+    show_load();
+    if (n_last_mods < 0) return -1;
+    int n = 0;
+    for (int i = 0; i < n_last_mods && n < max; i++) {
+        const DSLModInfo *m = mod_of(last_mods[i]);
+        if (!m || m->hidden || dsl_mod_is_difficulty(m->id) || (m->fix && m->wrong_build)) continue;
+        ids[n++] = last_mods[i];
+    }
+    return n;
+}
+int dsl_newgame_last_settings(char *out, size_t cap) {
+    show_load();
+    if (!out || !cap) return 0;
+    snprintf(out, cap, "%s", last_settings);
+    return (int)strlen(out);
+}
+int dsl_newgame_last_differs(void) {
+    show_load();
+    if (n_last_mods < 0) return 0;
+    const char *want[64]; int nw = dsl_newgame_last_mods(want, 64);
+    for (int i = 0; i < dsl_mods_count(); i++) {
+        const DSLModInfo *m = dsl_mods_at(i);
+        if (!m || m->hidden || dsl_mod_is_difficulty(m->id) || (m->fix && m->wrong_build)) continue;
+        int in = 0; for (int k = 0; k < nw; k++) if (!strcmp(want[k], m->id)) { in = 1; break; }
+        if (in != (m->enabled != 0)) return 1;
+    }
     return 0;
 }
 static int show_get(const char *id) { show_load(); for (int i = 0; i < nsh; i++) if (!strcmp(SH[i].id, id)) return SH[i].on; return 0; }
@@ -253,13 +337,15 @@ static void tog_tip(int k, DSLObj w) {
 #define PN_PAD 14.f
 #define PN_ROW 42.f
 #define PN_GAP 16.f
-#define MP_BODY_Y 48.f
+#define MP_BODY_Y 52.f
 #define MP_BTN_W 110.f
 #define MP_BTN_H 34.f
 #define MP_LINES 7
-static uintptr_t h_pn, h_pn_tt, h_mp, h_mp_tt, h_mp_body, h_mp_btn, h_found;
-static unsigned pn_gen, mp_gen; static float pn_need, pn_ht, mp_need, mp_btn_w = MP_BTN_W, mp_bh, mp_ht, col_w, col_last[7];
-static char mp_all[1200], mp_text[1300]; static int mp_n, mp_k, mp_stale = 1, mp_lines = MP_LINES;   /* mp_lines: test "mods_lines" */
+static uintptr_t h_pn, h_pn_tt, h_mp, h_mp_bg, h_mp_band, h_mp_hl, h_mp_bt, h_mp_bb, h_mp_bl, h_mp_br;
+static uintptr_t h_mp_tt, h_mp_body, h_mp_feat, h_mp_last, h_mp_rbtn, h_mp_btn, h_found;
+static unsigned pn_gen, mp_gen; static float pn_need, pn_ht, mp_need, mp_btn_w = MP_BTN_W, mp_rbtn_w = 136.f, mp_bh, mp_fh, mp_lh, mp_ht, col_w, col_last[7];
+static char mp_all[2048], mp_text[2200], mp_feat_all[600]; static int mp_n, mp_k, mp_stale = 1, mp_lines = 0;   /* 0 = auto fit all lines that fit on screen; >0 = test override */
+static int mp_last_diff;
 static float mp_fill_w; static int mp_fill_lines;
 float dsl_newgame_pn_rect[4], dsl_newgame_mp_rect[4], dsl_newgame_frame_rect[4], dsl_newgame_col_scale;   /* test: the last placing */
 static void pn_drop(void) {
@@ -296,39 +382,98 @@ static void pn_layout(float w) {
     for (int k = 0, y = 48; k < nd; k++) { DSLObj t = held(&D[k].h_tog); if (t) { U->place(t, PN_PAD, (float)y, w - 2 * PN_PAD, 36); y += (int)PN_ROW; } }
 }
 static void mp_click(void *ud, DSLObj w) { (void)ud; (void)w; dsl_log("newgame: Mods of this world [Change]"); dsl_newworld_change(); }
+static void mp_restore_click(void *ud, DSLObj w) {
+    (void)ud; (void)w;
+    const char *ids[64]; int n = dsl_newgame_last_mods(ids, 64);
+    if (n < 0) return;
+    char why[300] = "";
+    dsl_log("newgame: Restore last mods clicked (%d mod(s))", n);
+    if (dsl_reg_apply_newgame_last(ids, n, last_settings, why, sizeof why)) {
+        char msg[420]; snprintf(msg, sizeof msg, TR("The mods did not change: %s"), why[0] ? why : TR("the game did not allow the change"));
+        dsi_utf8_fix_end(msg);
+        if (U && U->notice) U->notice(msg, TR("OK"), NULL, NULL, NULL, NULL);
+    }
+}
 static void mp_drop(void) {
     DSLObj p = held(&h_mp); if (p) U->destroy(p);
-    hold(&h_mp, NULL); hold(&h_mp_tt, NULL); hold(&h_mp_body, NULL); hold(&h_mp_btn, NULL);
+    hold(&h_mp, NULL); hold(&h_mp_bg, NULL); hold(&h_mp_band, NULL); hold(&h_mp_hl, NULL);
+    hold(&h_mp_bt, NULL); hold(&h_mp_bb, NULL); hold(&h_mp_bl, NULL); hold(&h_mp_br, NULL);
+    hold(&h_mp_tt, NULL); hold(&h_mp_body, NULL); hold(&h_mp_feat, NULL);
+    hold(&h_mp_last, NULL); hold(&h_mp_rbtn, NULL); hold(&h_mp_btn, NULL);
 }
-/* the "Mods of this world" panel: its title, the names, Change; mp_need = the width its title and button need */
+static DSLObj ng_flat(DSLObj parent, float x, float y, float w, float h, uint32_t rgba) {
+    DSLObj p = U->panel(parent, x, y, w, h, rgba);
+    if (p) dsl_ui_flat(p, rgba);
+    return p;
+}
+static void mp_build_restore_tip(char *out, size_t cap) {
+    const char *want[64]; int nw = dsl_newgame_last_mods(want, 64);
+    char add[400] = "", rem[400] = "";
+    for (int i = 0; i < dsl_mods_count(); i++) {
+        const DSLModInfo *m = dsl_mods_at(i);
+        if (!m || m->hidden || dsl_mod_is_difficulty(m->id) || (m->fix && m->wrong_build)) continue;
+        int in = 0; for (int k = 0; k < nw; k++) if (!strcmp(want[k], m->id)) { in = 1; break; }
+        if (in && !m->enabled) { if (add[0]) strlcat(add, ", ", sizeof add); strlcat(add, m->name, sizeof add); }
+        else if (!in && m->enabled) { if (rem[0]) strlcat(rem, ", ", sizeof rem); strlcat(rem, m->name, sizeof rem); }
+    }
+    out[0] = 0;
+    if (add[0]) { char t[460]; snprintf(t, sizeof t, TR("Turn on: %s"), add); strlcat(out, t, cap); }
+    if (rem[0]) { char t[460]; snprintf(t, sizeof t, TR("Turn off: %s"), rem); if (out[0]) strlcat(out, "\n", cap); strlcat(out, t, cap); }
+    if (!out[0]) snprintf(out, cap, "%s", TR("Switch back to the mods used for your last new world."));
+    dsi_utf8_fix_end(out);
+}
+/* the "Mods of this world" panel: its title, all world mods, optional launcher features line, optional Restore button, Change */
 static DSLObj mp_build(Obj set) {
     DSLObj mp = held(&h_mp);
     if (mp && mp_gen != dsi_generation()) { mp_drop(); mp = NULL; }
     if (mp) return mp;
-    mp = U->panel(tr_of(set), 0, 0, PN_W, 100, 0);
+    mp = ng_flat(tr_of(set), 0, 0, PN_W, 100, 0x00000001u);
     if (!mp) return NULL;
     hold(&h_mp, mp); mp_gen = dsi_generation(); col_w = 0; mp_stale = 1; mp_fill_w = 0;
-    DSLObj tt = U->text(mp, PN_PAD, 10, PN_W - 2 * PN_PAD, 30, TR("Mods of this world"), 20, DSL_TXT_LEFT | DSL_TXT_TITLE, 0xD9BE8FFF);
-    DSLObj body = U->text(mp, PN_PAD, MP_BODY_Y, PN_W - 2 * PN_PAD, 24, "", 16, DSL_TXT_LEFT, 0xD9C7B0FF);
-    DSLObj btn = U->button(mp, PN_W - PN_PAD - MP_BTN_W, MP_BODY_Y + 34, MP_BTN_W, MP_BTN_H, TR("Change"), mp_click, NULL);
-    hold(&h_mp_tt, tt); hold(&h_mp_body, body); hold(&h_mp_btn, btn);
+    /* Explicit frame + header band keeps the copper rule cleanly under the title at every panel height */
+    DSLObj bg = ng_flat(mp, 2, 2, PN_W - 4, 96, 0x222025FFu);
+    DSLObj band = ng_flat(mp, 2, 2, PN_W - 4, 40, 0x2D2A31FFu);
+    DSLObj hl = ng_flat(mp, 2, 42, PN_W - 4, 2, 0xB6835AFFu);
+    DSLObj bdr_t = ng_flat(mp, 0, 0, PN_W, 2, 0xB6835AFFu);
+    DSLObj bdr_b = ng_flat(mp, 0, 98, PN_W, 2, 0xB6835AFFu);
+    DSLObj bdr_l = ng_flat(mp, 0, 0, 2, 100, 0xB6835AFFu);
+    DSLObj bdr_r = ng_flat(mp, PN_W - 2, 0, 2, 100, 0xB6835AFFu);
+    hold(&h_mp_bg, bg); hold(&h_mp_band, band); hold(&h_mp_hl, hl);
+    hold(&h_mp_bt, bdr_t); hold(&h_mp_bb, bdr_b); hold(&h_mp_bl, bdr_l); hold(&h_mp_br, bdr_r);
+    DSLObj tt = U->text(mp, PN_PAD, 8, PN_W - 2 * PN_PAD, 30, TR("Mods of this world"), 20, DSL_TXT_LEFT | DSL_TXT_TITLE, 0xD9BE8FFF);
+    DSLObj body = U->text(mp, PN_PAD, MP_BODY_Y, PN_W - 2 * PN_PAD, 24, "", 16, DSL_TXT_LEFT | DSL_TXT_WRAP, 0xD9C7B0FF);
+    DSLObj feat = U->text(mp, PN_PAD, MP_BODY_Y + 26, PN_W - 2 * PN_PAD, 20, "", 13, DSL_TXT_LEFT | DSL_TXT_WRAP, 0xA69085FF);
+    DSLObj last_t = U->text(mp, PN_PAD, MP_BODY_Y + 48, PN_W - 2 * PN_PAD, 20, TR("Last new world used different mods."), 13, DSL_TXT_LEFT | DSL_TXT_WRAP, 0xD9BE8FFF);
+    DSLObj rbtn = U->button(mp, PN_PAD, MP_BODY_Y + 72, 136, MP_BTN_H, TR("Use last mods"), mp_restore_click, NULL);
+    DSLObj btn = U->button(mp, PN_W - PN_PAD - MP_BTN_W, MP_BODY_Y + 72, MP_BTN_W, MP_BTN_H, TR("Change"), mp_click, NULL);
+    if (feat) U->set_active(feat, 0);
+    if (last_t) U->set_active(last_t, 0);
+    if (rbtn) U->set_active(rbtn, 0);
+    hold(&h_mp_tt, tt); hold(&h_mp_body, body); hold(&h_mp_feat, feat);
+    hold(&h_mp_last, last_t); hold(&h_mp_rbtn, rbtn); hold(&h_mp_btn, btn);
     float bl = btn ? dsl_ui_text_line_w(btn) + 32 : 0;                 /* the button's label + its frame */
+    float rl = rbtn ? dsl_ui_text_line_w(rbtn) + 28 : 0;
     mp_btn_w = bl > MP_BTN_W ? bl : MP_BTN_W;
+    mp_rbtn_w = rl > 132.f ? rl : 132.f;
     mp_need = (tt ? dsl_ui_text_line_w(tt) : 0) + 2 * PN_PAD;
     if (mp_btn_w + 2 * PN_PAD > mp_need) mp_need = mp_btn_w + 2 * PN_PAD;
     dsl_log("newgame: Mods of this world panel made on the New Game screen (width needed %.0f)", mp_need);
     return mp;
 }
 static float text_h(DSLObj t, float w) { return U->text_height ? U->text_height(t, w) : 0; }
-/* the names at width w: every one (long ones wrap), else the first k and "+N" so the text keeps to mp_lines lines (the Load
-   list's "+N" rule); k = 0: "+N" alone. Returns 1 when the text or its height changed. */
-static int mp_fill(float w) {
-    DSLObj body = held(&h_mp_body); if (!body) return 0;
-    if (!mp_stale && w == mp_fill_w && mp_lines == mp_fill_lines) return 0;
-    mp_stale = 0; mp_fill_w = w; mp_fill_lines = mp_lines;
+/* the names at width w: every mod name when it fits (mp_lines == 0 auto-scales up to max_lines), else the first k and "+N";
+   when mp_lines > 0 (test override), strictly keeps to mp_lines lines. Returns 1 when the text or height changed. */
+static int mp_fill(float w, int max_lines) {
+    DSLObj body = held(&h_mp_body), feat = held(&h_mp_feat), last_t = held(&h_mp_last), rbtn = held(&h_mp_rbtn);
+    if (!body) return 0;
+    int cap_lines = mp_lines > 0 ? mp_lines : (max_lines > MP_LINES ? max_lines : MP_LINES);
+    if (!mp_stale && w == mp_fill_w && cap_lines == mp_fill_lines) return 0;
+    mp_stale = 0; mp_fill_w = w; mp_fill_lines = cap_lines;
     U->set_text(body, mp_all);
-    float one = text_h(body, 100000.f) / (mp_n > 1 ? mp_n : 1), max = one * mp_lines + 0.5f, h = text_h(body, w);   /* one line in its own font */
-    char t[1300]; snprintf(t, sizeof t, "%s", mp_all); int k = mp_n;
+    float one = text_h(body, 100000.f) / (mp_n > 1 ? mp_n : 1);
+    if (one < 16.f) one = 20.f;
+    float max = one * cap_lines + 0.5f, h = text_h(body, w);   /* one line in its own font */
+    char t[2200]; snprintf(t, sizeof t, "%s", mp_all); int k = mp_n;
     while (k > 0 && h > max) {
         k--;
         size_t n = 0; int c = 0;
@@ -338,24 +483,73 @@ static int mp_fill(float w) {
     }
     if (k < mp_n) dsl_log("newgame: Mods of this world: %d of %d name(s), then +%d (the hover card lists them all)", k, mp_n, mp_n - k);
     U->tooltip(body, TR("Mods of this world"), k < mp_n ? mp_all : NULL);
-    float bh = h > one ? h : one; int changed = strcmp(t, mp_text) || bh != mp_bh;
-    snprintf(mp_text, sizeof mp_text, "%s", t); mp_bh = bh; mp_k = k;
+    float bh = h > one ? h : one;
+    float fh = 0;
+    if (feat) {
+        int show_f = mp_feat_all[0] != 0 && mp_lines <= 0;
+        U->set_active(feat, show_f);
+        if (show_f) {
+            U->set_text(feat, mp_feat_all);
+            fh = text_h(feat, w);
+            if (fh < 16.f) fh = 18.f;
+        }
+    }
+    float lh = 0;
+    if (last_t) {
+        U->set_active(last_t, mp_last_diff);
+        if (mp_last_diff) { lh = text_h(last_t, w); if (lh < 16.f) lh = 18.f; }
+    }
+    if (rbtn) {
+        U->set_active(rbtn, mp_last_diff);
+        if (mp_last_diff) { char tip[1000]; mp_build_restore_tip(tip, sizeof tip); U->tooltip(rbtn, TR("Use last mods"), tip); }
+    }
+    int changed = strcmp(t, mp_text) || bh != mp_bh || fh != mp_fh || lh != mp_lh;
+    snprintf(mp_text, sizeof mp_text, "%s", t); mp_bh = bh; mp_fh = fh; mp_lh = lh; mp_k = k;
     return changed;
 }
 static void mp_layout(float w) {
-    DSLObj tt = held(&h_mp_tt), body = held(&h_mp_body), btn = held(&h_mp_btn);
-    if (tt) U->place(tt, PN_PAD, 10, w - 2 * PN_PAD, 30);
-    if (body) U->place(body, PN_PAD, MP_BODY_Y, w - 2 * PN_PAD, mp_bh);
-    if (btn) U->place(btn, w - PN_PAD - mp_btn_w, MP_BODY_Y + mp_bh + 10, mp_btn_w, MP_BTN_H);
-    mp_ht = MP_BODY_Y + mp_bh + 10 + MP_BTN_H + PN_PAD;
+    DSLObj tt = held(&h_mp_tt), body = held(&h_mp_body), feat = held(&h_mp_feat);
+    DSLObj last_t = held(&h_mp_last), rbtn = held(&h_mp_rbtn), btn = held(&h_mp_btn);
+    if (tt) U->place(tt, PN_PAD, 8, w - 2 * PN_PAD, 30);
+    float y = MP_BODY_Y;
+    if (body) { U->place(body, PN_PAD, y, w - 2 * PN_PAD, mp_bh); y += mp_bh; }
+    if (feat && mp_fh > 0) { y += 6; U->place(feat, PN_PAD, y, w - 2 * PN_PAD, mp_fh); y += mp_fh; }
+    if (last_t && mp_lh > 0) { y += 8; U->place(last_t, PN_PAD, y, w - 2 * PN_PAD, mp_lh); y += mp_lh; }
+    y += 10;
+    if (mp_last_diff && rbtn) {
+        if (mp_rbtn_w + 8 + mp_btn_w <= w - 2 * PN_PAD) {
+            U->place(rbtn, PN_PAD, y, mp_rbtn_w, MP_BTN_H);
+            if (btn) U->place(btn, w - PN_PAD - mp_btn_w, y, mp_btn_w, MP_BTN_H);
+            y += MP_BTN_H;
+        } else {
+            U->place(rbtn, PN_PAD, y, w - 2 * PN_PAD, MP_BTN_H);
+            y += MP_BTN_H + 6;
+            if (btn) U->place(btn, w - PN_PAD - mp_btn_w, y, mp_btn_w, MP_BTN_H);
+            y += MP_BTN_H;
+        }
+    } else if (btn) {
+        U->place(btn, w - PN_PAD - mp_btn_w, y, mp_btn_w, MP_BTN_H);
+        y += MP_BTN_H;
+    }
+    mp_ht = y + PN_PAD;
+    DSLObj bg = held(&h_mp_bg), band = held(&h_mp_band), hl = held(&h_mp_hl);
+    DSLObj bt = held(&h_mp_bt), bb = held(&h_mp_bb), bl = held(&h_mp_bl), br = held(&h_mp_br);
+    if (bg) U->place(bg, 2, 2, w - 4, mp_ht - 4);
+    if (band) U->place(band, 2, 2, w - 4, 40);
+    if (hl) U->place(hl, 2, 42, w - 4, 2);
+    if (bt) U->place(bt, 0, 0, w, 2);
+    if (bb) U->place(bb, 0, mp_ht - 2, w, 2);
+    if (bl) U->place(bl, 0, 0, 2, mp_ht);
+    if (br) U->place(br, w - 2, 0, 2, mp_ht);
 }
 /* both panels from the screen: x right of the window, top level with the list's top, under the title corner when they would
    meet it, inside the screen (moved up, then smaller when too tall) */
 static void col_place(Obj set, DSLObj pn, DSLObj mp) {
     float need = pn ? pn_need : 0; if (mp && mp_need > need) need = mp_need;
+    if (mp && mp_last_diff && mp_rbtn_w + 8 + mp_btn_w + 2 * PN_PAD > need && mp_rbtn_w + 8 + mp_btn_w + 2 * PN_PAD <= 400.f)
+        need = mp_rbtn_w + 8 + mp_btn_w + 2 * PN_PAD;
     float W = need < PN_W ? PN_W : need > 2 * PN_W ? 2 * PN_W : need; int relaid = 0;
     if (W != col_w) { col_w = W; if (pn) pn_layout(W); mp_fill_w = 0; relaid = 1; }
-    if (mp && (mp_fill(W - 2 * PN_PAD) || relaid)) mp_layout(W);
     Obj str = tr_of(set), fr = str ? CALL(m_parent, Obj, Obj)(str, m_parent) : NULL;   /* the window (Panel_CreateCampaignPanel) */
     float P[4], F[4], L[4], C[4], sw, sh;
     if (!str || dsl_ui_screen_rect((DSLObj)str, P) != 1) return;
@@ -363,11 +557,22 @@ static void col_place(Obj set, DSLObj pn, DSLObj mp) {
     DSLObj vp = dsl_ui_child((DSLObj)str, "Viewport"); if (!vp || dsl_ui_screen_rect(vp, L) != 1) memcpy(L, P, sizeof L);
     float lw = dsl_ui_width((DSLObj)str), s = lw > 50 ? (P[2] - P[0]) / lw : 0; if (s <= 0) return;   /* px per unit; not laid out yet */
     dsl_ui_screen_size(&sw, &sh);
-    float ph = pn ? pn_ht : 0, gap = pn && mp ? PN_GAP : 0, H = ph + gap + (mp ? mp_ht : 0);
+    float ph = pn ? pn_ht : 0, gap = pn && mp ? PN_GAP : 0;
     float m = 8 * s, x0 = F[2] + PN_GAP * s, k = (sw - m - x0) / (W * s);
     if (k > 1) k = 1;
-    float top = L[3], tmax = sh - m;                                   /* the list's top: the list scrolls, the column does not */
+    float tmax = sh - m;
     if (dsl_update_corner_rect(C) && x0 < C[2] && x0 + W * s * k > C[0] && C[1] - PN_GAP * s < tmax) tmax = C[1] - PN_GAP * s;
+    /* Fit as many mod lines as comfortably fit on screen before falling back to "+N" */
+    int max_lines = MP_LINES;
+    if (s > 0 && k > 0.05f) {
+        float avail_u = (tmax - m) / (s * k) - ph - gap - MP_BODY_Y - 10 - MP_BTN_H - PN_PAD - 56.f;
+        int fit_l = (int)(avail_u / 20.5f);
+        if (fit_l > max_lines) max_lines = fit_l;
+        if (max_lines > 40) max_lines = 40;
+    }
+    if (mp && (mp_fill(W - 2 * PN_PAD, max_lines) || relaid)) mp_layout(W);
+    float H = ph + gap + (mp ? mp_ht : 0);
+    float top = L[3];
     if (top > tmax) top = tmax;
     if (top - H * s * k < m) top = m + H * s * k < tmax ? m + H * s * k : tmax;   /* too low: up, never over the corner */
     if (top - H * s * k < m && H > 0) k = (top - m) / (H * s);         /* still too tall: smaller */
@@ -392,14 +597,52 @@ static Obj side_set(unsigned f) {
     if (!s && f % 30 == 0 && k_set) { s = dsl_view_get(k_set, DSL_VIEW_TITLE); if (live(s)) hold(&h_found, (DSLObj)s); else s = NULL; }
     return s && shown(s) ? s : NULL;
 }
+static void reopen_tick(void) {
+    if (!ng_reopen_step || !ok) return;
+    if (dsl_util_now_s() - ng_reopen_t > 12.0) { ng_reopen_step = 0; dsl_log("newgame: reopen timed out"); return; }
+    if (ng_reopen_step == 1) {
+        if (dsl_busy_reason() || dsl_reg_scene() != 1) return;
+        Obj tv = k_title ? dsl_view_get(k_title, DSL_VIEW_TITLE | DSL_VIEW_NOW) : NULL;
+        if (live(tv) && m_newgame) {
+            CALL(m_newgame, void, Obj)(tv, m_newgame);
+            ng_reopen_step = 2; ng_reopen_t = dsl_util_now_s();
+            dsl_log("newgame: reopened New Game after Apply");
+        }
+    } else if (ng_reopen_step == 2) {
+        Obj p = presenter(), v = view_of(p);
+        if (v && AT(p, o_vt, int32_t) == 0 && m_next) {
+            CALL(m_next, void, Obj)(p, m_next);
+            ng_reopen_step = 0;
+            dsl_log("newgame: moved to New Game settings");
+        } else if (v && AT(p, o_vt, int32_t) == 2) {
+            ng_reopen_step = 0;
+        }
+    }
+}
 static void side_frame(void) {
     static unsigned f; if (++f % 2) return;
+    reopen_tick();
     Obj set = side_set(f); if (!set) return;                           /* children of the settings panel: hidden with it */
+    ng_creating = 1;
     if (ok) clamp(presenter());
     DSLObj pn = ok ? pn_build(set) : NULL, mp = mp_build(set);
     if (mp && (mp_stale || f % 30 == 0)) {                             /* the names follow the levels chosen (Hell) */
         char all[sizeof mp_all]; int n = dsl_newworld_names(all, sizeof all);
         if (n != mp_n || strcmp(all, mp_all)) { snprintf(mp_all, sizeof mp_all, "%s", all); mp_n = n; mp_stale = 1; }
+        const char *fids[32]; int nf = dsl_features_on(fids, 32);
+        char fall[sizeof mp_feat_all] = "";
+        if (nf > 0) {
+            snprintf(fall, sizeof fall, "%s", TR("Also on: "));
+            for (int i = 0; i < nf; i++) {
+                const DSLModInfo *mi = mod_of(fids[i]);
+                if (i) strlcat(fall, ", ", sizeof fall);
+                strlcat(fall, mi ? mi->name : fids[i], sizeof fall);
+            }
+            dsi_utf8_fix_end(fall);
+        }
+        if (strcmp(fall, mp_feat_all)) { snprintf(mp_feat_all, sizeof mp_feat_all, "%s", fall); mp_stale = 1; }
+        int ld = dsl_newgame_last_differs();
+        if (ld != mp_last_diff) { mp_last_diff = ld; mp_stale = 1; }
     }
     if (pn || mp) col_place(set, pn, mp);
 }
@@ -533,6 +776,7 @@ void dsl_newgame_test_cmd(const JNode *j) {
     } else if (!strcmp(op, "next") && v && AT(p, o_vt, int32_t) != 2) {
         CALL(m_next, void, Obj)(p, m_next); dsl_log("newgame test: next (view type now %d)", AT(p, o_vt, int32_t));
     } else if (!strcmp(op, "start") && v && AT(p, o_vt, int32_t) == 2) {
+        ng_creating = 1;
         dsl_log("newgame test: start (combat %d, management %d)", AT(p, o_cd, int32_t), AT(p, o_md, int32_t)); CALL(m_next, void, Obj)(p, m_next);
     } else if (!strcmp(op, "set") && v) {
         Choices x; choices_of(p, &x);
@@ -552,8 +796,12 @@ void dsl_newgame_test_cmd(const JNode *j) {
         if (live(sr)) CALL(m_sr_vpos, void, Obj, float)(sr, pos, m_sr_vpos);
         dsl_log("newgame test: scroll %.2f (%s)", pos, live(sr) ? "ScrollRect" : "no ScrollRect");
     } else if (!strcmp(op, "mods_lines")) {                            /* the most lines of names (a long list's "+N") */
-        JNode *n = json_get(j, "n"); mp_lines = n && n->t == JN_NUM && n->num >= 1 ? (int)n->num : MP_LINES; mp_stale = 1;
+        JNode *n = json_get(j, "n"); mp_lines = n && n->t == JN_NUM && n->num >= 1 ? (int)n->num : 0; mp_stale = 1;
         dsl_log("newgame test: mods_lines %d", mp_lines);
+    } else if (!strcmp(op, "change")) {
+        dsl_newworld_change();
+    } else if (!strcmp(op, "restore")) {
+        mp_restore_click(NULL, NULL);
     } else if (!strcmp(op, "force")) {                                 /* a level written past the selectors (a key path): clamp() */
         JNode *n = json_get(j, "combat"); if (p && n && n->t == JN_NUM) AT(p, o_cd, int32_t) = (int)n->num;
         dsl_log("newgame test: force combat %d", p ? AT(p, o_cd, int32_t) : -1);

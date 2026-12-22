@@ -121,6 +121,16 @@ const char *dsl_busy_reason(void);              /* session busy / soft restart r
    (takes effect the next time it is loaded: the "Load it with them?" question then offers that set). */
 int dsl_world_mods(const char *guid, const char **ids, int max);    /* count; an unknown world = the running set; 0 = vanilla */
 int dsl_world_set_mods(const char *guid, const char *const *ids, int n);
+void dsl_reg_note_loaded_world(void);                               /* LoadCampaign ran (distinguishes load vs New Game) */
+int dsl_reg_apply_newgame_last(const char *const *ids, int n, const char *settings_lines, char *why, size_t cap);
+
+/* last new-game mod configuration (ui/dsl_newgame.c, persisted in <data>/Mods/newgame.json) */
+int dsl_newgame_last_mods(const char **ids, int max);               /* count; -1 = never recorded */
+int dsl_newgame_last_settings(char *out, size_t cap);               /* '\n'-joined "<mod>/<set>@<v>"; returns length */
+int dsl_newgame_last_differs(void);                                 /* 1 = recorded last_mods/settings differ from running set */
+int dsl_newgame_save_last_mods(const char *const *ids, int n, const char *settings_lines);
+void dsl_newgame_record_current(void);                              /* record currently enabled mods + running settings */
+void dsl_win_open_newgame(void) __attribute__((weak));              /* Mods window opened from New Game [Change] */
 
 /* crash reports (dsl_crash.c): -2 = not in this start, -1 = not asked yet, 0 = no, 1 = yes */
 int dsl_crash_consent(void);

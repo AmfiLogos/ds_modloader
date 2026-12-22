@@ -776,7 +776,7 @@ int dsl_world_mods(const char *guid, const char **ids, int max) {
 int dsl_world_mods_all(const char *guid, const char **ids, int max) {
     int n = dsl_world_mods(guid, ids, max);
     for (int i = 0; i < nmi && n < max; i++) {
-        if (!MI[i].enabled || MI[i].feature || fix_obsolete(i) || strcmp(MI[i].scope, "client")) continue;
+        if (!MI[i].enabled || MI[i].hidden || MI[i].feature || fix_obsolete(i) || strcmp(MI[i].scope, "client")) continue;
         int dup = 0; for (int j = 0; j < n; j++) dup |= !strcmp(ids[j], MI[i].id);
         if (!dup) ids[n++] = MI[i].id;
     }
@@ -864,24 +864,50 @@ void dsl_world_change(const char *guid, const char *save_name) {
     else dsl_log("reg: world [Change]: no Mods window in this build");
 }
 int dsl_newgame_levels(int *combat, int *management);
-/* the New Game screen's "Mods of this world" (ui/dsl_newgame.c): the running set as the world made there will use it (Hell
-   only when a level chosen is Hell), one name per line ("none" when empty); returns how many */
+/* the New Game screen's "Mods of this world" (ui/dsl_newgame.c): the running gameplay set as the world made there will
+   use it (Hell only when a level chosen is Hell), plus every active client game mod (matching dsl_world_mods_all), one name
+   per line ("none" when empty); returns how many */
 int dsl_newworld_names(char *out, size_t cap) {
     int c = -1, m = -1; dsl_newgame_levels(&c, &m); dsl_world_note_level("new", c, m);
     char k[512]; key_diff("new", run_key, 1, k, sizeof k);
+    mods_scan();
+    const char *ids[MAXM]; int n = 0;
+    if (strcmp(k, "vanilla")) {
+        for (char *sv = NULL, *t = strtok_r(k, "+", &sv); t && n < MAXM; t = strtok_r(NULL, "+", &sv)) ids[n++] = t;
+    }
+    for (int i = 0; i < nmi && n < MAXM; i++) {
+        if (MI[i].active != 1 || MI[i].hidden || MI[i].feature || fix_obsolete(i) || strcmp(MI[i].scope, "client")) continue;
+        int dup = 0; for (int j = 0; j < n; j++) dup |= !strcmp(ids[j], MI[i].id);
+        if (!dup) ids[n++] = MI[i].id;
+    }
     out[0] = 0;
-    if (!strcmp(k, "vanilla")) { snprintf(out, cap, "%s", TR("none")); return 0; }
-    int n = 0; char one[300];
-    for (char *sv = NULL, *t = strtok_r(k, "+", &sv); t; t = strtok_r(NULL, "+", &sv), n++) {
-        const DSLModInfo *mi = mod_by_id(t);
-        if (mi) snprintf(one, sizeof one, "%s", mi->name); else snprintf(one, sizeof one, TR("%s (not installed)"), t);
-        if (n) strlcat(out, "\n", cap);
+    if (!n) { snprintf(out, cap, "%s", TR("none")); return 0; }
+    char one[300];
+    for (int i = 0; i < n; i++) {
+        const DSLModInfo *mi = mod_by_id(ids[i]);
+        if (mi) snprintf(one, sizeof one, "%s", mi->name); else snprintf(one, sizeof one, TR("%s (not installed)"), ids[i]);
+        if (i) strlcat(out, "\n", cap);
         strlcat(out, one, cap);
     }
     dsi_utf8_fix_end(out);
     return n;
 }
-void dsl_newworld_change(void) { if (dsl_win_open) dsl_win_open(NULL); else dsl_log("reg: New Campaign [Change]: no Mods window in this build"); }
+void dsl_newworld_change(void) {
+    if (dsl_win_open_newgame) dsl_win_open_newgame();
+    else if (dsl_win_open) dsl_win_open(NULL);
+    else dsl_log("reg: New Campaign [Change]: no Mods window in this build");
+}
+int dsl_reg_apply_newgame_last(const char *const *ids, int n, const char *settings_lines, char *why, size_t cap) {
+    if (settings_lines && *settings_lines) {
+        dsl_settings_undo();
+        dsl_settings_take_lines(settings_lines);
+    }
+    dsl_soft_reopen_request("newgame");
+    char w[300] = ""; if (!why) { why = w; cap = sizeof w; }
+    int r = dsl_apply_mods(ids, n, why, cap);
+    if (r) { dsl_soft_reopen_request(NULL); dsl_settings_undo(); }
+    return r;
+}
 
 static Obj mainflow(void);
 static int32_t off_scene = -1, off_cd = -1;
@@ -1214,6 +1240,7 @@ static int open_levels(int *c, int *m) {                                  /* the
     return 1;
 }
 int dsl_world_is_temporary(const char *guid);                          /* dsl_world.c: a module's temporary world */
+int dsl_newgame_consume_creating(void);                                /* ui/dsl_newgame.c: 1 when entering a new world */
 static void world_frame(void) {
     static unsigned f; if (++f % 5) return;
     Obj mf = mainflow(); int sc = mf && off_scene >= 0 ? AT(mf, off_scene, int32_t) : -1;
@@ -1231,6 +1258,7 @@ static void world_frame(void) {
         char offs[512] = ""; for (int i = 0; i < nmi; i++) if (fix_default(i) && !in_plus(run_key, MI[i].id)) plus_add(offs, sizeof offs, MI[i].id);
         world_offs_put(g, offs);
         worlds_save(g, rk); dsl_log("reg: world %s registered with this mod set (%s)%s%s", g, rk, offs[0] ? ", fixes off: " : "", offs);
+        if (dsl_newgame_consume_creating()) dsl_newgame_record_current();
     }
     else if (!dsl_key_same(k, rk)) dsl_log("reg: world %s is open with %s, registered with %s (multiplayer guest or a launcher load)", g, rk, k);
 }
@@ -1267,6 +1295,27 @@ __attribute__((weak)) void dsl_newgame_install(void) {}
 __attribute__((weak)) void dsl_newgame_frame(void) {}
 __attribute__((weak)) void dsl_newgame_test_cmd(const JNode *j) { (void)j; }
 __attribute__((weak)) int dsl_newgame_levels(int *combat, int *management) { (void)combat; (void)management; return 0; }
+__attribute__((weak)) int dsl_newgame_consume_creating(void) { return 0; }
+__attribute__((weak)) void dsl_newgame_cancel_creating(void) {}
+__attribute__((weak)) int dsl_newgame_save_last_mods(const char *const *ids, int n, const char *settings_lines) { (void)ids; (void)n; (void)settings_lines; return 0; }
+__attribute__((weak)) int dsl_newgame_last_mods(const char **ids, int max) { (void)ids; (void)max; return -1; }
+__attribute__((weak)) int dsl_newgame_last_settings(char *out, size_t cap) { if (out && cap) out[0] = 0; return 0; }
+__attribute__((weak)) int dsl_newgame_last_differs(void) { return 0; }
+void dsl_reg_note_loaded_world(void) { dsl_newgame_cancel_creating(); }
+void dsl_newgame_record_current(void) {
+    mods_scan();
+    const char *ids[MAXM]; int n = 0;
+    static char sl[16384]; sl[0] = 0;
+    for (int i = 0; i < nmi && n < MAXM; i++) {
+        if (!MI[i].enabled || MI[i].hidden || MI_diff[i] || fix_obsolete(i)) continue;
+        ids[n++] = MI[i].id;
+        char one[4096]; if (dsl_settings_lines(MI[i].id, one, sizeof one) > 0 && one[0]) {
+            if (sl[0]) strlcat(sl, "\n", sizeof sl);
+            strlcat(sl, one, sizeof sl);
+        }
+    }
+    dsl_newgame_save_last_mods(ids, n, sl);
+}
 int dsl_ui_test_tip_targets(DSLObj *out, int max);
 int dsl_ui_test_tip_keep(float el[4], float keep[][4], int max);
 static int hv_wait; static char hv_what[120];
