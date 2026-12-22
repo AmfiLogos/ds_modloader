@@ -22,7 +22,7 @@
 // EventSystem.Update returned, never inside a game call chain).
 #include "dsl_internal.h"
 #include "dsl_os.h"
-#include "../sdk/dsl_sdk.h"
+#include "dsl_menu.h"
 #include <stdbool.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -256,16 +256,27 @@ static void tmp_set(Obj t, const char *s) {
 static const Col C_MAIN = { 0.8f, 0.745f, 0.722f, 1 }, C_SUB = { 0.651f, 0.565f, 0.522f, 1 }, C_WHITE = { 1, 1, 1, 1 },
                  C_ROW1 = { 0.212f, 0.196f, 0.227f, 1 }, C_BOXF = { 0.133f, 0.125f, 0.145f, 1 },
                  C_GREY = { 0.45f, 0.42f, 0.45f, 1 }, C_FIELD = { 0.6f, 0.58f, 0.6f, 1 };
-enum { S_BOX, S_NBTN, S_CHK10, S_OFF10, S_N };
-static const char *const spr_names[S_N] = { "Box", "Button_Normal", "CheckBox_Checked", "CheckBox_Normal" };
+enum { S_BOX, S_NBTN, S_CHK10, S_OFF10, S_TIPBOX, S_DIV, S_DIVLO, S_HBAR, S_HFILL, S_N };
+#define S_REQ 4
+static const char *const spr_names[S_N] = {
+    "Box", "Button_Normal", "CheckBox_Checked", "CheckBox_Normal",
+    "Box", "Devider", "Devider_LowLevel", "HorizontalNumbericBar_base", "HorizontalNumbericBar_Color_Normal"
+};
 /* toggles: the game's dark square check box, 10 x 10 (CheckBox_Normal off, CheckBox_Checked on = the same square with
    a tick), square corners and a brown frame, so an off box shows on the dark rows too. Not the 5 x 5 Settings sprites
    (CheckBox_Selected / CheckBox_Normal 5 x 5, a28dd17): their corner pixels and the off one's centre are see-through,
-   so drawn at 20 they looked like round rings (owner 2026-10-20). Only the 10 x 10 CheckBox_Normal is taken. */
+   so drawn at 20 they looked like round rings (owner 2026-10-20). Only the 10 x 10 CheckBox_Normal is taken.
+   S_TIPBOX filters Tooltip_ETC's clean 138x200 Box (uniform fill, notched rim) vs CommonNotice's 273x104 Box. */
 static int spr_ok(int k, Obj sp) {
-    if ((k != S_CHK10 && k != S_OFF10) || !m_spr_rect) return 1;
+    if (!m_spr_rect) return k < S_REQ;
     R4 r = CALL(m_spr_rect, R4, Obj)(sp, m_spr_rect);
-    return r.w > 9.5f && r.w < 10.5f && r.h > 9.5f && r.h < 10.5f;
+    if (k == S_CHK10 || k == S_OFF10) return r.w > 9.5f && r.w < 10.5f && r.h > 9.5f && r.h < 10.5f;
+    if (k == S_TIPBOX) return r.w > 130.f && r.w < 146.f && r.h > 190.f && r.h < 210.f;
+    if (k == S_DIV) return r.w > 100.f && r.h >= 2.f && r.h <= 6.f;
+    if (k == S_DIVLO) return r.w > 100.f && r.h >= 1.f && r.h <= 4.f;
+    if (k == S_HBAR) return r.w > 100.f && r.h >= 3.f && r.h <= 10.f;
+    if (k == S_HFILL) return r.w >= 2.f && r.w <= 12.f && r.h >= 2.f && r.h <= 12.f;
+    return 1;
 }
 static uintptr_t h_spr[S_N], h_cinzel, h_body_font, h_body_mat, h_plain_mat, h_title_mat;   /* per language: title font, body font,
                                                                      body / field / small-title materials (the game's look) */
@@ -295,7 +306,7 @@ static void assets_scan(int force) {
     if (scan_done || (!force && (!kit_used || frames - scan_last < 300 || scans >= 30 || clock_s() - scan_t < 1.0))) return;
     if (scan_scene != dsl_view_scene()) { scan_scene = dsl_view_scene(); scene_scans = 0; }
     if (!force && scene_scans >= 3) return;
-    prefab_touch(8); prefab_touch(2); prefab_touch(13); prefab_touch(5);   /* load popup prefabs: their sprites too (as mpmenu) */
+    prefab_touch(8); prefab_touch(2); prefab_touch(13); prefab_touch(5); prefab_touch(6);   /* load popup prefabs: their sprites too (6 = Options bars) */
     Obj arr = dsl_view_assets(K.Sprite, force ? DSL_VIEW_NOW : 0); int n = arr_n(arr), found = 0;
     if (!arr) return;                                                  /* loading, or a search ran this frame: later */
     scan_last = frames; scans++; scene_scans++; scan_t = clock_s();
@@ -307,11 +318,12 @@ static void assets_scan(int force) {
         Obj fa = dsl_view_assets(K.FontAsset, DSL_VIEW_NOW); int nf = arr_n(fa);
         for (int i = 0; i < nf; i++) { Obj f = arr_at(fa, i); char nm[64]; obj_name(f, nm, sizeof nm); if (!strcmp(nm, "Cinzel-Bold SDF")) { hset(&h_cinzel, f); break; } }
     }
-    int miss = 0; char ms[160] = ""; size_t o = 0;
-    for (int k = 0; k < S_N; k++) if (!hget(h_spr[k])) { miss++; o += (size_t)snprintf(ms + o, o < sizeof ms ? sizeof ms - o : 0, " %s", spr_names[k]); }
+    int miss = 0, om = 0; char ms[160] = ""; size_t o = 0;
+    for (int k = 0; k < S_REQ; k++) if (!hget(h_spr[k])) { miss++; o += (size_t)snprintf(ms + o, o < sizeof ms ? sizeof ms - o : 0, " %s", spr_names[k]); }
+    for (int k = S_REQ; k < S_N; k++) if (!hget(h_spr[k])) om++;
     if (!hget(h_cinzel)) { miss++; snprintf(ms + o, o < sizeof ms ? sizeof ms - o : 0, " Cinzel"); }
-    dsl_log("ui: assets scan %d (%d sprites loaded): %d found, missing%s", scans, n, found, miss ? ms : " none");
-    if (!miss) scan_done = 1;
+    dsl_log("ui: assets scan %d (%d sprites loaded): %d found, missing%s (native extras %d/%d)", scans, n, found, miss ? ms : " none", (S_N - S_REQ) - om, S_N - S_REQ);
+    if (!miss && !om) scan_done = 1;
 }
 static Obj spr(int k) { Obj s = hget(h_spr[k]); if (!s && h_spr[k]) { hfree(&h_spr[k]); scan_done = 0; } return s; }
 
@@ -1420,6 +1432,38 @@ static void k_tooltip(DSLObj target, const char *title, const char *body) {
 void dsl_ui_tip_below(DSLObj target) { for (int i = 0; i < ntips; i++) if (tips[i].target == target) tips[i].below = 1; }
 /* a kit panel as a flat colour (no frame sprite), no click target: bars, lines */
 void dsl_ui_flat(DSLObj o, uint32_t rgba) { W *w = w_of(o); Obj r = w ? w_root(w) : (Obj)o; Obj im = r ? comp_get(r, K.Image) : NULL; if (im) img_set(im, NULL, rgba_col(rgba, C_WHITE), 0); }
+/* native game UI sprites sliced at 2 canvas units per pixel (ppu=50, matching Button_Normal): returns 1 if applied */
+static uintptr_t h_nspr[5], h_nspr_src[5];
+static Obj nspr_sliced(int idx, Obj stock, V4 border) {
+    if (!stock || idx < 0 || idx >= 5) return NULL;
+    Obj s = hget(h_nspr[idx]);
+    if (s && hget(h_nspr_src[idx]) == stock) return s;
+    if (!m_spr_create7 || !m_spr_tex || !m_spr_texrect) return stock;
+    Obj tex = CALL(m_spr_tex, Obj, Obj)(stock, m_spr_tex);
+    R4 r = CALL(m_spr_texrect, R4, Obj)(stock, m_spr_texrect);
+    if (!alive(tex) || r.w < 2 || r.h < 2) return stock;
+    s = CALL(m_spr_create7, Obj, Obj, R4, V2, float, uint32_t, int, V4)(tex, r, (V2){ 0.5f, 0.5f }, 50.f, 0, 0, border, m_spr_create7);
+    if (!alive(s)) return stock;
+    hset(&h_nspr[idx], s); hset(&h_nspr_src[idx], stock);
+    return s;
+}
+int dsl_ui_native_sprite(DSLObj o, int kind, uint32_t rgba) {
+    W *w = w_of(o); Obj r = w ? w_root(w) : (Obj)o; Obj im = r ? comp_get(r, K.Image) : NULL;
+    if (!im) return 0;
+    int sk = -1; V4 bd = { 0, 0, 0, 0 };
+    if (kind == DSL_NSPR_BOX)        { sk = S_TIPBOX; bd = (V4){ 4, 4, 4, 4 }; }
+    else if (kind == DSL_NSPR_DIV)   { sk = S_DIV;    bd = (V4){ 1, 0, 1, 0 }; }
+    else if (kind == DSL_NSPR_DIVLO) { sk = S_DIVLO;  bd = (V4){ 13, 0, 13, 0 }; }
+    else if (kind == DSL_NSPR_HBAR)  { sk = S_HBAR;   bd = (V4){ 4, 2, 4, 2 }; }
+    else if (kind == DSL_NSPR_HFILL) { sk = S_HFILL;  bd = (V4){ 1, 1, 1, 1 }; }
+    Obj stock = sk >= 0 ? spr(sk) : NULL;
+    if (!stock && sk >= 0) { assets_scan(0); stock = spr(sk); }
+    if (!stock) { img_set(im, NULL, rgba_col(rgba, C_WHITE), 0); return 0; }
+    Obj sp = nspr_sliced(kind - 1, stock, bd);
+    img_set(im, sp, rgba_col(rgba, C_WHITE), 1);
+    if (m_img_ppm) CALL(m_img_ppm, void, Obj, float)(im, 1.f, m_img_ppm);
+    return 1;
+}
 /* a kit widget as a square of side `size` centred at (cx, cy) of its parent (top-left units), turned by deg degrees
    (45 = a diamond) */
 void dsl_ui_turned(DSLObj o, float cx, float cy, float size, float deg) {

@@ -135,7 +135,8 @@ void dsl_win_named_drop(const char *prefix) { size_t n = strlen(prefix); for (in
 /* ---------------------------------------------------------------- the Mods tab */
 #define NM 64
 static struct { const DSLModInfo *m; int on, base; DSLObj row, warn, allw; } mods[NM]; static int nmods;   /* base: running set, or the world's; warn: save warning line (owner item 9); allw: a fix's "On in all worlds" */
-static int world_mode; static char world_guid[80], world_name[120];   /* Mods tab bound to one world (Load list "Change") */
+static struct { const DSLModInfo *m; int on; } gmods[NM]; static int ngmods;   /* read-only global mods shown in world_mode (client mods, launcher features, active custom difficulty) */
+static int world_mode, newgame_origin; static char world_guid[80], world_name[120];   /* Mods tab bound to one world (Load list "Change"), or opened from New Game [Change] */
 static DSLObj m_status, m_apply, m_undo, m_save, m_field, m_fsave, m_fcancel, m_glist, m_gmark, m_gnone, m_share, m_import;
 static DSLObj g_row[32], g_del[32]; static int ng_rows, naming, applying, applying_seen_busy;
 static double applying_t;
@@ -528,8 +529,20 @@ static void apply_click(void *ud, DSLObj w) {
         mods_sync(); return;
     }
     char why[300] = "";
-    dsl_soft_reopen_request("mods");                                   /* the new game opens this window again (handoff) */
+    if (newgame_origin) {
+        static char sl[16384]; sl[0] = 0;
+        for (int i = 0; i < n; i++) {
+            char one[4096];
+            if (dsl_settings_lines_edit(ids[i], one, sizeof one) > 0 && one[0]) {
+                if (sl[0]) strlcat(sl, "\n", sizeof sl);
+                strlcat(sl, one, sizeof sl);
+            }
+        }
+        dsl_newgame_save_last_mods(ids, n, sl);
+    }
+    dsl_soft_reopen_request(newgame_origin ? "newgame" : "mods");      /* the new game opens the caller again (handoff) */
     if (dsl_apply_mods(ids, n, why, sizeof why)) { dsl_soft_reopen_request(NULL); snprintf(m_note, sizeof m_note, TR("The mods did not change: %s"), why[0] ? why : TR("the game did not allow the change")); dsi_utf8_fix_end(m_note); mods_sync(); return; }
+    newgame_origin = 0;
     applying = 1; applying_seen_busy = 0; applying_t = now_s(); m_note[0] = 0;
     dsl_log("win: Apply: %d mods, soft restart started: the window closes (the loading screen covers the screen)", n);
     destroy_all();                                                     /* the game's loading screen must be on top */
@@ -597,6 +610,7 @@ static void subtabs_show(void) {
 }
 static void settings_click(void *ud, DSLObj w);
 static float mod_row(DSLObj list, int i, float y);
+static float global_mod_row(DSLObj list, int g, float y);
 /* the mod tags' legend (owner 2026-11-02 item 33; template dsl_modtags.h) at the list's top: what the row badges mean */
 static float tags_legend(DSLObj list, float y) {
     DSLObj lg[DSL_TAG_N] = { 0 };
@@ -608,31 +622,36 @@ static float tags_legend(DSLObj list, float y) {
 static void diff_click(void *ud, DSLObj w) { (void)ud; U->toggle_set(w, 1); }   /* greyed; a click never turns it off */
 static void mods_open(DSLObj root, float w, float h) {
     m_szk_btn[0] = m_szk_btn[1] = NULL;
-    nmods = 0; naming = 0; ng_rows = 0; m_gmark = m_gnone = NULL;
+    nmods = 0; ngmods = 0; naming = 0; ng_rows = 0; m_gmark = m_gnone = NULL;
     read_only = dsl_reg_scene() == 2;
     snprintf(m_note, sizeof m_note, "%s", carry_note); carry_note[0] = 0;
     if (!world_mode && nkeep < 0) { char fail[400]; int n = dsl_pkg_refresh(fail, sizeof fail); if (n || fail[0]) refresh_note(n, fail); }
+    const char *wid[NM]; int nwid = world_mode ? dsl_world_mods(world_guid, wid, NM) : 0;
     /* game mods, fixes, then launcher mods (owner 2026-10-20: Multiplayer, Units Laboratory start from the title, never
        from a world; 2026-10-24: fixes for bugs of the game apart); each has its own tab, all in one list so a change on
-       one tab stays when another opens. A world's Mods tab shows its fixes and game mods (no tabs): launcher mods are not
-       per world, and a mod or fix of scope client is on or off for all worlds together (its switch in the title's window;
-       UX L3: a world's switch for it said "Saved" but a world's set only holds gameplay mods). */
+       one tab stays when another opens. A world's Mods tab edits its gameplay mods and fixes, and shows global mods
+       (client mods, launcher features, active custom difficulty) as read-only rows so every active mod shown on the Load
+       Campaign summary is also visible here without ever writing client/feature mods into worlds.json. */
     for (int pass = 0; pass < 3; pass++)
         for (int i = 0; i < dsl_mods_count() && nmods < NM; i++) {
             const DSLModInfo *m = dsl_mods_at(i);
             if (!m || m->hidden || tab_of(m) != pass) continue;
             if (m->fix && m->wrong_build) continue;                      /* bug-fix mod for another game build (or fixed natively here): hidden */
-            if (world_mode && (pass == 2 || (m->scope && !strcmp(m->scope, "client")))) continue;
-            if (world_mode && dsl_mod_is_difficulty(m->id)) continue;   /* a world uses Hell by its level, never by a switch */
+            if (world_mode && (pass == 2 || (m->scope && !strcmp(m->scope, "client")) || dsl_mod_is_difficulty(m->id))) {
+                if (ngmods < NM) {
+                    int on = m->enabled != 0;
+                    if (dsl_mod_is_difficulty(m->id)) { on = 0; for (int k = 0; k < nwid; k++) if (!strcmp(wid[k], m->id)) { on = 1; break; } }
+                    gmods[ngmods].m = m; gmods[ngmods].on = on; ngmods++;
+                }
+                continue;
+            }
             /* a custom difficulty runs always (owner 2026-10-25): its row has no switch of its own, so it is never in an
                Apply's set (the profile keeps it off: the title's multiplayer set leaves it out, dsl_reg.c hello_has) */
             mods[nmods].m = m; mods[nmods].base = m->enabled != 0 && !dsl_mod_is_difficulty(m->id); mods[nmods].row = mods[nmods].warn = mods[nmods].allw = NULL; nmods++;
         }
-    if (world_mode) {                                                  /* gameplay mods: the world's set; client mods stay as they run */
-        const char *wid[NM]; int wn = dsl_world_mods(world_guid, wid, NM);
+    if (world_mode) {                                                  /* gameplay mods: the world's set */
         for (int i = 0; i < nmods; i++) {
-            if (mods[i].m->scope && !strcmp(mods[i].m->scope, "client")) continue;
-            int in = 0; for (int k = 0; k < wn; k++) if (!strcmp(wid[k], mods[i].m->id)) in = 1;
+            int in = 0; for (int k = 0; k < nwid; k++) if (!strcmp(wid[k], mods[i].m->id)) in = 1;
             mods[i].base = in;
         }
     }
@@ -667,8 +686,10 @@ static void mods_open(DSLObj root, float w, float h) {
         for (int i = 0; i < nmods; i++) if (tab_of(mods[i].m) == m_tab) shown++;
         if (shown) { y = tab_desc(list, m_tab); y += tags_legend(list, y); }
         for (int i = 0; i < nmods; i++) if (tab_of(mods[i].m) == m_tab) y += mod_row(list, i, y);
-    } else {                                                           /* "Fixes", then "Mods"; only the ones on (at the opening) */
-        int any = 0; for (int i = 0; i < nmods; i++) any += !active_only() || mods[i].on;
+    } else {                                                           /* "Fixes", "Mods", then read-only "Every world (global)" */
+        int any = 0;
+        for (int i = 0; i < nmods; i++) any += !active_only() || mods[i].on;
+        for (int g = 0; g < ngmods; g++) any += !active_only() || gmods[g].on;
         if (any) y = 6 + tags_legend(list, 6);
         for (int sec = 1; sec >= 0; sec--) {
             int n = 0; for (int i = 0; i < nmods; i++) n += tab_of(mods[i].m) == sec && (!active_only() || mods[i].on);
@@ -679,8 +700,21 @@ static void mods_open(DSLObj root, float w, float h) {
             for (int i = 0; i < nmods; i++) if (tab_of(mods[i].m) == sec && (!active_only() || mods[i].on)) y += mod_row(list, i, y);
             shown += n;
         }
+        int gn = 0; for (int g = 0; g < ngmods; g++) gn += !active_only() || gmods[g].on;
+        if (gn) {
+            const char *gt = TR("Every world (global)");
+            named(U->text(list, 12, y + 8, m_lw - 56, 28, gt, 18, DSL_TXT_LEFT | DSL_TXT_TITLE, GOLD), 3, "section:global", NULL, NULL, gt);
+            y += 38;
+            const char *gd = TR("Same for all worlds. Change these in the title Mods window.");
+            float dh = 20;
+            DSLObj dt = U->text(list, 12, y, m_lw - 56, dh, gd, 13, DSL_TXT_LEFT | DSL_TXT_WRAP, SUB);
+            { float ph = dt && U->text_height ? U->text_height(dt, m_lw - 56) : 0; if (ph > dh + 2) { dh = ph; U->place(dt, 12, y, m_lw - 56, dh); } }
+            y += dh + 8;
+            for (int g = 0; g < ngmods; g++) if (!active_only() || gmods[g].on) y += global_mod_row(list, g, y);
+            shown += gn;
+        }
     }
-    if (!shown) { const char *e = world_mode && nmods ? TR("No mods are on for this world. Switch off \"Show only active mods\" to see every mod.")
+    if (!shown) { const char *e = world_mode && (nmods || ngmods) ? TR("No mods are on for this world. Switch off \"Show only active mods\" to see every mod.")
                                 : world_mode ? TR("No mods are installed.") : m_tab == 2 ? TR("No launcher mods installed.")
                                 : m_tab == 1 ? TR("No fixes installed.") : TR("No game mods installed.");
                   DSLObj et = U->text(list, 12, 8, m_lw - 56, 40, e, 16, DSL_TXT_LEFT | DSL_TXT_WRAP, SUB);
@@ -824,6 +858,37 @@ static float mod_row(DSLObj list, int i, float y) {
         }
     }
     return rh;
+}
+static void global_noop_on(void *ud, DSLObj w) { (void)ud; U->toggle_set(w, 1); }
+static void global_noop_off(void *ud, DSLObj w) { (void)ud; U->toggle_set(w, 0); }
+static float global_mod_row(DSLObj list, int g, float y) {
+    float rh = 66;
+    const DSLModInfo *m = gmods[g].m;
+    int on = gmods[g].on;
+    char lb[160], nm[100];
+    snprintf(lb, sizeof lb, m->version && m->version[0] ? "%s  (v%s)" : "%s", m->name, m->version);
+    float tgx = m_lw - 32 - DSL_MODTAGS_W + DSL_MODTAG_GAP;
+    DSLObj t = U->toggle(list, 0, y, tgx - DSL_MODTAG_GAP, lb, on, on ? global_noop_on : global_noop_off, NULL);
+    U->set_enabled(t, 0);
+    snprintf(nm, sizeof nm, "gmod:%s", m->id); named(t, 3, nm, NULL, NULL, on ? "on" : "off");
+    {
+        DSLObj tk = NULL, ts = NULL;
+        dsl_modtags_row(U, list, tgx, y + 2, m, &tk, &ts);
+        int k = dsl_modtag_kind(m->fix, m->vanilla_plus, m->scope), sd = dsl_modtag_side(m->scope);
+        if (tk) { snprintf(nm, sizeof nm, "tag-kind:%s", m->id); named(tk, 3, nm, NULL, NULL, dsl_modtags_kind_id(k)); }
+        if (ts) { snprintf(nm, sizeof nm, "tag-side:%s", m->id); named(ts, 3, nm, NULL, NULL, dsl_modtags_side_id(sd)); }
+    }
+    int bad = m->enabled && m->active != 1 && m->reason && m->reason[0];
+    char d[1200];
+    if (bad) snprintf(d, sizeof d, TR("Not running: %s"), TR(m->reason));
+    else if (dsl_mod_is_difficulty(m->id)) snprintf(d, sizeof d, TR("Always on. Only worlds on %s use it."), dsl_mod_difficulty_name(m->id));
+    else snprintf(d, sizeof d, "%s", m->description ? m->description : "");
+    dsi_utf8_fix_end(d);
+    float dw = m_lw - 56, dh = rh - 40;
+    DSLObj tx = U->text(list, 12, y + 38, dw, dh, d, 14, DSL_TXT_LEFT | DSL_TXT_WRAP, bad ? WARN : SUB);
+    { float ph = tx && U->text_height ? U->text_height(tx, dw) : 0; if (ph > dh) { dh = ph; U->place(tx, 12, y + 38, dw, dh); rh = 40 + dh; } }
+    snprintf(nm, sizeof nm, "gdesc:%s", m->id); named(tx, 3, nm, NULL, NULL, d);
+    return rh + 4;
 }
 /* "Show only active mods" (a world's window): the list is built again with the switches as the player left them */
 static void active_only_change(void *ud, DSLObj w) {
@@ -1151,7 +1216,29 @@ static void rebind(int wm) {                                          /* the Mod
     if (wm != world_mode && is_open && cur == 0) { world_mode = wm; tab_close(); return; }
     world_mode = wm;
 }
-void dsl_win_open(const char *tab_id) { if (!is_open) { set_page[0] = 0; m_tab = 0; } rebind(0); snprintf(want_tab, sizeof want_tab, "%s", tab_id ? tab_id : "mods"); want_open = 1; }
+void dsl_win_open(const char *tab_id) { if (!is_open) { set_page[0] = 0; m_tab = 0; newgame_origin = 0; } rebind(0); snprintf(want_tab, sizeof want_tab, "%s", tab_id ? tab_id : "mods"); want_open = 1; }
+void dsl_win_open_newgame(void) {
+    newgame_origin = 1;
+    if (!is_open) { set_page[0] = 0; m_tab = 0; }
+    rebind(0);
+    if (dsl_newgame_last_differs()) {
+        const char *want[NM]; int nw = dsl_newgame_last_mods(want, NM);
+        if (nw >= 0) {
+            nkeep = 0;
+            for (int i = 0; i < dsl_mods_count() && nkeep < NM; i++) {
+                const DSLModInfo *m = dsl_mods_at(i);
+                if (!m || m->hidden || dsl_mod_is_difficulty(m->id) || (m->fix && m->wrong_build)) continue;
+                int in = 0; for (int k = 0; k < nw; k++) if (!strcmp(want[k], m->id)) { in = 1; break; }
+                snprintf(keep_ids[nkeep], 64, "%s", m->id); keep_on[nkeep++] = in;
+            }
+            static char ls[16384];
+            if (dsl_newgame_last_settings(ls, sizeof ls) > 0) { dsl_settings_undo(); dsl_settings_take_lines(ls); }
+            snprintf(carry_note, sizeof carry_note, "%s", TR("Defaulted to your last new world's mods. Click Apply to use them."));
+            dsl_log("win: New Game [Change]: defaulted switches to last new world's %d mod(s)", nw);
+        }
+    }
+    snprintf(want_tab, sizeof want_tab, "mods"); want_open = 1;
+}
 /* the window opens with a reason on its status line (the template of the failed Apply above: carry_note -> m_note); the
    note stays until the player changes something. Boot guard (dsl_main.c dsl_safety_frame, owner 2026-11-02: "the Mods
    window should open by itself, with the message shown on it"). */
@@ -1185,7 +1272,7 @@ void dsl_win_close(void) {
     if (!tab_can_close()) { dsl_log("win: the open tab does not close now"); return; }
     num_commit_all(1);                                                 /* a typed local value (number field) is kept */
     if (!applying) { dsl_mods_draft(NULL, -1); dsl_settings_undo(); }   /* closed without Apply: the prewarmed game quits, drafts go */
-    set_page[0] = 0;
+    set_page[0] = 0; newgame_origin = 0;
     destroy_all();
     dsl_log("win: Mods window closed");
 }
@@ -1273,7 +1360,11 @@ void dsl_win_frame(void) {
     if (!test_checked) { test_checked = 1; test_dir = getenv("DSL_UI_TEST"); if (test_dir && !*test_dir) test_dir = NULL; }
     apply_watch();
     if (!dsl_busy_reason()) { const char *ro = dsl_soft_take_reopen();          /* B after the swap: once */
-        if (ro) { dsl_log("win: opens again after the Apply restart (%s)", ro); dsl_win_open(ro); } }
+        if (ro && !strcmp(ro, "newgame")) {
+            extern void dsl_newgame_reopen_request(void) __attribute__((weak));
+            dsl_log("win: reopening New Game after Apply restart");
+            if (dsl_newgame_reopen_request) dsl_newgame_reopen_request();
+        } else if (ro) { dsl_log("win: opens again after the Apply restart (%s)", ro); dsl_win_open(ro); } }
     if (want_open && now_s() >= open_retry_at) open_now();
     if (is_open) {
         int f = (int)(now_s() * 6) % SLOGEL_FRAMES;                   /* Mud Slogel idle, 6 frames per second */

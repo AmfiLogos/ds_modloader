@@ -32,6 +32,15 @@ void dsl_ui_tip_below(DSLObj target);              /* its hover card right below
 DSLObj dsl_ui_menu_divider(DSLObj parent, float x, float y, float w, float *h);   /* the title menu's ornament line, w wide; *h its height */
 int dsl_ui_move_screen(DSLObj o, float dx, float dy);  /* any RectTransform moved by (dx, dy) screen pixels */
 void dsl_ui_flat(DSLObj o, uint32_t rgba);         /* a kit panel as a flat colour */
+/* native game UI sprites (src/dsl_ui.c): sliced at 2 canvas units per pixel (matches game pixel scale) */
+enum {
+    DSL_NSPR_BOX = 1,      /* Tooltip_ETC Box 138x200 (notched copper rim, dark inner groove, uniform fill) */
+    DSL_NSPR_DIV = 2,      /* Devider 136x3 (copper divider) */
+    DSL_NSPR_DIVLO = 3,    /* Devider_LowLevel 136x2 (tapered hairline divider) */
+    DSL_NSPR_HBAR = 4,     /* HorizontalNumbericBar_base 221x5 (Options slider track) */
+    DSL_NSPR_HFILL = 5,    /* HorizontalNumbericBar_Color_Normal 3x3 (Options slider fill) */
+};
+int dsl_ui_native_sprite(DSLObj o, int kind, uint32_t rgba);   /* 1 = applied native sprite, 0 = fallback flat rgba */
 DSLObj dsl_ui_child(DSLObj parent, const char *path);   /* Transform.Find */
 void dsl_ui_set_scale(DSLObj o, float s);
 float dsl_ui_width(DSLObj o);                       /* RectTransform.rect.width, local units */
@@ -121,6 +130,16 @@ const char *dsl_busy_reason(void);              /* session busy / soft restart r
    (takes effect the next time it is loaded: the "Load it with them?" question then offers that set). */
 int dsl_world_mods(const char *guid, const char **ids, int max);    /* count; an unknown world = the running set; 0 = vanilla */
 int dsl_world_set_mods(const char *guid, const char *const *ids, int n);
+void dsl_reg_note_loaded_world(void);                               /* LoadCampaign ran (distinguishes load vs New Game) */
+int dsl_reg_apply_newgame_last(const char *const *ids, int n, const char *settings_lines, char *why, size_t cap);
+
+/* last new-game mod configuration (ui/dsl_newgame.c, persisted in <data>/Mods/newgame.json) */
+int dsl_newgame_last_mods(const char **ids, int max);               /* count; -1 = never recorded */
+int dsl_newgame_last_settings(char *out, size_t cap);               /* '\n'-joined "<mod>/<set>@<v>"; returns length */
+int dsl_newgame_last_differs(void);                                 /* 1 = recorded last_mods/settings differ from running set */
+int dsl_newgame_save_last_mods(const char *const *ids, int n, const char *settings_lines);
+void dsl_newgame_record_current(void);                              /* record currently enabled mods + running settings */
+void dsl_win_open_newgame(void) __attribute__((weak));              /* Mods window opened from New Game [Change] */
 
 /* crash reports (dsl_crash.c): -2 = not in this start, -1 = not asked yet, 0 = no, 1 = yes */
 int dsl_crash_consent(void);
