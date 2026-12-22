@@ -2,7 +2,7 @@
  "id": "debug-spawner",
  "name": "Debug Spawner",
  "short_name": "Debug Spawner",
- "version": "0.2.0",
+ "version": "0.2.1",
  "author": "AmfiLogos",
  "kind": "code",
  "api": 7,
@@ -28,7 +28,7 @@
   "loader>=3.2.0"
  ],
  "conflicts": [],
- "description": "Personal in-game debug and sandbox panel with a native clickable HUD button (on by default, right-drag movable, Units Laboratory aware) and hotkey toggle (F8 by default). Includes searchable Item Spawner, Skill & Cooldown controls, Unit Vitals & Affecter testing, Monster Spawner, and safe Teleport helpers.",
+ "description": "Personal in-game debug and sandbox panel with a native yellow icon button docked right into the top-right menu bar beside Guide and Menu (on by default, Units Laboratory aware) and hotkey toggle (F8 by default). Includes searchable Item Spawner, Skill & Cooldown controls, Unit Vitals & Affecter testing, Monster Spawner, and safe Teleport helpers.",
  "settings": [
   {
    "id": "hotkey",
@@ -95,44 +95,44 @@
    "type": "toggle",
    "default": true,
    "scope": "local",
-   "label": "Show clickable HUD toggle button",
-   "help": "Shows a native dark-gold button in the top-right HUD (right-drag to move, works in normal worlds and Units Laboratory) to open the panel by mouse click. On by default.",
+   "label": "Show top-right HUD icon button",
+   "help": "Docks a native yellow icon button right beside the top-right Guide and Menu icons (works in normal worlds and Units Laboratory) to toggle the panel by click. On by default.",
    "i18n": {
     "fr": {
-     "label": "Afficher le bouton HUD cliquable",
-     "help": "Affiche un bouton natif en haut à droite (déplaçable par clic droit, compatible avec le Laboratoire d'unités) pour ouvrir le panneau à la souris. Activé par défaut."
+     "label": "Afficher l'icône HUD en haut à droite",
+     "help": "Ajoute un bouton icône jaune natif à côté du Guide et du Menu en haut à droite (compatible Laboratoire d'unités) pour ouvrir le panneau au clic. Activé par défaut."
     },
     "de": {
-     "label": "Klickbaren HUD-Button anzeigen",
-     "help": "Zeigt oben rechts einen nativen Button (per Rechtsklick-Ziehen verschiebbar, kompatibel mit dem Einheiten-Labor) zum Öffnen per Mausklick. Standardmäßig aktiv."
+     "label": "HUD-Symbol oben rechts anzeigen",
+     "help": "Fügt einen gelben nativen Symbol-Button neben Handbuch und Menü oben rechts ein (kompatibel mit dem Einheiten-Labor) zum Öffnen per Klick. Standardmäßig aktiv."
     },
     "es": {
-     "label": "Mostrar botón HUD clicable",
-     "help": "Muestra un botón nativo arriba a la derecha (movible con clic derecho, compatible con el Laboratorio de Unidades) para abrir el panel con el ratón. Activado por defecto."
+     "label": "Mostrar botón de icono en la esquina superior derecha",
+     "help": "Añade un botón amarillo nativo junto a Guía y Menú arriba a la derecha (compatible con el Laboratorio de Unidades) para abrir el panel con un clic. Activado por defecto."
     },
     "pt-BR": {
-     "label": "Mostrar botão HUD clicável",
-     "help": "Exibe um botão nativo no canto superior direito (arrastável com botão direito, compatível com o Laboratório de Unidades) para abrir o painel com o mouse. Ativado por padrão."
+     "label": "Mostrar ícone no HUD superior direito",
+     "help": "Adiciona um botão amarelo nativo ao lado de Guia e Menu no canto superior direito (compatível com o Laboratório de Unidades) para abrir o painel ao clicar. Ativado por padrão."
     },
     "ru": {
-     "label": "Показать кнопку на HUD",
-     "help": "Показывает кнопку в стиле игры в правом верхнем углу (перетаскивается правой кнопкой, совместима с Лабораторией юнитов) для открытия панели мышью. Включено по умолчанию."
+     "label": "Показать иконку в правом верхнем углу",
+     "help": "Добавляет жёлтую кнопку-иконку рядом со Справкой и Меню в правом верхнем углу (совместима с Лабораторией юнитов) для открытия панели кликом. Включено по умолчанию."
     },
     "ja": {
-     "label": "HUDにクリック開閉ボタンを表示",
-     "help": "右上にゲーム風の開閉ボタンを表示します（右ドラッグで移動可、ユニット実験室対応）。初期設定でオンです。"
+     "label": "右上のHUDアイコンボタンを表示",
+     "help": "右上のガイドとメニューの隣に黄色のアイコンボタンを追加し、クリックでパネルを開閉します（ユニット実験室対応）。初期設定でオンです。"
     },
     "ko": {
-     "label": "클릭 가능한 HUD 토글 버튼 표시",
-     "help": "우측 상단에 게임 스타일 버튼을 표시하여 클릭으로 패널을 엽니다(우클릭 드래그 이동, 유닛 실험실 호환). 기본값: 켜짐."
+     "label": "우측 상단 HUD 아이콘 버튼 표시",
+     "help": "우측 상단 가이드와 메뉴 옆에 노란색 아이콘 버튼을 추가해 클릭으로 패널을 엽니다(유닛 실험실 호환). 기본값: 켜짐."
     },
     "zh-Hans": {
-     "label": "显示可点击 HUD 开关按钮",
-     "help": "在右上角显示原生风格按钮（右键拖动位置，兼容单位实验室），可点击打开面板。默认开启。"
+     "label": "显示右上角 HUD 图标按钮",
+     "help": "在右上角指南与菜单旁停靠原生黄色图标按钮（兼容单位实验室），点击即可开关面板。默认开启。"
     },
     "zh-Hant": {
-     "label": "顯示可點擊 HUD 開關按鈕",
-     "help": "在右上角顯示原生風格按鈕（右鍵拖動位置，相容單位實驗室），可點擊開啟面板。預設開啟。"
+     "label": "顯示右上角 HUD 圖示按鈕",
+     "help": "在右上角指南與選單旁停靠原生黃色圖示按鈕（相容單位實驗室），點擊即可開關面板。預設開啟。"
     }
    }
   }

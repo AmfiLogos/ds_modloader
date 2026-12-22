@@ -1,11 +1,13 @@
-// Debug Spawner (mod id debug-spawner):
+// Debug Spawner (mod id debug-spawner, v0.2.1):
 // Personal in-game debug & item/monster/affecter spawner built on native dsl_ui (window_std
 // DSL_WIN_PANEL | DSL_WIN_SIZE) across game builds 25846389, 27316807, 27498443, and 27594528 (Mac arm64 + Win x64):
 //
-// - Native dark-gold clickable HUD button ON by default at top-right (right-draggable, zero overlap with
-//   Units Laboratory left HUD), plus configurable hotkey (F8 / F9 / Backquote) ignoring text input focus.
-// - Automatic Units Laboratory test world detection (7e57f167-xxxx-0xxx-... GUID marker): shows "Debug Lab"
-//   on the HUD button, tags the panel header with [Units Lab], and avoids overlapping left-side Lab widgets.
+// - Native yellow/gold square icon button docked seamlessly into the top-right FactionManagementStaticUI
+//   yellow button group (right beside Guide & System Menu, extending the bronze bezel by 48px and shifting
+//   the 5 white icons + settler portraits cleanly left with zero overlap), ON by default, live-toggleable,
+//   plus configurable hotkey (F8 / F9 / Backquote) ignoring text input focus.
+// - Automatic Units Laboratory test world detection (7e57f167-xxxx-0xxx-... GUID marker): updates the docked
+//   button tooltip to "Debug Lab (F8)", tags the panel header with [Units Lab], and opens right-aligned.
 // - Zero FindObjectOfType polling (SCAN-RULE clean): captures ItemControlProcessor, SelectProcessor,
 //   and DataApplier via 3 tiny ICF=1 passive hooks that unconditionally chain orig (T1h compliant).
 // - Lazy one-time indexing of DataSheetManager tables (_itemTable, _skillTable, _affecterTable,
@@ -38,9 +40,13 @@ typedef struct { uint8_t has_value; uint8_t _pad[3]; uint32_t w[4]; } NullableGu
 typedef struct { int32_t x, y; } V2I;
 typedef struct { float x, y; } V2F;
 typedef struct { float x, y, z; } V3F;
+typedef struct { float x, y, w, h; } Rect4F;
+typedef struct { float r, g, b, a; } Color4F;
+typedef struct { uint8_t r, g, b, a; } Color32;
 
 _Static_assert(sizeof(Guid16) == 16, "Guid16 size");
 _Static_assert(sizeof(NullableGuid20) == 20, "NullableGuid20 size");
+_Static_assert(sizeof(Color32) == 4, "Color32 size");
 
 #define AT(o, off, T) (*(T *)((char *)(o) + (off)))
 #define AHDR 0x20
@@ -116,8 +122,12 @@ static struct {
     int32_t (*string_length)(Obj);
     Obj (*string_new)(const char *);
     uintptr_t (*gch_weak)(Obj, uint8_t);
+    uintptr_t (*gch_new)(Obj, uint8_t);
     Obj (*gch_target)(uintptr_t);
     void (*gch_free)(uintptr_t);
+    void *(*class_get_type)(void *);
+    Obj (*type_get_object)(void *);
+    Obj (*array_new)(void *, uintptr_t);
 } I;
 
 /* ---- Resolved classes ---- */
@@ -137,6 +147,18 @@ static struct {
     void *key_disp;
     void *unity_input;
     void *unity_camera;
+    void *u_object;
+    void *u_comp;
+    void *u_tr;
+    void *u_rt;
+    void *u_graphic;
+    void *u_image;
+    void *u_texture;
+    void *u_tex2d;
+    void *u_sprite;
+    void *u_color32;
+    void *faction_view;
+    void *shortcut_view;
     void *unit_entity;
     void *entity_comp;
     void *comp_list;
@@ -170,6 +192,7 @@ static struct {
     int32_t ec_comps;
     int32_t sk_cooldowns, sk_gcd, sk_bypass;
     int32_t mad_target, mad_pos, mad_force, mad_logical, mad_prev;
+    int32_t fmv_sys_btn;
     void *ec_instance_fld;
     void *dsm_instance_fld;
 } O;
@@ -209,6 +232,33 @@ static struct {
     void *ient_get_guid_mi;
     void *ist_get_val_mi;
     void *ist_set_val_mi;
+    /* Unity UI docking methods */
+    void *obj_alive_mi, *obj_alive_fn;
+    void *obj_hide_mi, *obj_hide_fn;
+    void *comp_tr_mi, *comp_tr_fn;
+    void *comp_get_mi, *comp_get_fn;
+    void *tr_parent_mi, *tr_parent_fn;
+    void *tr_find_mi, *tr_find_fn;
+    void *tr_setsib_mi, *tr_setsib_fn;
+    void *tr_ccount_mi, *tr_ccount_fn;
+    void *tr_child_mi, *tr_child_fn;
+    void *rt_getpos_mi, *rt_getpos_fn;
+    void *rt_setpos_mi, *rt_setpos_fn;
+    void *rt_getsz_mi, *rt_getsz_fn;
+    void *rt_setsz_mi, *rt_setsz_fn;
+    void *rt_amin_mi, *rt_amin_fn;
+    void *rt_amax_mi, *rt_amax_fn;
+    void *rt_piv_mi, *rt_piv_fn;
+    void *img_getspr_mi, *img_getspr_fn;
+    void *img_setspr_mi, *img_setspr_fn;
+    void *img_type_mi, *img_type_fn;
+    void *gr_color_mi, *gr_raycast_mi;
+    void *tex_filter_mi, *tex_filter_fn;
+    void *tex_wrap_mi, *tex_wrap_fn;
+    void *tex2d_ctor_mi, *tex2d_ctor_fn;
+    void *tex2d_setpx_mi, *tex2d_setpx_fn;
+    void *tex2d_apply_mi, *tex2d_apply_fn;
+    void *spr_create_mi, *spr_create_fn;
 } M;
 
 /* ---- Hook trampolines (3 tiny passive capture hooks) ---- */
@@ -225,6 +275,26 @@ static uintptr_t g_item_ctrl_h    = 0;
 static uintptr_t g_select_proc_h  = 0;
 static uintptr_t g_applier_base_h = 0;
 static uintptr_t g_applier_dung_h = 0;
+static uintptr_t g_faction_view_h = 0;
+static uintptr_t g_shortcut_view_h = 0;
+
+/* ---- Top-right yellow icon bar docking state (FactionManagementStaticUI) ---- */
+static const float DOCK_SHIFT = 48.0f;
+static int g_dock_fmv_done = 0;
+static int g_dock_psc_done = 0;
+static int g_dock_world_frames = 0;
+static int g_dock_tip_lab = -1;
+static V2F g_orig_bg_pos   = { 0.0f, 0.0f };
+static V2F g_orig_info_pos = { -380.0f, -28.0f };
+static V2F g_orig_opt_pos  = { -110.0f, -39.0f };
+static V2F g_orig_opt_sz   = { 110.0f, 78.0f };
+static V2F g_orig_psc_sz   = { 340.0f, 192.0f };
+static DSLObj g_dock_btn = NULL;
+static DSLObj g_dock_ext = NULL;
+static uintptr_t g_bug_tex_h   = 0;
+static uintptr_t g_bug_spr_h   = 0;
+static uintptr_t g_bazel_tex_h = 0;
+static uintptr_t g_bazel_spr_h = 0;
 
 /* ---- Cached table indices (lazily populated ONCE on first panel open) ---- */
 typedef struct {
@@ -1406,39 +1476,415 @@ static void cb_corner_click(void *ud, DSLObj w) {
     toggle_panel();
 }
 
+/* ---- Unity UI & Sprite helpers for top-right yellow icon bar docking ---- */
+static int unity_alive(Obj o) {
+    if (!o || !M.obj_alive_fn) return 0;
+    typedef uint8_t (*fn_alive_t)(Obj obj, void *mi);
+    return ((fn_alive_t)M.obj_alive_fn)(o, M.obj_alive_mi) != 0;
+}
+
+static Obj comp_transform(Obj c) {
+    if (!unity_alive(c) || !M.comp_tr_fn) return NULL;
+    typedef Obj (*fn_o0_t)(Obj self, void *mi);
+    return ((fn_o0_t)M.comp_tr_fn)(c, M.comp_tr_mi);
+}
+
+static Obj comp_get_type_obj(void *klass) {
+    if (!klass || !I.class_get_type || !I.type_get_object) return NULL;
+    void *t = I.class_get_type(klass);
+    return t ? I.type_get_object(t) : NULL;
+}
+
+static Obj comp_get(Obj c, void *klass) {
+    if (!unity_alive(c) || !M.comp_get_fn) return NULL;
+    Obj ty = comp_get_type_obj(klass);
+    if (!ty) return NULL;
+    typedef Obj (*fn_gc_t)(Obj self, Obj t, void *mi);
+    Obj r = ((fn_gc_t)M.comp_get_fn)(c, ty, M.comp_get_mi);
+    return unity_alive(r) ? r : NULL;
+}
+
+static Obj find_first_image(Obj tr, int depth) {
+    if (!unity_alive(tr) || depth > 3) return NULL;
+    Obj im = comp_get(tr, K.u_image);
+    if (im) return im;
+    if (!M.tr_ccount_fn || !M.tr_child_fn) return NULL;
+    typedef int32_t (*fn_cc_t)(Obj self, void *mi);
+    typedef Obj (*fn_ch_t)(Obj self, int32_t idx, void *mi);
+    int32_t n = ((fn_cc_t)M.tr_ccount_fn)(tr, M.tr_ccount_mi);
+    for (int32_t i = 0; i < n; i++) {
+        Obj ch = ((fn_ch_t)M.tr_child_fn)(tr, i, M.tr_child_mi);
+        Obj hit = find_first_image(ch, depth + 1);
+        if (hit) return hit;
+    }
+    return NULL;
+}
+
+static void graphic_set_color(Obj gr, Color4F c) {
+    if (!unity_alive(gr) || !M.gr_color_mi) return;
+    void *vmi = NULL;
+    void *fn = resolve_iface_fn(gr, M.gr_color_mi, &vmi);
+    if (!fn) { fn = H->method_address(M.gr_color_mi); vmi = M.gr_color_mi; }
+    typedef void (*fn_col_t)(Obj self, Color4F col, void *mi);
+    if (fn) ((fn_col_t)fn)(gr, c, vmi);
+}
+
+static void graphic_set_raycast(Obj gr, uint8_t on) {
+    if (!unity_alive(gr) || !M.gr_raycast_mi) return;
+    void *vmi = NULL;
+    void *fn = resolve_iface_fn(gr, M.gr_raycast_mi, &vmi);
+    if (!fn) { fn = H->method_address(M.gr_raycast_mi); vmi = M.gr_raycast_mi; }
+    typedef void (*fn_rc_t)(Obj self, uint8_t v, void *mi);
+    if (fn) ((fn_rc_t)fn)(gr, on, vmi);
+}
+
+static V2F rt_get_pos(Obj rt) {
+    typedef V2F (*fn_v2g_t)(Obj self, void *mi);
+    return ((fn_v2g_t)M.rt_getpos_fn)(rt, M.rt_getpos_mi);
+}
+static void rt_set_pos(Obj rt, V2F v) {
+    typedef void (*fn_v2s_t)(Obj self, V2F val, void *mi);
+    ((fn_v2s_t)M.rt_setpos_fn)(rt, v, M.rt_setpos_mi);
+}
+static V2F rt_get_sz(Obj rt) {
+    typedef V2F (*fn_v2g_t)(Obj self, void *mi);
+    return ((fn_v2g_t)M.rt_getsz_fn)(rt, M.rt_getsz_mi);
+}
+static void rt_set_sz(Obj rt, V2F v) {
+    typedef void (*fn_v2s_t)(Obj self, V2F val, void *mi);
+    ((fn_v2s_t)M.rt_setsz_fn)(rt, v, M.rt_setsz_mi);
+}
+
+/* Build a crisp point-filtered Sprite from an RGBA32 pixel buffer (y=0 top -> flipped to Unity bottom-up).
+   Returns both Sprite and owning Texture2D so caller pins both against Resources.UnloadUnusedAssets. */
+static Obj make_pixel_sprite(int w, int h, const Color32 *top_down_px, Obj *out_tex) {
+    if (out_tex) *out_tex = NULL;
+    if (!K.u_tex2d || !K.u_color32 || !M.tex2d_ctor_fn || !M.tex2d_setpx_fn || !M.tex2d_apply_fn || !M.spr_create_fn) {
+        return NULL;
+    }
+    Obj tex = I.object_new(K.u_tex2d);
+    if (!tex) return NULL;
+    typedef void (*fn_tctor_t)(Obj self, int32_t width, int32_t height, int32_t fmt, uint8_t mip, void *mi);
+    ((fn_tctor_t)M.tex2d_ctor_fn)(tex, w, h, 4 /* TextureFormat.RGBA32 */, 0, M.tex2d_ctor_mi);
+    if (M.obj_hide_fn) {
+        typedef void (*fn_i1_t)(Obj self, int32_t v, void *mi);
+        ((fn_i1_t)M.obj_hide_fn)(tex, 61 /* HideFlags.HideAndDontSave */, M.obj_hide_mi);
+    }
+    if (M.tex_filter_fn) {
+        typedef void (*fn_i1_t)(Obj self, int32_t v, void *mi);
+        ((fn_i1_t)M.tex_filter_fn)(tex, 0 /* FilterMode.Point */, M.tex_filter_mi);
+    }
+    if (M.tex_wrap_fn) {
+        typedef void (*fn_i1_t)(Obj self, int32_t v, void *mi);
+        ((fn_i1_t)M.tex_wrap_fn)(tex, 1 /* TextureWrapMode.Clamp */, M.tex_wrap_mi);
+    }
+    Obj arr = I.array_new(K.u_color32, (uintptr_t)(w * h));
+    if (!arr) return NULL;
+    Color32 *dst = (Color32 *)((char *)arr + AHDR);
+    for (int y = 0; y < h; y++) {
+        int uy = h - 1 - y;
+        memcpy(&dst[uy * w], &top_down_px[y * w], (size_t)w * sizeof(Color32));
+    }
+    typedef void (*fn_setpx_t)(Obj self, Obj colors, void *mi);
+    typedef void (*fn_apply_t)(Obj self, void *mi);
+    typedef Obj (*fn_spr_t)(Obj t, Rect4F r, V2F piv, float ppu, void *mi);
+    ((fn_setpx_t)M.tex2d_setpx_fn)(tex, arr, M.tex2d_setpx_mi);
+    ((fn_apply_t)M.tex2d_apply_fn)(tex, M.tex2d_apply_mi);
+    Rect4F rc = { 0.0f, 0.0f, (float)w, (float)h };
+    V2F piv = { 0.5f, 0.5f };
+    Obj spr = ((fn_spr_t)M.spr_create_fn)(tex, rc, piv, 100.0f, M.spr_create_mi);
+    if (unity_alive(spr) && M.obj_hide_fn) {
+        typedef void (*fn_i1_t)(Obj self, int32_t v, void *mi);
+        ((fn_i1_t)M.obj_hide_fn)(spr, 61 /* HideFlags.HideAndDontSave */, M.obj_hide_mi);
+    }
+    if (out_tex) *out_tex = tex;
+    return spr;
+}
+
+static Obj get_bug_icon_sprite(void) {
+    Obj cur = g_bug_spr_h ? I.gch_target(g_bug_spr_h) : NULL;
+    Obj tex = g_bug_tex_h ? I.gch_target(g_bug_tex_h) : NULL;
+    if (unity_alive(cur) && unity_alive(tex)) return cur;
+    if (g_bug_spr_h) { I.gch_free(g_bug_spr_h); g_bug_spr_h = 0; }
+    if (g_bug_tex_h) { I.gch_free(g_bug_tex_h); g_bug_tex_h = 0; }
+
+    /* 15x15 monochrome pixel-art Debug Beetle matching exact #222025 ink of Menu & Guide icons */
+    static const char *const grid[15] = {
+        "...##.....##...",
+        "....##...##....",
+        ".....#####.....",
+        "....#######....",
+        ".##..#####..##.",
+        "..###.....###..",
+        "....###.###....",
+        ".#####.#.#####.",
+        "....###.###....",
+        "....###.###....",
+        "..####.#.####..",
+        ".##.#######.##.",
+        ".....#####.....",
+        "......###......",
+        "..............."
+    };
+    Color32 px[15 * 15];
+    memset(px, 0, sizeof(px));
+    const Color32 ink = { 0x22, 0x20, 0x25, 0xFF };
+    for (int y = 0; y < 15; y++) {
+        for (int x = 0; x < 15; x++) {
+            if (grid[y][x] == '#') px[y * 15 + x] = ink;
+        }
+    }
+    Obj new_tex = NULL;
+    Obj s = make_pixel_sprite(15, 15, px, &new_tex);
+    if (unity_alive(s) && unity_alive(new_tex)) {
+        g_bug_tex_h = I.gch_new(new_tex, 0);
+        g_bug_spr_h = I.gch_new(s, 0);
+    }
+    return s;
+}
+
+static Obj get_bazel_ext_sprite(void) {
+    Obj cur = g_bazel_spr_h ? I.gch_target(g_bazel_spr_h) : NULL;
+    Obj tex = g_bazel_tex_h ? I.gch_target(g_bazel_tex_h) : NULL;
+    if (unity_alive(cur) && unity_alive(tex)) return cur;
+    if (g_bazel_spr_h) { I.gch_free(g_bazel_spr_h); g_bazel_spr_h = 0; }
+    if (g_bazel_tex_h) { I.gch_free(g_bazel_tex_h); g_bazel_tex_h = 0; }
+
+    /* Exact 1x28 vertical column sampled from stock Bazel.png (cols 115..153 of right yellow tray) */
+    Color32 col[28];
+    const Color32 bg  = { 0x24, 0x21, 0x27, 0xFF };
+    const Color32 d1  = { 0x2A, 0x22, 0x1F, 0xFF };
+    const Color32 br1 = { 0xB6, 0x83, 0x5A, 0xFF };
+    const Color32 br2 = { 0x81, 0x51, 0x44, 0xFF };
+    for (int y = 0; y < 24; y++) col[y] = bg;
+    col[24] = d1;
+    col[25] = br1;
+    col[26] = br2;
+    col[27] = bg;
+    Obj new_tex = NULL;
+    Obj s = make_pixel_sprite(1, 28, col, &new_tex);
+    if (unity_alive(s) && unity_alive(new_tex)) {
+        g_bazel_tex_h = I.gch_new(new_tex, 0);
+        g_bazel_spr_h = I.gch_new(s, 0);
+    }
+    return s;
+}
+
+static const char *hotkey_label(void) {
+    if (g_hotkey_code == KEY_F9) return "F9";
+    if (g_hotkey_code == KEY_BACKQUOTE) return "`";
+    return "F8";
+}
+
+static void update_dock_tooltip(const DSLUi *ui) {
+    if (!ui || !ui->tooltip || !g_dock_btn) return;
+    char title[64];
+    snprintf(title, sizeof(title), "%s (%s)", g_in_units_lab ? "Debug Lab" : "Debug Spawner", hotkey_label());
+    const char *body = g_in_units_lab
+        ? "Left-click to toggle Debug Spawner (Units Laboratory)."
+        : "Left-click to toggle the Debug Spawner panel.";
+    ui->tooltip(g_dock_btn, title, body);
+    g_dock_tip_lab = g_in_units_lab * 1000 + g_hotkey_code;
+}
+
+static void destroy_fallback_pill(const DSLUi *ui) {
+    if (!g_corner_win) return;
+    if (ui) {
+        dsl_esc_drop(ui, g_corner_win);
+        ui->destroy(g_corner_win);
+    }
+    g_corner_win = NULL;
+    g_corner_btn = NULL;
+    g_corner_lab_tag = -1;
+}
+
+static void undock_hud_button(int restore_rects) {
+    const DSLUi *ui = dsl_ui(H);
+    if (restore_rects && g_dock_fmv_done) {
+        Obj fmv = weak_get(&g_faction_view_h);
+        Obj fmv_tr = unity_alive(fmv) ? comp_transform(fmv) : NULL;
+        Obj sys_btn = (unity_alive(fmv) && O.fmv_sys_btn >= 0) ? AT(fmv, O.fmv_sys_btn, Obj) : NULL;
+        Obj sys_tr = unity_alive(sys_btn) ? comp_transform(sys_btn) : NULL;
+        typedef Obj (*fn_tr0_t)(Obj self, void *mi);
+        typedef Obj (*fn_find_t)(Obj self, Obj name, void *mi);
+        Obj panel_opt = unity_alive(sys_tr) ? ((fn_tr0_t)M.tr_parent_fn)(sys_tr, M.tr_parent_mi) : NULL;
+        Obj joint_bg  = unity_alive(fmv_tr) ? ((fn_find_t)M.tr_find_fn)(fmv_tr, I.string_new("UI_JointBackGround"), M.tr_find_mi) : NULL;
+        Obj panel_inf = unity_alive(fmv_tr) ? ((fn_find_t)M.tr_find_fn)(fmv_tr, I.string_new("Panel_FactionInfo"), M.tr_find_mi) : NULL;
+        if (unity_alive(joint_bg))  rt_set_pos(joint_bg,  g_orig_bg_pos);
+        if (unity_alive(panel_inf)) rt_set_pos(panel_inf, g_orig_info_pos);
+        if (unity_alive(panel_opt)) {
+            rt_set_pos(panel_opt, g_orig_opt_pos);
+            rt_set_sz(panel_opt,  g_orig_opt_sz);
+        }
+    }
+    if (restore_rects && g_dock_psc_done) {
+        Obj psc = weak_get(&g_shortcut_view_h);
+        Obj psc_tr = unity_alive(psc) ? comp_transform(psc) : NULL;
+        if (unity_alive(psc_tr)) rt_set_sz(psc_tr, g_orig_psc_sz);
+    }
+    if (ui) {
+        if (g_dock_btn) ui->destroy(g_dock_btn);
+        if (g_dock_ext) ui->destroy(g_dock_ext);
+    }
+    g_dock_btn = NULL;
+    g_dock_ext = NULL;
+    g_dock_fmv_done = 0;
+    g_dock_psc_done = 0;
+    g_dock_tip_lab = -1;
+}
+
 static void sync_corner_pill(void) {
     const DSLUi *ui = dsl_ui(H);
     if (!ui) return;
-    if (g_show_corner && !g_corner_win) {
-        /* Top-right below status bar (zero overlap with Units Lab left HUD); right-drag movable */
-        g_corner_win = ui->panel(NULL, 1756, 112, 148, 38, 0x1D1922E8);
-        if (g_corner_win) {
-            ui->panel(g_corner_win, 0, 0, 148, 2, 0xC89F58FF);
-            const char *lbl = g_in_units_lab ? "Debug Lab" : "Debug";
-            const char *tt  = g_in_units_lab ? "Debug Spawner (Units Lab)" : "Debug Spawner";
-            g_corner_btn = ui->button(g_corner_win, 5, 5, 138, 28, lbl, cb_corner_click, NULL);
-            if (g_corner_btn && ui->tooltip) {
-                ui->tooltip(g_corner_btn, tt, "Left-click to toggle Debug Spawner (or press hotkey). Right-drag to move.");
+
+    if (!g_show_corner) {
+        if (g_dock_fmv_done || g_dock_psc_done) undock_hud_button(1);
+        destroy_fallback_pill(ui);
+        return;
+    }
+
+    g_dock_world_frames++;
+
+    /* 1. Try to dock cleanly into FactionManagementStaticUI's top-right yellow icon group */
+    if (!g_dock_fmv_done) {
+        Obj fmv = weak_get(&g_faction_view_h);
+        if (!unity_alive(fmv) && K.faction_view) {
+            fmv = dsl_view_find(ui, K.faction_view, DSL_VIEW_WORLD);
+            if (unity_alive(fmv)) weak_set(&g_faction_view_h, fmv);
+        }
+        if (unity_alive(fmv) && O.fmv_sys_btn >= 0) {
+            Obj fmv_tr = comp_transform(fmv);
+            Obj sys_btn = AT(fmv, O.fmv_sys_btn, Obj);
+            Obj sys_tr = unity_alive(sys_btn) ? comp_transform(sys_btn) : NULL;
+            typedef Obj (*fn_tr0_t)(Obj self, void *mi);
+            typedef Obj (*fn_find_t)(Obj self, Obj name, void *mi);
+            Obj panel_opt = unity_alive(sys_tr) ? ((fn_tr0_t)M.tr_parent_fn)(sys_tr, M.tr_parent_mi) : NULL;
+            Obj joint_bg  = unity_alive(fmv_tr) ? ((fn_find_t)M.tr_find_fn)(fmv_tr, I.string_new("UI_JointBackGround"), M.tr_find_mi) : NULL;
+            Obj panel_inf = unity_alive(fmv_tr) ? ((fn_find_t)M.tr_find_fn)(fmv_tr, I.string_new("Panel_FactionInfo"), M.tr_find_mi) : NULL;
+
+            if (unity_alive(panel_opt) && unity_alive(joint_bg) && unity_alive(panel_inf)) {
+                /* Save original stock layout before shifting +48px */
+                g_orig_bg_pos   = rt_get_pos(joint_bg);
+                g_orig_info_pos = rt_get_pos(panel_inf);
+                g_orig_opt_pos  = rt_get_pos(panel_opt);
+                g_orig_opt_sz   = rt_get_sz(panel_opt);
+
+                rt_set_pos(joint_bg,  (V2F){ g_orig_bg_pos.x - DOCK_SHIFT, g_orig_bg_pos.y });
+                rt_set_pos(panel_inf, (V2F){ g_orig_info_pos.x - DOCK_SHIFT, g_orig_info_pos.y });
+                rt_set_pos(panel_opt, (V2F){ g_orig_opt_pos.x - DOCK_SHIFT, g_orig_opt_pos.y });
+                rt_set_sz(panel_opt,  (V2F){ g_orig_opt_sz.x + DOCK_SHIFT, g_orig_opt_sz.y });
+
+                /* Seamless (48+2)x56 bronze bezel right-extension strictly behind UI_JointBackGround & Panel_Option */
+                Obj ext_spr = get_bazel_ext_sprite();
+                g_dock_ext = ui->panel((DSLObj)fmv_tr, 0.0f, 0.0f, DOCK_SHIFT + 2.0f, 56.0f, 0xFFFFFFFF);
+                if (g_dock_ext) {
+                    typedef void (*fn_v2s_t)(Obj self, V2F v, void *mi);
+                    typedef void (*fn_sib_t)(Obj self, int32_t idx, void *mi);
+                    typedef void (*fn_sp_t)(Obj self, Obj s, void *mi);
+                    typedef void (*fn_i1_t)(Obj self, int32_t v, void *mi);
+                    V2F tr_anc = { 1.0f, 1.0f };
+                    ((fn_v2s_t)M.rt_amin_fn)(g_dock_ext, tr_anc, M.rt_amin_mi);
+                    ((fn_v2s_t)M.rt_amax_fn)(g_dock_ext, tr_anc, M.rt_amax_mi);
+                    ((fn_v2s_t)M.rt_piv_fn)(g_dock_ext, tr_anc, M.rt_piv_mi);
+                    rt_set_pos(g_dock_ext, (V2F){ 0.0f, 0.0f });
+                    rt_set_sz(g_dock_ext, (V2F){ DOCK_SHIFT + 2.0f, 56.0f });
+                    ((fn_sib_t)M.tr_setsib_fn)(g_dock_ext, 0, M.tr_setsib_mi);
+                    Obj ext_img = comp_get(g_dock_ext, K.u_image);
+                    if (ext_img) {
+                        if (unity_alive(ext_spr)) ((fn_sp_t)M.img_setspr_fn)(ext_img, ext_spr, M.img_setspr_mi);
+                        if (M.img_type_fn) ((fn_i1_t)M.img_type_fn)(ext_img, 0 /* Simple */, M.img_type_mi);
+                        graphic_set_color(ext_img, (Color4F){ 1.0f, 1.0f, 1.0f, 1.0f });
+                        graphic_set_raycast(ext_img, 0);
+                    }
+                }
+
+                /* Native 38x38 yellow square button aligned at exact 48px pitch (-125, -77, -29) inside Panel_Option */
+                g_dock_btn = ui->button((DSLObj)panel_opt, 14.0f, 6.0f, 38.0f, 38.0f, "", cb_corner_click, NULL);
+                if (g_dock_btn) {
+                    typedef Obj (*fn_gs_t)(Obj self, void *mi);
+                    typedef void (*fn_sp_t)(Obj self, Obj s, void *mi);
+                    typedef void (*fn_i1_t)(Obj self, int32_t v, void *mi);
+                    Obj sys_img = comp_get(sys_btn, K.u_image);
+                    Obj yel_spr = sys_img ? ((fn_gs_t)M.img_getspr_fn)(sys_img, M.img_getspr_mi) : NULL;
+                    Obj btn_img = find_first_image(g_dock_btn, 0);
+                    if (btn_img && unity_alive(yel_spr)) {
+                        ((fn_sp_t)M.img_setspr_fn)(btn_img, yel_spr, M.img_setspr_mi);
+                        if (M.img_type_fn) ((fn_i1_t)M.img_type_fn)(btn_img, 0 /* Simple */, M.img_type_mi);
+                        graphic_set_color(btn_img, (Color4F){ 1.0f, 1.0f, 1.0f, 1.0f });
+                    }
+                    /* Centered 30x30 monochrome pixel-art Debug Beetle icon (#222025) */
+                    Obj ico_spr = get_bug_icon_sprite();
+                    DSLObj ico_rt = ui->panel(g_dock_btn, 4.0f, 4.0f, 30.0f, 30.0f, 0xFFFFFFFF);
+                    if (ico_rt) {
+                        Obj ico_img = comp_get(ico_rt, K.u_image);
+                        if (ico_img) {
+                            if (unity_alive(ico_spr)) ((fn_sp_t)M.img_setspr_fn)(ico_img, ico_spr, M.img_setspr_mi);
+                            if (M.img_type_fn) ((fn_i1_t)M.img_type_fn)(ico_img, 0 /* Simple */, M.img_type_mi);
+                            graphic_set_color(ico_img, (Color4F){ 1.0f, 1.0f, 1.0f, 1.0f });
+                            graphic_set_raycast(ico_img, 0);
+                        }
+                    }
+                    update_dock_tooltip(ui);
+                }
+
+                destroy_fallback_pill(ui);
+                g_dock_fmv_done = 1;
+                H->log(ME, "debug-spawner: docked yellow icon button into FactionManagementStaticUI (+48px)");
             }
+        }
+    }
+
+    /* 2. Shift PlayerUnitShortCutUI (+48px width) so settler portraits stay completely clear of the 5 white icons */
+    if (g_dock_fmv_done && !g_dock_psc_done) {
+        Obj psc = weak_get(&g_shortcut_view_h);
+        if (!unity_alive(psc) && K.shortcut_view) {
+            psc = dsl_view_find(ui, K.shortcut_view, DSL_VIEW_WORLD);
+            if (unity_alive(psc)) weak_set(&g_shortcut_view_h, psc);
+        }
+        Obj psc_tr = unity_alive(psc) ? comp_transform(psc) : NULL;
+        if (unity_alive(psc_tr)) {
+            g_orig_psc_sz = rt_get_sz(psc_tr);
+            rt_set_sz(psc_tr, (V2F){ g_orig_psc_sz.x + DOCK_SHIFT, g_orig_psc_sz.y });
+            g_dock_psc_done = 1;
+        }
+    }
+
+    /* Keep docked tooltip synced with Units Lab state / hotkey setting */
+    if (g_dock_fmv_done && g_dock_btn && g_dock_tip_lab != g_in_units_lab * 1000 + g_hotkey_code) {
+        update_dock_tooltip(ui);
+    }
+
+    /* 3. Graceful fallback pill only if FactionManagementView never appears after 60 frames */
+    if (!g_dock_fmv_done && g_dock_world_frames >= 60) {
+        if (!g_corner_win) {
+            g_corner_win = ui->panel(NULL, 1756, 112, 148, 38, 0x1D1922E8);
+            if (g_corner_win) {
+                ui->panel(g_corner_win, 0, 0, 148, 2, 0xC89F58FF);
+                const char *lbl = g_in_units_lab ? "Debug Lab" : "Debug";
+                const char *tt  = g_in_units_lab ? "Debug Spawner (Units Lab)" : "Debug Spawner";
+                g_corner_btn = ui->button(g_corner_win, 5, 5, 138, 28, lbl, cb_corner_click, NULL);
+                if (g_corner_btn && ui->tooltip) {
+                    ui->tooltip(g_corner_btn, tt, "Left-click to toggle Debug Spawner (or press hotkey). Right-drag to move.");
+                }
+                g_corner_lab_tag = g_in_units_lab;
+                dsl_esc_push(ui, g_corner_win, NULL, NULL, DSL_ESC_HUD);
+                dsl_scale_follow(ui, g_corner_win);
+                dsl_movable(ui, g_corner_win, "debug-spawner.hud_btn");
+            }
+        } else if (g_corner_btn && g_corner_lab_tag != g_in_units_lab) {
+            ui->set_text(g_corner_btn, g_in_units_lab ? "Debug Lab" : "Debug");
             g_corner_lab_tag = g_in_units_lab;
-            dsl_esc_push(ui, g_corner_win, NULL, NULL, DSL_ESC_HUD);
-            dsl_scale_follow(ui, g_corner_win);
-            dsl_movable(ui, g_corner_win, "debug-spawner.hud_btn");
         }
-    } else if (g_show_corner && g_corner_win && g_corner_btn && g_corner_lab_tag != g_in_units_lab) {
-        const char *lbl = g_in_units_lab ? "Debug Lab" : "Debug";
-        const char *tt  = g_in_units_lab ? "Debug Spawner (Units Lab)" : "Debug Spawner";
-        ui->set_text(g_corner_btn, lbl);
-        if (ui->tooltip) {
-            ui->tooltip(g_corner_btn, tt, "Left-click to toggle Debug Spawner (or press hotkey). Right-drag to move.");
-        }
-        g_corner_lab_tag = g_in_units_lab;
-    } else if (!g_show_corner && g_corner_win) {
-        dsl_esc_drop(ui, g_corner_win);
-        ui->destroy(g_corner_win);
-        g_corner_win = NULL;
-        g_corner_btn = NULL;
-        g_corner_lab_tag = -1;
+    }
+}
+
+static void on_hud_view_event(void *ud, const DSLEvent *ev) {
+    (void)ud;
+    if (!ev || !ev->view) return;
+    if (ev->klass == K.faction_view) {
+        weak_set(&g_faction_view_h, ev->view);
+    } else if (ev->klass == K.shortcut_view) {
+        weak_set(&g_shortcut_view_h, ev->view);
     }
 }
 
@@ -1510,13 +1956,11 @@ static void on_world_event(void *ud, const DSLEvent *ev) {
     } else if (ev->type == DSL_EV_WORLD_CLOSED || (ev->type == DSL_EV_SCENE && ev->scene != DSL_SCENE_WORLD)) {
         close_panel(NULL);
         g_in_units_lab = 0;
-        if (g_corner_win) {
-            const DSLUi *ui = dsl_ui(H);
-            if (ui) { dsl_esc_drop(ui, g_corner_win); ui->destroy(g_corner_win); }
-            g_corner_win = NULL;
-            g_corner_btn = NULL;
-            g_corner_lab_tag = -1;
-        }
+        g_dock_world_frames = 0;
+        undock_hud_button(0);
+        destroy_fallback_pill(dsl_ui(H));
+        weak_clear(&g_faction_view_h);
+        weak_clear(&g_shortcut_view_h);
         if (ev->type == DSL_EV_SCENE && ev->scene != DSL_SCENE_WORLD) {
             weak_clear(&g_applier_base_h);
             weak_clear(&g_applier_dung_h);
@@ -1601,8 +2045,12 @@ static int resolve_all(void) {
     NEED_FN(I.string_length,             "il2cpp_string_length");
     NEED_FN(I.string_new,                "il2cpp_string_new");
     NEED_FN(I.gch_weak,                  "il2cpp_gchandle_new_weakref");
+    NEED_FN(I.gch_new,                   "il2cpp_gchandle_new");
     NEED_FN(I.gch_target,                "il2cpp_gchandle_get_target");
     NEED_FN(I.gch_free,                  "il2cpp_gchandle_free");
+    NEED_FN(I.class_get_type,            "il2cpp_class_get_type");
+    NEED_FN(I.type_get_object,           "il2cpp_type_get_object");
+    NEED_FN(I.array_new,                 "il2cpp_array_new");
 
     NEED_CLS(K.item_ctrl,        "Refactor.Main.Processor",  "ItemControlProcessor");
     NEED_CLS(K.select_proc,      "Refactor.Main.Processor",  "SelectProcessor");
@@ -1619,6 +2067,18 @@ static int resolve_all(void) {
     NEED_CLS(K.key_disp,         "Refactor.Main.InputModule","KeyInputDispatcher");
     NEED_CLS(K.unity_input,      "UnityEngine",              "Input");
     NEED_CLS(K.unity_camera,     "UnityEngine",              "Camera");
+    NEED_CLS(K.u_object,         "UnityEngine",              "Object");
+    NEED_CLS(K.u_comp,           "UnityEngine",              "Component");
+    NEED_CLS(K.u_tr,             "UnityEngine",              "Transform");
+    NEED_CLS(K.u_rt,             "UnityEngine",              "RectTransform");
+    NEED_CLS(K.u_graphic,        "UnityEngine.UI",           "Graphic");
+    NEED_CLS(K.u_image,          "UnityEngine.UI",           "Image");
+    NEED_CLS(K.u_texture,        "UnityEngine",              "Texture");
+    NEED_CLS(K.u_tex2d,          "UnityEngine",              "Texture2D");
+    NEED_CLS(K.u_sprite,         "UnityEngine",              "Sprite");
+    NEED_CLS(K.u_color32,        "UnityEngine",              "Color32");
+    NEED_CLS(K.faction_view,     "Refactor.UI",              "FactionManagementView");
+    NEED_CLS(K.shortcut_view,    "Refactor.UI",              "PlayerUnitShortCutView");
     NEED_CLS(K.unit_entity,      "Refactor",                 "UnitEntity");
     NEED_CLS(K.entity_comp,      "Refactor.Main",            "EntityComponent");
     NEED_CLS(K.comp_list,        "Refactor.Main",            "ComponentList");
@@ -1678,6 +2138,7 @@ static int resolve_all(void) {
     NEED_FLD(O.mad_force,    "Refactor",           "MoveApplyData",   "<ForceMove>k__BackingField");
     NEED_FLD(O.mad_logical,  "Refactor",           "MoveApplyData",   "<IsLogicalMove>k__BackingField");
     O.mad_prev = H->field_offset(K.move_apply_data, "<PreviousLogicalPosition>k__BackingField"); /* absent on 25846389 */
+    NEED_FLD(O.fmv_sys_btn,  "Refactor.UI",        "FactionManagementView", "_systemMenuButton");
 
     O.ec_instance_fld  = I.class_get_field_from_name(K.entity_comp, "_instance");
     void *dsm_parent   = I.class_get_parent(K.dsm);
@@ -1743,6 +2204,46 @@ static int resolve_all(void) {
         H->log(ME, "missing interface MethodInfo");
         return -1;
     }
+
+    /* Unity UI & Sprite methods for docking into top-right yellow icon bar */
+    NEED_METH(M.obj_alive_mi,  M.obj_alive_fn,  "UnityEngine",    "Object",        "op_Implicit",        1);
+    M.obj_hide_mi = H->find_method(K.u_object, "set_hideFlags", 1);
+    M.obj_hide_fn = M.obj_hide_mi ? H->method_address(M.obj_hide_mi) : NULL;
+    NEED_METH(M.comp_tr_mi,    M.comp_tr_fn,    "UnityEngine",    "Component",     "get_transform",      0);
+    M.comp_get_mi = find_method_by_param(K.u_comp, "GetComponent", 1, 0, "System.Type");
+    M.comp_get_fn = M.comp_get_mi ? H->method_address(M.comp_get_mi) : NULL;
+    NEED_METH(M.tr_parent_mi,  M.tr_parent_fn,  "UnityEngine",    "Transform",     "get_parent",         0);
+    NEED_METH(M.tr_find_mi,    M.tr_find_fn,    "UnityEngine",    "Transform",     "Find",               1);
+    NEED_METH(M.tr_setsib_mi,  M.tr_setsib_fn,  "UnityEngine",    "Transform",     "SetSiblingIndex",    1);
+    NEED_METH(M.tr_ccount_mi,  M.tr_ccount_fn,  "UnityEngine",    "Transform",     "get_childCount",     0);
+    NEED_METH(M.tr_child_mi,   M.tr_child_fn,   "UnityEngine",    "Transform",     "GetChild",           1);
+    NEED_METH(M.rt_getpos_mi,  M.rt_getpos_fn,  "UnityEngine",    "RectTransform", "get_anchoredPosition",0);
+    NEED_METH(M.rt_setpos_mi,  M.rt_setpos_fn,  "UnityEngine",    "RectTransform", "set_anchoredPosition",1);
+    NEED_METH(M.rt_getsz_mi,   M.rt_getsz_fn,   "UnityEngine",    "RectTransform", "get_sizeDelta",      0);
+    NEED_METH(M.rt_setsz_mi,   M.rt_setsz_fn,   "UnityEngine",    "RectTransform", "set_sizeDelta",      1);
+    NEED_METH(M.rt_amin_mi,    M.rt_amin_fn,    "UnityEngine",    "RectTransform", "set_anchorMin",      1);
+    NEED_METH(M.rt_amax_mi,    M.rt_amax_fn,    "UnityEngine",    "RectTransform", "set_anchorMax",      1);
+    NEED_METH(M.rt_piv_mi,     M.rt_piv_fn,     "UnityEngine",    "RectTransform", "set_pivot",          1);
+    NEED_METH(M.img_getspr_mi, M.img_getspr_fn, "UnityEngine.UI", "Image",         "get_sprite",         0);
+    NEED_METH(M.img_setspr_mi, M.img_setspr_fn, "UnityEngine.UI", "Image",         "set_sprite",         1);
+    M.img_type_mi = H->find_method(K.u_image, "set_type", 1);
+    M.img_type_fn = M.img_type_mi ? H->method_address(M.img_type_mi) : NULL;
+    M.gr_color_mi   = dsl_need_method(H, ME, "UnityEngine.UI", "Graphic", "set_color",         1);
+    M.gr_raycast_mi = dsl_need_method(H, ME, "UnityEngine.UI", "Graphic", "set_raycastTarget", 1);
+    M.tex_filter_mi = H->find_method(K.u_texture, "set_filterMode", 1);
+    M.tex_filter_fn = M.tex_filter_mi ? H->method_address(M.tex_filter_mi) : NULL;
+    M.tex_wrap_mi   = H->find_method(K.u_texture, "set_wrapMode", 1);
+    M.tex_wrap_fn   = M.tex_wrap_mi ? H->method_address(M.tex_wrap_mi) : NULL;
+    M.tex2d_ctor_mi = find_method_by_param(K.u_tex2d, ".ctor", 4, 2, "TextureFormat");
+    M.tex2d_ctor_fn = M.tex2d_ctor_mi ? H->method_address(M.tex2d_ctor_mi) : NULL;
+    NEED_METH(M.tex2d_setpx_mi,M.tex2d_setpx_fn,"UnityEngine",    "Texture2D",     "SetPixels32",        1);
+    NEED_METH(M.tex2d_apply_mi,M.tex2d_apply_fn,"UnityEngine",    "Texture2D",     "Apply",              0);
+    M.spr_create_mi = find_method_by_param(K.u_sprite, "Create", 4, 0, "Texture2D");
+    M.spr_create_fn = M.spr_create_mi ? H->method_address(M.spr_create_mi) : NULL;
+    if (!M.comp_get_fn || !M.gr_color_mi || !M.gr_raycast_mi || !M.tex2d_ctor_fn || !M.spr_create_fn) {
+        H->log(ME, "missing Unity UI docking method");
+        return -1;
+    }
     return 0;
 }
 
@@ -1763,13 +2264,17 @@ DSL_EXPORT int dsl_plugin_init(const DSLHost *host, DSLPlugin *self) {
         return -1;
     }
 
-    dsl_on_event(H, ME, DSL_EV_FRAME,        DSL_EVF_WORLD, NULL, on_frame_world, NULL);
-    dsl_on_event(H, ME, DSL_EV_WORLD_LOADED, 0,             NULL, on_world_event, NULL);
-    dsl_on_event(H, ME, DSL_EV_WORLD_CLOSED, 0,             NULL, on_world_event, NULL);
-    dsl_on_event(H, ME, DSL_EV_SCENE,        0,             NULL, on_world_event, NULL);
+    dsl_on_event(H, ME, DSL_EV_FRAME,        DSL_EVF_WORLD, NULL,            on_frame_world,    NULL);
+    dsl_on_event(H, ME, DSL_EV_WORLD_LOADED, 0,             NULL,            on_world_event,    NULL);
+    dsl_on_event(H, ME, DSL_EV_WORLD_CLOSED, 0,             NULL,            on_world_event,    NULL);
+    dsl_on_event(H, ME, DSL_EV_SCENE,        0,             NULL,            on_world_event,    NULL);
+    dsl_on_event(H, ME, DSL_EV_VIEW_CREATED, 0,             K.faction_view,  on_hud_view_event, (void *)1);
+    dsl_on_event(H, ME, DSL_EV_VIEW_SHOWN,   0,             K.faction_view,  on_hud_view_event, (void *)1);
+    dsl_on_event(H, ME, DSL_EV_VIEW_CREATED, 0,             K.shortcut_view, on_hud_view_event, (void *)2);
+    dsl_on_event(H, ME, DSL_EV_VIEW_SHOWN,   0,             K.shortcut_view, on_hud_view_event, (void *)2);
     dsl_on_setting_change(H, ME, on_setting_change, NULL);
 
-    H->log(ME, "ready (hotkey=%d, corner=%d, add_argc=%d, drop_argc=%d)",
+    H->log(ME, "ready v0.2.1 (hotkey=%d, corner=%d, add_argc=%d, drop_argc=%d)",
            g_hotkey_code, g_show_corner, M.ic_try_add_argc, M.ic_drop_argc);
     return 0;
 }
