@@ -56,6 +56,7 @@ static struct {
     uintptr_t (*gch_weak)(Obj, uint8_t);
     Obj (*gch_target)(uintptr_t);
     void (*gch_free)(uintptr_t);
+    void (*wbarrier)(Obj, void **, Obj);
 } I;
 
 static struct {
@@ -96,6 +97,7 @@ static const char *sub_name[MAX_ENUM];
 static uintptr_t h_st_sprites[RP_ST_COUNT];
 static uintptr_t h_insc_sprites[RP_INSC_COUNT];
 static uintptr_t h_cards[MAX_CARDS];
+static uintptr_t h_card_act_arrs[MAX_CARDS];
 static int n_cards;
 static unsigned n_card_swaps, n_card_pairs, n_order_fixes, n_st_hits, n_insc_hits;
 
@@ -148,7 +150,11 @@ static void *msig(void *k, const char *name, int argc, const char *sig) {
 }
 
 static int alive(Obj o) { return o && AT(o, O.cached_ptr, void *) != NULL; }
+static int is_slot(Obj o) { return o && I.object_get_class(o) == K.slot && alive(o); }
 static uintptr_t arr_len(Obj a) { return a ? AT(a, 0x18, uintptr_t) : 0; }
+static void wset(Obj owner, int32_t off, Obj val) {
+    I.wbarrier(owner, (void **)((char *)owner + off), val);
+}
 
 static Obj invoke(void *mi, Obj self, void **args) {
     if (!mi) return NULL;
@@ -386,24 +392,41 @@ static int find_insc_key(const char *key) {
 }
 
 /* ---- Option A card layout + 1-to-1 weapon-family column matching ---- */
-static void track_card(Obj card) {
+static void set_strong_handle(uintptr_t *h, Obj o) {
+    if (*h) {
+        if (o && I.gch_target(*h) == o) return;
+        I.gch_free(*h);
+        *h = 0;
+    }
+    if (o) *h = I.gch_new(o, 0);
+}
+
+static void track_card(Obj card, Obj act_arr) {
     if (!alive(card)) return;
-    int free_slot = -1;
+    int found = -1, free_slot = -1;
     for (int i = 0; i < n_cards; i++) {
         Obj c = h_cards[i] ? I.gch_target(h_cards[i]) : NULL;
-        if (c == card) return;
-        if (!alive(c) && free_slot < 0) free_slot = i;
+        if (c == card) {
+            found = i;
+        } else if (!alive(c)) {
+            if (h_cards[i]) { I.gch_free(h_cards[i]); h_cards[i] = 0; }
+            if (h_card_act_arrs[i]) { I.gch_free(h_card_act_arrs[i]); h_card_act_arrs[i] = 0; }
+            if (free_slot < 0) free_slot = i;
+        }
     }
-    if (free_slot >= 0) {
-        if (h_cards[free_slot]) I.gch_free(h_cards[free_slot]);
-        h_cards[free_slot] = I.gch_weak(card, 0);
-    } else if (n_cards < MAX_CARDS) {
-        h_cards[n_cards++] = I.gch_weak(card, 0);
+    if (found >= 0) {
+        if (act_arr) set_strong_handle(&h_card_act_arrs[found], act_arr);
+        return;
+    }
+    int slot = free_slot >= 0 ? free_slot : (n_cards < MAX_CARDS ? n_cards++ : -1);
+    if (slot >= 0) {
+        h_cards[slot] = I.gch_weak(card, 0);
+        set_strong_handle(&h_card_act_arrs[slot], act_arr);
     }
 }
 
 static void set_slot_name(Obj slot, const char *name) {
-    if (!alive(slot)) return;
+    if (!is_slot(slot)) return;
     Obj s = name ? I.string_new(name) : NULL;
     void *a[1] = { s };
     invoke(M.slot_set, slot, a);
@@ -521,82 +544,120 @@ static void apply_card_layout(Obj card, int show_act) {
     }
 }
 
-static void setup_card_slots(Obj card) {
+static int valid_slot_arr(Obj arr) {
+    if (!arr) return 0;
+    uintptr_t n = arr_len(arr);
+    if (n == 0 || n > 8) return 0;
+    for (uintptr_t i = 0; i < n; i++) {
+        Obj s = AT(arr, AHDR + i * sizeof(Obj), Obj);
+        if (!is_slot(s)) return 0;
+    }
+    return 1;
+}
+
+static Obj build_act_arr_from_tr(Obj atr, int style_slots) {
+    if (!alive(atr)) return NULL;
+    Obj cnt_box = invoke(M.tr_count, atr, NULL);
+    int32_t nch = cnt_box ? *(int32_t *)I.object_unbox(cnt_box) : 0;
+    Obj slots[8];
+    int ns = 0;
+    for (int32_t i = 0; i < nch && ns < 8; i++) {
+        int32_t idx = i;
+        void *a_ch[1] = { &idx };
+        Obj ch_tr = invoke(M.tr_child, atr, a_ch);
+        Obj st = get_comp(ch_tr, K.slot);
+        if (!is_slot(st)) continue;
+        if (style_slots) {
+            set_rt_size(ch_tr, 22.0f, 22.0f);
+            Obj bg_img = get_comp(ch_tr, K.img);
+            if (alive(bg_img)) set_gr_color(bg_img, 0.84f, 0.80f, 0.86f, 0.96f);
+            Obj ic_img = AT(st, O.slot_icon, Obj);
+            if (alive(ic_img)) {
+                set_rt_size(comp_tr(ic_img), 16.0f, 16.0f);
+                set_gr_color(ic_img, 0.95f, 0.95f, 0.95f, 1.0f);
+            }
+        }
+        slots[ns++] = st;
+    }
+    if (ns <= 0) return NULL;
+    Obj act_arr = I.array_new(K.slot, (uintptr_t)ns);
+    if (act_arr) {
+        for (int i = 0; i < ns; i++) wset(act_arr, AHDR + i * (int32_t)sizeof(Obj), slots[i]);
+    }
+    return act_arr;
+}
+
+static Obj setup_card_slots(Obj card) {
     Obj holder = AT(card, O.card_holder, Obj);
-    if (!alive(holder)) return;
+    if (!alive(holder)) return NULL;
     Obj main_arr = AT(holder, O.holder_main, Obj);
     Obj sub_arr = AT(holder, O.holder_sub, Obj);
-    if (!main_arr || arr_len(main_arr) == 0 || (sub_arr && arr_len(sub_arr) > 0)) return;
+    if (sub_arr && arr_len(sub_arr) > 0) {
+        int same_arr_cls = main_arr && I.object_get_class(main_arr) == I.object_get_class(sub_arr);
+        if (same_arr_cls && (arr_len(main_arr) == 0 || valid_slot_arr(main_arr))) {
+            return main_arr;
+        }
+        /* Defensive recovery if _mainSkillTreeSlots ever lost a valid SkillTreeSlot[] */
+        Obj ctr = comp_tr(card);
+        Obj atr = alive(ctr) ? tr_find(ctr, "RP_ActiveHolder") : NULL;
+        Obj act_arr = alive(atr) ? build_act_arr_from_tr(atr, 0) : NULL;
+        if (!act_arr) act_arr = I.array_new(K.slot, 0);
+        if (act_arr) wset(holder, O.holder_main, act_arr);
+        H->log(ME, "candidate card active slots recovered (%llu slots)", (unsigned long long)arr_len(act_arr));
+        return act_arr;
+    }
+    if (!main_arr || arr_len(main_arr) == 0) return NULL;
 
     /* 1. Route the original 3 full-size slots (32x32, icon 24x24) to Passive sub-skill trees */
-    AT(holder, O.holder_sub, Obj) = main_arr;
+    wset(holder, O.holder_sub, main_arr);
 
     /* 2. Clone holder GameObject as sibling RP_ActiveHolder with 3 smaller framed slots (22x22, icon 16x16) */
     Obj ctr = comp_tr(card);
     Obj hgo = comp_go(holder);
     Obj act_arr = NULL;
-    if (alive(ctr) && alive(hgo)) {
-        void *a_inst[2] = { hgo, ctr };
-        Obj ago = invoke(M.obj_inst, NULL, a_inst);
-        if (alive(ago)) {
-            Obj aname = I.string_new("RP_ActiveHolder");
-            if (aname) { void *a_nm[1] = { aname }; invoke(M.obj_name, ago, a_nm); }
-            Obj atr = go_tr(ago);
-            Obj dup_holder = get_comp(atr, K.holder);
-            if (alive(dup_holder)) {
-                void *a_d[1] = { dup_holder };
-                invoke(M.obj_destroy, NULL, a_d);
-            }
-            /* Exact x-center alignment under the 32x32 passive slots (centers at 16, 54, 92):
-               22x22 slots with padding.left=5 and spacing=16 -> centers at 16, 54, 92! */
-            set_rt_size(atr, 116.6f, 22.0f);
-            Obj hlg = get_comp(atr, K.hlg);
-            if (alive(hlg)) {
-                float sp = 16.0f;
-                void *a_sp[1] = { &sp };
-                invoke(M.hlg_spacing, hlg, a_sp);
-                Obj pad = invoke(M.hlg_padding, hlg, NULL);
-                if (pad) {
-                    int32_t pl = 5;
-                    void *a_pl[1] = { &pl };
-                    invoke(M.ro_left, pad, a_pl);
+    if (alive(ctr)) {
+        Obj atr = tr_find(ctr, "RP_ActiveHolder");
+        if (!alive(atr) && alive(hgo)) {
+            void *a_inst[2] = { hgo, ctr };
+            Obj ago = invoke(M.obj_inst, NULL, a_inst);
+            if (alive(ago)) {
+                Obj aname = I.string_new("RP_ActiveHolder");
+                if (aname) { void *a_nm[1] = { aname }; invoke(M.obj_name, ago, a_nm); }
+                atr = go_tr(ago);
+                Obj dup_holder = get_comp(atr, K.holder);
+                if (alive(dup_holder)) {
+                    void *a_d[1] = { dup_holder };
+                    invoke(M.obj_destroy, NULL, a_d);
                 }
-            }
-            Obj cnt_box = invoke(M.tr_count, atr, NULL);
-            int32_t nch = cnt_box ? *(int32_t *)I.object_unbox(cnt_box) : 0;
-            Obj slots[8];
-            int ns = 0;
-            for (int32_t i = 0; i < nch && ns < 8; i++) {
-                int32_t idx = i;
-                void *a_ch[1] = { &idx };
-                Obj ch_tr = invoke(M.tr_child, atr, a_ch);
-                Obj st = get_comp(ch_tr, K.slot);
-                if (!alive(st)) continue;
-                set_rt_size(ch_tr, 22.0f, 22.0f);
-                Obj bg_img = get_comp(ch_tr, K.img);
-                if (alive(bg_img)) set_gr_color(bg_img, 0.84f, 0.80f, 0.86f, 0.96f);
-                Obj ic_img = AT(st, O.slot_icon, Obj);
-                if (alive(ic_img)) {
-                    set_rt_size(comp_tr(ic_img), 16.0f, 16.0f);
-                    set_gr_color(ic_img, 0.95f, 0.95f, 0.95f, 1.0f);
+                /* Exact x-center alignment under the 32x32 passive slots (centers at 16, 54, 92):
+                   22x22 slots with padding.left=5 and spacing=16 -> centers at 16, 54, 92! */
+                set_rt_size(atr, 116.6f, 22.0f);
+                Obj hlg = get_comp(atr, K.hlg);
+                if (alive(hlg)) {
+                    float sp = 16.0f;
+                    void *a_sp[1] = { &sp };
+                    invoke(M.hlg_spacing, hlg, a_sp);
+                    Obj pad = invoke(M.hlg_padding, hlg, NULL);
+                    if (pad) {
+                        int32_t pl = 5;
+                        void *a_pl[1] = { &pl };
+                        invoke(M.ro_left, pad, a_pl);
+                    }
                 }
-                slots[ns++] = st;
+                act_arr = build_act_arr_from_tr(atr, 1);
             }
-            if (ns > 0) {
-                act_arr = I.array_new(K.slot, (uintptr_t)ns);
-                if (act_arr) {
-                    for (int i = 0; i < ns; i++) AT(act_arr, AHDR + i * (int)sizeof(Obj), Obj) = slots[i];
-                }
-            }
+        } else if (alive(atr)) {
+            act_arr = build_act_arr_from_tr(atr, 0);
         }
     }
     if (!act_arr) act_arr = I.array_new(K.slot, 0);
-    AT(holder, O.holder_main, Obj) = act_arr;
+    if (act_arr) wset(holder, O.holder_main, act_arr);
 
     if (++n_card_swaps <= 3) {
         H->log(ME, "candidate card configured: %llu passive slots + %llu mini active slots (#%u)",
                (unsigned long long)arr_len(main_arr), (unsigned long long)arr_len(act_arr), n_card_swaps);
     }
+    return act_arr;
 }
 
 static void on_setting_changed(void *ud, const char *id) {
@@ -645,8 +706,8 @@ static void (*o_card_set)(Obj self, Obj candidate, const void *mi);
 static void h_card_set(Obj self, Obj candidate, const void *mi) {
     int show = show_actives_on();
     if (alive(self)) {
-        setup_card_slots(self);
-        track_card(self);
+        Obj act_arr = setup_card_slots(self);
+        track_card(self, act_arr);
         apply_card_layout(self, show);
     }
     o_card_set(self, candidate, mi);
@@ -745,6 +806,7 @@ DSL_EXPORT int dsl_plugin_init(const DSLHost *host, DSLPlugin *self) {
     FN(gch_weak, "il2cpp_gchandle_new_weakref");
     FN(gch_target, "il2cpp_gchandle_get_target");
     FN(gch_free, "il2cpp_gchandle_free");
+    FN(wbarrier, "il2cpp_gc_wbarrier_set_field");
 #undef FN
     for (void **f = (void **)&I; f < (void **)(&I + 1); f++) {
         if (!*f) { H->log(ME, "an il2cpp export is missing"); return 2; }

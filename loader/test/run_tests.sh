@@ -348,5 +348,24 @@ bare=$(grep -rln --include='*.py' "preexec_fn=lambda: os.nice" "$L/test" 2>/dev/
 check "no bare os.nice preexec_fn in loader/test (use _soft_nice)" '[[ -z "$bare" ]]'
 [[ -z "$bare" ]] || print -l $bare
 
+print "== T12 native modules never write managed Obj refs into heap objects/arrays without il2cpp_gc_wbarrier_set_field"
+raww=$(python3 -c '
+import glob, re, sys
+root = sys.argv[1]
+bad = []
+pat = re.compile(r"\bAT\s*\(\s*([^,]+),\s*[^,]+,\s*(?:Obj|void\s*\*)\s*\)\s*=(?!=)\s*(.+)")
+for p in sorted(glob.glob(root + "/**/*.c", recursive=True)):
+    for n, ln in enumerate(open(p, encoding="utf-8", errors="ignore"), 1):
+        m = pat.search(ln)
+        if not m: continue
+        target, rhs = m.group(1).strip(), m.group(2).strip()
+        if rhs.startswith(("NULL", "0;")): continue
+        if target == "p" and p.endswith("locked_slots.c"): continue  # stack-local IA struct passed by value to List.Add
+        bad.append(f"{p}:{n}: {ln.strip()}")
+print("\n".join(bad))
+' "$L/modules")
+check "no raw AT(..., Obj) = heap writes in loader/modules (use il2cpp_gc_wbarrier_set_field)" '[[ -z "$raww" ]]'
+[[ -z "$raww" ]] || print -r -- "$raww"
+
 print "== $pass passed, $fails failed (output $OUT)"
 exit $fails
