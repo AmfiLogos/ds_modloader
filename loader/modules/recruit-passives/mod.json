@@ -29,7 +29,7 @@
   "loader>=2.0.0"
  ],
  "conflicts": [],
- "description": "Shows passive sub-skill trees on Recruitment candidate cards (with an optional compact row of active weapon trees directly underneath), and upgrades all 17 passive tree icons and Inscription badges across the game: clean parent icons for the 9 original trees, and custom pixel-art icons for the 8 new trees.",
+ "description": "Shows passive skill trees on recruitment cards and upgrades all 17 passive tree and Inscription icons.",
  "settings": [
   {
    "id": "show_actives",
@@ -82,47 +82,47 @@
   "fr": {
    "name": "Passifs en recrutement & icônes",
    "short_name": "Passifs recrutement",
-   "description": "Affiche les arbres de compétences passives sur les cartes de candidats dans la fenêtre de recrutement (avec une ligne compacte optionnelle d'armes actives juste en dessous), et améliore les 17 icônes d'arbres passifs et d'inscriptions dans tout le jeu : icônes parentes propres pour les 9 arbres d'origine et nouvelles icônes pixel-art pour les 8 nouveaux arbres."
+   "description": "Affiche les arbres passifs sur les cartes de recrutement et améliore les 17 icônes d'arbres et d'Inscriptions."
   },
   "de": {
    "name": "Passive bei Rekrutierung & Symbole",
    "short_name": "Rekrut-Passive",
-   "description": "Zeigt passive Unter-Fertigkeitsbäume auf den Rekrutierungskarten (mit einer optionalen kompakten Reihe aktiver Waffenbäume direkt darunter) und verbessert alle 17 passiven Baum- und Inschriftensymbole im ganzen Spiel: klare Basissymbole für die 9 alten Bäume und neue Pixel-Art-Symbole für die 8 neuen Bäume."
+   "description": "Zeigt passive Talentbäume auf Rekrutierungskarten und verbessert alle 17 Passiv- und Inschriften-Symbole."
   },
   "es": {
    "name": "Pasivas en reclutamiento e iconos",
    "short_name": "Pasivas reclut.",
-   "description": "Muestra los árboles de habilidades pasivas en las tarjetas de candidatos de reclutamiento (con una fila compacta opcional de armas activas justo debajo) y mejora los 17 iconos de árboles pasivos e inscripciones en todo el juego: iconos limpios para los 9 árboles originales y nuevos iconos pixel-art para los 8 nuevos árboles."
+   "description": "Muestra árboles pasivos en las tarjetas de reclutamiento y mejora los 17 iconos de árboles e Inscripciones."
   },
   "pt-BR": {
    "name": "Passivas no recrutamento e ícones",
    "short_name": "Passivas recrut.",
-   "description": "Mostra as árvores de habilidades passivas nos cartões de candidatos do recrutamento (com uma linha compacta opcional de armas ativas logo abaixo) e melhora os 17 ícones de árvores passivas e inscrições em todo o jogo: ícones limpos para as 9 árvores originais e novos ícones pixel-art para as 8 novas árvores."
+   "description": "Mostra árvores passivas nos cartões de recrutamento e aprimora os 17 ícones de árvores e Inscrições."
   },
   "ru": {
    "name": "Пассивы в найме и иконки",
    "short_name": "Пассивы найма",
-   "description": "Показывает пассивные ветки навыков на карточках кандидатов в окне найма (с дополнительным компактным рядом активного оружия прямо под ними) и обновляет все 17 иконок пассивных веток и начертаний по всей игре: чистые базовые иконки для 9 старых веток и новые пиксельные иконки для 8 новых веток."
+   "description": "Показывает пассивные ветки на картах найма и обновляет все 17 иконок веток и Надписей."
   },
   "ja": {
    "name": "採用パッシブ表示＆アイコン改善",
    "short_name": "採用パッシブ",
-   "description": "採用画面の候補者カードにパッシブサブスキルツリーを表示し（すぐ下に小さめのアクティブ武器行も切替可能）、ゲーム全体で全17種のパッシブツリーと刻印バッジのアイコンを刷新します。元の9種は装飾なしの親アイコン、新規8種は専用ドット絵アイコンになります。"
+   "description": "募集カードにパッシブツリーを表示し、全17種のパッシブツリーと刻印アイコンを刷新します。"
   },
   "ko": {
    "name": "영입 패시브 표시 및 아이콘 개선",
    "short_name": "영입 패시브",
-   "description": "영입 창의 후보 카드에 패시브 서브 스킬 트리를 표시하고(바로 아래 작은 액티브 무기 행 표시 전환 가능), 게임 전체의 패시브 트리 17종과 각인 배지 아이콘을 개선합니다. 기존 9종은 깔끔한 상위 아이콘, 신규 8종은 전용 도트 아이콘으로 교체됩니다."
+   "description": "모집 카드에 패시브 스킬 트리를 표시하고 17개 패시브 트리 및 각인 아이콘을 업그레이드합니다."
   },
   "zh-Hans": {
    "name": "招募被动显示与图标优化",
    "short_name": "招募被动图标",
-   "description": "在招募候选人卡片上显示被动子技能树（可在正下方切换显示紧凑的主动武器栏），并升级全游戏17个被动技能树与铭文图标：原有9个树采用干净的父级图标，新增8个树采用专属像素图标。"
+   "description": "在招募卡片上显示被动技能树，并升级全部 17 个被动树与铭文图标。"
   },
   "zh-Hant": {
    "name": "招募被動顯示與圖示最佳化",
    "short_name": "招募被動圖示",
-   "description": "在招募候選人卡片上顯示被動子技能樹（可在正下方切換顯示緊湊的主動武器列），並升級全遊戲17個被動技能樹與銘文圖示：原有9個樹採用乾淨的父級圖示，新增8個樹採用專屬像素圖示。"
+   "description": "在招募卡片上顯示被動技能樹，並升級全部 17 個被動樹與銘文圖示。"
   }
  }
 }

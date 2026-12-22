@@ -29,52 +29,52 @@
   "loader>=2.0.0"
  ],
  "conflicts": [],
- "description": "A dedicated skill bar slot for the equipped weapon's skill, next to the basic attack, leaving all 4 quick slots free for other skills. It changes with the weapon. Click it or let auto-use cast it; no key uses it. Saves stay compatible with the unmodded game.",
+ "description": "Adds a dedicated 5th slot next to basic attack for your weapon's skill, keeping all 4 quick slots free.",
  "i18n": {
   "fr": {
    "name": "Emplacement de compétence d'arme",
    "short_name": "Emplacement d'arme",
-   "description": "Un emplacement dédié de la barre de compétences pour la compétence de l'arme équipée, à côté de l'attaque de base, qui laisse les 4 emplacements rapides libres pour d'autres compétences. Il change avec l'arme. Cliquez dessus ou laissez l'utilisation automatique la lancer ; aucune touche ne l'utilise."
+   "description": "Ajoute un 5e emplacement dédié à la compétence d'arme près de l'attaque de base, libérant les 4 raccourcis."
   },
   "de": {
    "name": "Waffenskill-Platz",
    "short_name": "Waffenplatz",
-   "description": "Ein eigener Platz in der Skillleiste für den Skill der ausgerüsteten Waffe, neben dem Grundangriff, sodass alle 4 Schnellzugriff-Plätze für andere Skills frei bleiben. Er wechselt mit der Waffe. Klicke darauf oder lass die automatische Nutzung ihn wirken; keine Taste nutzt ihn."
+   "description": "Fügt einen 5. Platz neben dem Basisangriff für den Waffen-Skill hinzu und hält alle 4 Schnellplätze frei."
   },
   "es": {
    "name": "Ranura de habilidad de arma",
    "short_name": "Ranura de arma",
-   "description": "Una ranura dedicada en la barra de habilidades para la habilidad del arma equipada, junto al ataque básico, dejando las 4 ranuras rápidas libres para otras habilidades. Cambia con el arma. Haz clic en ella o deja que el uso automático la lance; ninguna tecla la usa."
+   "description": "Añade una 5.ª ranura junto al ataque básico para la habilidad del arma, dejando libres los 4 accesos rápidos."
   },
   "pt-BR": {
    "name": "Espaço de habilidade da arma",
    "short_name": "Espaço da arma",
-   "description": "Um espaço dedicado na barra de habilidades para a habilidade da arma equipada, ao lado do ataque básico, deixando todos os 4 espaços rápidos livres para outras habilidades. Ele muda com a arma. Clique nele ou deixe o uso automático lançá-la; nenhuma tecla o usa."
+   "description": "Adiciona um 5º espaço ao lado do ataque básico para a habilidade da arma, liberando os 4 atalhos."
   },
   "ru": {
    "name": "Ячейка навыка оружия",
    "short_name": "Ячейка оружия",
-   "description": "Отдельная ячейка панели навыков для навыка экипированного оружия рядом с базовой атакой, оставляющая все 4 быстрых слота свободными для других навыков. Она меняется вместе с оружием. Нажмите на неё или позвольте автоприменению использовать навык; клавиши у неё нет."
+   "description": "Добавляет отдельный 5-й слот рядом с базовой атакой для навыка оружия, освобождая все 4 быстрых слота."
   },
   "ja": {
    "name": "武器スキルスロット",
    "short_name": "武器スロット",
-   "description": "装備中の武器のスキル専用のスキルスロットを基本攻撃の隣に追加し、4つのクイックスロットを他のスキル用に空けたままにします。武器に合わせて変わります。クリックするか自動使用で発動します。キーは割り当てられません。"
+   "description": "通常攻撃の横に武器スキル専用の5番目スロットを追加し、4つのクイックスロットを空けます。"
   },
   "ko": {
    "name": "무기 스킬 슬롯",
    "short_name": "무기 슬롯",
-   "description": "장착한 무기의 스킬 전용 슬롯을 스킬 바의 기본 공격 옆에 추가해 4개의 퀵 슬롯을 다른 스킬용으로 비워 둡니다. 무기에 따라 바뀝니다. 클릭하거나 자동 사용으로 시전합니다. 키는 없습니다."
+   "description": "기본 공격 옆에 무기 스킬 전용 5번째 슬롯을 추가해 4개 퀵슬롯을 모두 비워 둡니다."
   },
   "zh-Hans": {
    "name": "武器技能栏位",
    "short_name": "武器栏位",
-   "description": "在基础攻击旁为已装备武器的技能增加一个专用技能栏位，让 4 个快捷栏位全部留给其他技能。它随武器变化。点击它或让自动施放来使用；没有按键对应它。"
+   "description": "在普通攻击旁新增武器技能专用第 5 格，腾空全部 4 个快捷栏位。"
   },
   "zh-Hant": {
    "name": "武器技能欄位",
    "short_name": "武器欄位",
-   "description": "在基礎攻擊旁為已裝備武器的技能增加一個專用技能欄位，讓 4 個快捷欄位全部留給其他技能。它隨武器變化。點擊它或讓自動施放來使用；沒有按鍵對應它。"
+   "description": "在普通攻擊旁新增武器技能專用第 5 格，騰空全部 4 個快捷欄位。"
   }
  }
 }

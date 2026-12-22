@@ -9,6 +9,7 @@
  "scope": "gameplay",
  "sim": true,
  "save_dependent": false,
+ "vanilla_plus": true,
  "default_on": false,
  "game_builds": [
   "25846389",
@@ -28,7 +29,7 @@
   "loader>=3.2.0"
  ],
  "conflicts": [],
- "description": "Automatically enhances the game's built-in Ironman Mode (or adds an optional separate per-world toggle in settings): safe mid-dungeon save & resume on Quit to Title, floor transitions, combat end, settler death, and periodic timers, optional strict single-slot Ironman mode, Load screen badge, and full dungeon reload bugfixes (patrol waves, room respawns, Core state, shared tasks, BeeHive/Mandrake, Slime Regen, Giant Tree HP, Withstand, Last Cinder, and Spiny/Crystal Carapace reflect).",
+ "description": "Upgrades Ironman Mode with mid-dungeon Save & Quit, single-slot saves, and dungeon reload bug fixes.",
  "settings": [
   {
    "id": "mode_scope",
@@ -300,47 +301,47 @@
   "fr": {
    "name": "True Ironman",
    "short_name": "True Ironman",
-   "description": "Améliore automatiquement le mode Ironman standard (ou option séparée par monde dans les réglages) : sauvegarde/reprise sûre en donjon (quitter, étage, fin de combat, mort, minuterie), mode Ironman strict en option, badge de chargement et correctifs complets au rechargement (patrouilles, respawns, noyau, tâches, ruches/mandragores, slime, Arbre Géant, Résistance, Dernière Braise et Carapaces)."
+   "description": "Améliore le mode Ironman avec sauvegarde en donjon, emplacement unique et correctifs de rechargement."
   },
   "de": {
    "name": "True Ironman",
    "short_name": "True Ironman",
-   "description": "Verbessert den Standard-Ironman-Modus automatisch (oder optionaler Weltschalter in den Einstellungen): sicheres Speichern/Fortsetzen im Dungeon (Beenden, Ebene, Kampfende, Tod, Timer), optionaler strenger Ironman-Modus, Lade-Badge und vollständige Reload-Bugfixes (Patrouillen, Respawns, Kern, Aufgaben, Bienenstock/Alraune, Schleim-Regen, Riesenbaum-LP, Standhalten, Letzte Glut, Panzer-Reflexion)."
+   "description": "Erweitert den Ironman-Modus um Speichern im Dungeon, Einzel-Spielstand und Reload-Fehlerbehebungen."
   },
   "es": {
    "name": "True Ironman",
    "short_name": "True Ironman",
-   "description": "Mejora automáticamente el modo Ironman normal (o interruptor separado por mundo en ajustes): guardado y reanudación seguros en mazmorra, modo Ironman estricto opcional, insignia al cargar y correcciones completas al recargar (patrullas, reapariciones, núcleo, tareas, colmenas/mandrágoras, limo, Árbol Gigante, Resistir, Última Brasa y caparazones)."
+   "description": "Mejora el modo Ironman con guardado en mazmorra, ranura única y correcciones al recargar."
   },
   "pt-BR": {
    "name": "True Ironman",
    "short_name": "True Ironman",
-   "description": "Aprimora automaticamente o modo Ironman padrão (ou alternador separado por mundo nas configurações): salvamento e retomada seguros em masmorra, modo Ironman estrito opcional, selo na tela de carregar e correções completas ao recarregar (patrulhas, respawns, núcleo, tarefas, colmeias/mandrágoras, slime, Árvore Gigante, Resistir, Última Brasa e carapaças)."
+   "description": "Aprimora o modo Ironman com salvamento em masmorra, espaço único e correções ao recarregar."
   },
   "ru": {
    "name": "True Ironman",
    "short_name": "True Ironman",
-   "description": "Автоматически улучшает обычный режим «Железная воля» (или отдельный переключатель по мирам в настройках): надёжное сохранение и загрузка в подземелье, опциональный строгий режим, метка в списке загрузок и полные исправления перезагрузки (патрули, возрождения, ядро, задачи, ульи/мандрагоры, реген слизи, HP Гигантского дерева, Стойкость, Последний уголёк и панцири)."
+   "description": "Улучшает режим «Железная воля»: сохранение в подземелье, один слот и исправления перезагрузки."
   },
   "ja": {
    "name": "True Ironman",
    "short_name": "True Ironman",
-   "description": "通常のアイアンマンモードを自動強化（設定でワールド別スイッチに変更可能）。ダンジョン途中の安全なセーブ／再開、厳格アイアンマン、ロード画面バッジ、さらに全リロード不具合修正（巡回・再出現・コア・タスク・蜂の巣／マンドレイク・スライム回復・巨樹HP・踏みとどまり・最後の残り火・甲羅反射）を搭載します。"
+   "description": "アイアンマンモードを強化：ダンジョン途中の保存終了、単一セーブ枠、リロード不具合修正。"
   },
   "ko": {
    "name": "True Ironman",
    "short_name": "True Ironman",
-   "description": "기본 철인 모드를 자동 강화(설정에서 월드별 별도 토글 선택 가능)합니다. 안전한 던전 도중 저장 및 이어하기, 선택적 엄격 철인 모드, 불러오기 배지, 모든 던전 재로드 버그 수정(순찰·리스폰·코어·작업·벌집/맨드레이크·슬라임 재생·거대 나무 체력·버티기·마지막 불씨·등껍질 반사)을 제공합니다."
+   "description": "철인 모드를 강화합니다: 던전 도중 저장 후 종료, 단일 슬롯 저장, 던전 재로드 버그 수정."
   },
   "zh-Hans": {
    "name": "True Ironman",
    "short_name": "True Ironman",
-   "description": "自动增强原版铁人模式（也可在设置中切换为按世界独立开关）：支持地下城中途安全存档与续玩、可选单槽铁人模式、读档徽章，并完整修复全部地下城重读漏洞（巡逻波次、房间刷新、核心、共享任务、蜂巢/曼德拉草、史莱姆回复、巨树生命、坚守、余烬与甲壳反伤）。"
+   "description": "强化铁人模式：支持地下城中途保存退出、单槽存档与地下城重读漏洞修复。"
   },
   "zh-Hant": {
    "name": "True Ironman",
    "short_name": "True Ironman",
-   "description": "自動增強原版鐵人模式（也可在設定中切換為依世界獨立開關）：支援地下城中途安全存檔與續玩、可選單槽鐵人模式、讀檔徽章，並完整修復全部地下城重讀漏洞（巡邏波次、房間刷新、核心、共享任務、蜂巢／曼德拉草、史萊姆回復、巨樹生命、堅守、餘燼與甲殼反傷）。"
+   "description": "強化鐵人模式：支援地下城中途儲存離開、單槽存檔與地下城重讀漏洞修復。"
   }
  }
 }

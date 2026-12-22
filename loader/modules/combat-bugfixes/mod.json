@@ -10,6 +10,7 @@
  "scope": "gameplay",
  "sim": true,
  "save_dependent": false,
+ "vanilla_plus": true,
  "default_on": false,
  "game_builds": [
   "25846389",
@@ -29,7 +30,7 @@
   "loader>=3.2.0"
  ],
  "conflicts": [],
- "description": "Fixes three recurring combat bugs: missed attacks no longer trigger on-hit passives, inscriptions, souls, skill debuffs, or knockbacks (preserving intentional on-miss passives); Grasping Vines, Water Dive, Bulk Shot, and Shockwave now hit summoned combat buildings such as Pulsating Rock; and Stun now interrupts the cast wind-ups of Rat Swarm, Summon Ladybug, and Goblin Chief Shaman's Resurrection (moving its spawn to the end of the 2s channel; Medium Slime's Split is untouched).",
+ "description": "Fixes missed hits triggering effects, skills failing on summoned rocks, and stun not interrupting enemy summons.",
  "settings": [
   {
    "id": "fix_miss_procs",
@@ -174,47 +175,47 @@
   "fr": {
    "name": "Correctifs de combat",
    "short_name": "Correctifs de combat",
-   "description": "Corrige trois bugs de combat récurrents : les attaques ratées ne déclenchent plus les passifs, inscriptions, âmes, affaiblissements ni repoussements ; Lianes agrippantes, Plongeon aqueux, Tir groupé et Onde de choc touchent correctement les bâtiments invoqués comme le Rocher palpitant ; et l'étourdissement interrompt les incantations de Nuée de rats, Invocation de coccinelle et Résurrection de gobelin."
+   "description": "Corrige les effets déclenchés sur esquive, les sorts sur rochers invoqués et l'étourdissement contre les invocations."
   },
   "de": {
    "name": "Kampf-Bugfixes",
    "short_name": "Kampf-Bugfixes",
-   "description": "Behebt drei wiederkehrende Kampffehler: Verfehlte Angriffe lösen keine Treffer-Passive, Inschriften, Seelen, Debuffs oder Rückstöße mehr aus; Greifranken, Wassertauchgang, Streuschuss und Schockwelle treffen beschworene Kampfgebäude wie den Pulsierenden Fels; und Betäubung unterbricht die Wirkzeit von Rattenschwarm, Marienkäfer beschwören und Goblin-Wiederbelebung."
+   "description": "Behebt Effekte bei Fehlschlägen, verfehlte Skills auf beschworene Felsen und Betäubung bei Gegner-Beschwörungen."
   },
   "es": {
    "name": "Correcciones de combate",
    "short_name": "Correcciones de combate",
-   "description": "Corrige tres errores recurrentes de combate: los ataques fallidos ya no activan pasivas, inscripciones, almas, perjuicios ni empujes; Enredaderas atrapantes, Inmersión acuática, Disparo múltiple y Onda expansiva golpean edificios de combate invocados como la Roca pulsante; y Aturdir interrumpe la preparación de Enjambre de ratas, Invocar mariquita y Resurrección de trasgo."
+   "description": "Corrige efectos al fallar ataques, habilidades sobre rocas invocadas y aturdimiento en invocaciones enemigas."
   },
   "pt-BR": {
    "name": "Correções de combate",
    "short_name": "Correções de combate",
-   "description": "Corrige três erros recorrentes de combate: ataques errados não ativam mais passivas, inscrições, almas, penalidades ou empurrões; Vinhas Agarradoras, Mergulho Aquático, Tiro Múltiplo e Onda de Choque acertam construções invocadas como a Rocha Pulsante; e Atordoamento interrompe a preparação de Enxame de Ratos, Invocar Joaninha e Ressurreição de Goblin."
+   "description": "Corrige efeitos em ataques errados, habilidades em rochas invocadas e atordoamento em invocações inimigas."
   },
   "ru": {
    "name": "Исправления боя",
    "short_name": "Исправления боя",
-   "description": "Исправляет три частые боевые ошибки: промахи больше не запускают пассивки, начертания, души, дебаффы и отбрасывания; Цепкие лозы, Водный нырок, Залповый выстрел и Ударная волна поражают призванные боевые постройки вроде Пульсирующего камня; а оглушение прерывает подготовку Роя крыс, Призыва божьей коровки и Воскрешения гоблина."
+   "description": "Исправляет эффекты при промахе, навыки по призванным камням и прерывание призыва оглушением."
   },
   "ja": {
    "name": "戦闘バグ修正",
    "short_name": "戦闘バグ修正",
-   "description": "3つの戦闘バグを修正します。外れた攻撃でヒット時効果やデバフ・ノックバックが発動しなくなり、絡みつくツタ・ウォーターダイブ・バルクショット・衝撃波が脈打つ岩などの召喚建築物に命中し、スタンでネズミの群れ・テントウムシ召喚・ゴブリン蘇生の詠唱を中断できるようになります。"
+   "description": "ミス時の効果発動、召喚岩へのスキル不発、気絶で敵の召喚が中断されない不具合を修正します。"
   },
   "ko": {
    "name": "전투 버그 수정",
    "short_name": "전투 버그 수정",
-   "description": "세 가지 전투 버그를 수정합니다. 빗나간 공격이 적중 시 효과·디버프·넉백을 발동하지 않으며, 휘감는 덩굴·워터 다이브·일제 사격·충격파가 맥동하는 바위 같은 소환 전투 건물을 정상 타격하고, 기절로 쥐 떼·무당벌레 소환·고블린 부활의 시전 준비를 중단할 수 있습니다."
+   "description": "빗나간 공격의 효과 발동, 소환된 바위에 스킬이 안 맞는 문제, 기절로 적 소환이 끊기지 않는 버그를 수정합니다."
   },
   "zh-Hans": {
    "name": "战斗漏洞修复",
    "short_name": "战斗漏洞修复",
-   "description": "修复三个常见战斗漏洞：未命中攻击不再触发命中被动、铭文、灵魂、减益或击退；缠绕藤蔓、水潜、散射和冲击波现在能命中脉动之岩等召唤战斗建筑；眩晕现在可以打断鼠群、召唤瓢虫与复活哥布林的施法前摇。"
+   "description": "修复未命中仍触发效果、技能无法命中召唤岩石，以及眩晕无法打断敌人召唤的问题。"
   },
   "zh-Hant": {
    "name": "戰鬥漏洞修正",
    "short_name": "戰鬥漏洞修正",
-   "description": "修正三個常見戰鬥漏洞：未命中攻擊不再觸發命中被動、銘文、靈魂、減益或擊退；纏繞藤蔓、水潛、散射與衝擊波現在能命中脈動之岩等召喚戰鬥建築；暈眩現在可以打斷鼠群、召喚瓢蟲與復活哥布林的施法前搖。"
+   "description": "修復未命中仍觸發效果、技能無法命中召喚岩石，以及暈眩無法中斷敵人召喚的問題。"
   }
  }
 }
