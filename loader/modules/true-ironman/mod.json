@@ -1,0 +1,267 @@
+{
+ "id": "true-ironman",
+ "name": "True Ironman",
+ "short_name": "True Ironman",
+ "version": "0.1.0",
+ "author": "AmfiLogos",
+ "kind": "code",
+ "api": 7,
+ "scope": "gameplay",
+ "sim": true,
+ "save_dependent": false,
+ "default_on": false,
+ "game_builds": [
+  "25846389",
+  "27316807",
+  "27498443"
+ ],
+ "platforms": {
+  "mac-arm64": {
+   "entry": "true-ironman.dylib"
+  },
+  "win-x64": {
+   "entry": "true-ironman.dll"
+  }
+ },
+ "requires": [
+  "loader>=3.2.0"
+ ],
+ "conflicts": [],
+ "description": "Enables safe mid-dungeon saving and resuming on Quit to Title, floor transitions, combat end, settler death, and periodic timers, with optional strict single-slot Ironman mode and full persistence of dungeon patrol waves, room respawns, Core activation, shared task progress, and awakened BeeHive/Mandrake state across reloads.",
+ "settings": [
+  {
+   "id": "strict_ironman",
+   "type": "toggle",
+   "default": true,
+   "scope": "gameplay",
+   "label": "Strict single-slot Ironman mode",
+   "help": "Restricts auto-saves to a single rolling slot and disables manual Save/Load in the pause menu so exiting commits via Save & Quit. Turn off to use mid-dungeon save and resume freely.",
+   "i18n": {
+    "fr": {
+     "label": "Mode Ironman strict à emplacement unique",
+     "help": "Limite les sauvegardes automatiques à un seul emplacement et désactive Sauvegarder/Charger dans le menu pause afin que quitter sauvegarde la partie. Désactivez pour sauvegarder librement en donjon."
+    },
+    "de": {
+     "label": "Strenger Ironman-Modus (ein Speicherplatz)",
+     "help": "Beschränkt Autosaves auf einen einzelnen Platz und deaktiviert manuelles Speichern/Laden im Pausenmenü, sodass beim Beenden automatisch gespeichert wird."
+    },
+    "es": {
+     "label": "Modo Ironman estricto de una sola ranura",
+     "help": "Limita el autoguardado a una sola ranura y desactiva Guardar/Cargar en el menú de pausa para que salir guarde la partida. Desactívalo para guardar en mazmorras libremente."
+    },
+    "pt-BR": {
+     "label": "Modo Ironman estrito de espaço único",
+     "help": "Restringe o salvamento automático a um único espaço e desativa Salvar/Carregar no menu de pausa para que sair salve o progresso. Desative para usar salvamento em masmorra livremente."
+    },
+    "ru": {
+     "label": "Строгий режим «Железная воля» (один слот)",
+     "help": "Ограничивает автосохранение одним слотом и отключает ручное сохранение и загрузку в меню паузы, чтобы выход сохранял прогресс. Отключите для свободного сохранения в подземелье."
+    },
+    "ja": {
+     "label": "厳格アイアンマンモード（単一スロット）",
+     "help": "オートセーブを1スロットに制限し、ポーズメニューの手動セーブ／ロードを無効化してタイトルへ戻る際に保存します。オフにするとダンジョン内セーブを自由に利用できます。"
+    },
+    "ko": {
+     "label": "엄격한 철인 모드 (단일 슬롯)",
+     "help": "자동 저장을 단일 슬롯으로 제한하고 일시정지 메뉴의 수동 저장/불러오기를 비활성화하여 종료 시 자동 저장되게 합니다. 끄면 던전 중 저장을 자유롭게 사용할 수 있습니다."
+    },
+    "zh-Hans": {
+     "label": "严格铁人模式（单存档槽）",
+     "help": "将自动存档限制为单个滚动槽位，并禁用暂停菜单中的手动保存/读取，退出时自动保存进度。关闭后可自由使用地下城中途存档。"
+    },
+    "zh-Hant": {
+     "label": "嚴格鐵人模式（單存檔槽）",
+     "help": "將自動存檔限制為單一滾動槽位，並停用暫停選單中的手動儲存／讀取，離開時自動儲存進度。關閉後可自由使用地下城中途存檔。"
+    }
+   }
+  },
+  {
+   "id": "save_on_death",
+   "type": "toggle",
+   "default": true,
+   "scope": "gameplay",
+   "label": "Auto-save immediately on settler death",
+   "help": "Triggers an immediate auto-save whenever a player settler dies.",
+   "i18n": {
+    "fr": {
+     "label": "Sauvegarde auto à la mort d'un colon",
+     "help": "Déclenche une sauvegarde automatique immédiate dès qu'un colon du joueur meurt."
+    },
+    "de": {
+     "label": "Sofortiges Autosave beim Tod eines Siedlers",
+     "help": "Löst sofort eine automatische Speicherung aus, wenn ein eigener Siedler stirbt."
+    },
+    "es": {
+     "label": "Autoguardado inmediato al morir un colono",
+     "help": "Activa un autoguardado inmediato cada vez que muere un colono del jugador."
+    },
+    "pt-BR": {
+     "label": "Salvamento automático imediato na morte de colono",
+     "help": "Dispara um salvamento automático imediato sempre que um colono do jogador morre."
+    },
+    "ru": {
+     "label": "Мгновенное автосохранение при гибели поселенца",
+     "help": "Запускает немедленное автосохранение при гибели любого поселенца игрока."
+    },
+    "ja": {
+     "label": "入植者の死亡時に即座にオートセーブ",
+     "help": "プレイヤーの入植者が死亡した直後にオートセーブを実行します。"
+    },
+    "ko": {
+     "label": "정착민 사망 시 즉시 자동 저장",
+     "help": "플레이어 정착민이 사망할 때마다 즉시 자동 저장을 실행합니다."
+    },
+    "zh-Hans": {
+     "label": "定居者死亡时立即自动存档",
+     "help": "每当玩家定居者阵亡时立即触发自动存档。"
+    },
+    "zh-Hant": {
+     "label": "定居者死亡時立即自動存檔",
+     "help": "每當玩家定居者陣亡時立即觸發自動存檔。"
+    }
+   }
+  },
+  {
+   "id": "save_on_combat_end",
+   "type": "toggle",
+   "default": true,
+   "scope": "gameplay",
+   "label": "Auto-save when dungeon combat ends",
+   "help": "Queues a debounced auto-save after your party exits combat inside a dungeon.",
+   "i18n": {
+    "fr": {
+     "label": "Sauvegarde auto en fin de combat en donjon",
+     "help": "Planifie une sauvegarde automatique lorsque votre groupe quitte le combat en donjon."
+    },
+    "de": {
+     "label": "Autosave nach Kampfende im Dungeon",
+     "help": "Speichert automatisch nach Abschluss eines Kampfes im Dungeon."
+    },
+    "es": {
+     "label": "Autoguardado al terminar combates en mazmorra",
+     "help": "Programa un autoguardado cuando tu grupo sale de combate dentro de una mazmorra."
+    },
+    "pt-BR": {
+     "label": "Salvamento automático ao fim do combate na masmorra",
+     "help": "Agenda um salvamento automático quando o grupo sai de combate na masmorra."
+    },
+    "ru": {
+     "label": "Автосохранение после боя в подземелье",
+     "help": "Запускает автосохранение, когда отряд выходит из боя в подземелье."
+    },
+    "ja": {
+     "label": "ダンジョン戦闘終了時にオートセーブ",
+     "help": "ダンジョン内でパーティが戦闘を終えた後にオートセーブを行います。"
+    },
+    "ko": {
+     "label": "던전 전투 종료 시 자동 저장",
+     "help": "던전에서 파티가 전투를 마치면 자동 저장을 예약합니다."
+    },
+    "zh-Hans": {
+     "label": "地下城战斗结束时自动存档",
+     "help": "队伍在地下城脱离战斗后触发防抖自动存档。"
+    },
+    "zh-Hant": {
+     "label": "地下城戰鬥結束時自動存檔",
+     "help": "隊伍在地下城脫離戰鬥後觸發防抖自動存檔。"
+    }
+   }
+  },
+  {
+   "id": "dungeon_autosave_sec",
+   "type": "int",
+   "default": 120,
+   "min": 0,
+   "max": 600,
+   "step": 30,
+   "scope": "local",
+   "label": "Periodic dungeon auto-save interval (seconds, 0 = off)",
+   "help": "Automatically saves while exploring a dungeon on this interval. Set to 0 to save only on events and Quit to Title.",
+   "i18n": {
+    "fr": {
+     "label": "Intervalle de sauvegarde auto en donjon (secondes, 0 = désactivé)",
+     "help": "Sauvegarde automatiquement à cet intervalle en donjon. Mettez 0 pour sauvegarder uniquement sur événements et en quittant."
+    },
+    "de": {
+     "label": "Dungeon-Autosave-Intervall (Sekunden, 0 = aus)",
+     "help": "Speichert im Dungeon regelmäßig in diesem Abstand. Auf 0 setzen für rein ereignisgesteuertes Speichern."
+    },
+    "es": {
+     "label": "Intervalo de autoguardado en mazmorra (segundos, 0 = desactivado)",
+     "help": "Guarda automáticamente con este intervalo dentro de mazmorras. Pon 0 para guardar solo por eventos y al salir."
+    },
+    "pt-BR": {
+     "label": "Intervalo de salvamento na masmorra (segundos, 0 = desativado)",
+     "help": "Salva automaticamente neste intervalo durante a exploração de masmorras. Defina 0 para salvar apenas em eventos e ao sair."
+    },
+    "ru": {
+     "label": "Интервал автосохранения в подземелье (сек., 0 = выкл.)",
+     "help": "Автоматически сохраняет игру в подземелье с этим интервалом. 0 — сохранять только по событиям и при выходе."
+    },
+    "ja": {
+     "label": "ダンジョン定期オートセーブ間隔（秒、0＝オフ）",
+     "help": "ダンジョン探索中に指定間隔で自動保存します。0にするとイベント時と終了時のみ保存します。"
+    },
+    "ko": {
+     "label": "던전 주기적 자동 저장 간격 (초, 0 = 끔)",
+     "help": "던전 탐험 중 이 간격으로 자동 저장합니다. 0으로 설정하면 이벤트 및 종료 시에만 저장합니다."
+    },
+    "zh-Hans": {
+     "label": "地下城定期自动存档间隔（秒，0＝关闭）",
+     "help": "在地下城探索时按此间隔自动存档。设为 0 则仅在事件和退出时存档。"
+    },
+    "zh-Hant": {
+     "label": "地下城定期自動存檔間隔（秒，0＝關閉）",
+     "help": "在地下城探索時按此間隔自動存檔。設為 0 則僅在事件與離開時存檔。"
+    }
+   }
+  }
+ ],
+ "i18n": {
+  "fr": {
+   "name": "True Ironman",
+   "short_name": "True Ironman",
+   "description": "Active la sauvegarde et reprise fiables en plein donjon (retour au titre, changement d'étage, fin de combat, mort de colon, minuterie) avec mode Ironman strict en option et persistance complète des vagues, réapparitions, noyau, tâches partagées et ruches/mandragores."
+  },
+  "de": {
+   "name": "True Ironman",
+   "short_name": "True Ironman",
+   "description": "Ermöglicht sicheres Speichern und Fortsetzen mitten im Dungeon (Beenden, Ebenenwechsel, Kampfende, Siedlertod, Timer) samt optionalem strengem Ironman-Modus und vollständiger Persistenz von Patrouillenwellen, Raum-Respawns, Kernstatus, Aufgaben und Bienenstock-/Alraunen-Zuständen."
+  },
+  "es": {
+   "name": "True Ironman",
+   "short_name": "True Ironman",
+   "description": "Habilita el guardado y reanudación seguros en mitad de una mazmorra (salir al título, cambio de piso, fin de combate, muerte de colono y temporizador), con modo Ironman estricto opcional y persistencia completa de patrullas, reapariciones, núcleo, tareas y colmenas/mandrágoras."
+  },
+  "pt-BR": {
+   "name": "True Ironman",
+   "short_name": "True Ironman",
+   "description": "Habilita salvamento e retomada seguros no meio da masmorra (sair ao título, troca de andar, fim de combate, morte de colono e temporizador), com modo Ironman estrito opcional e persistência completa de patrulhas, respawns, núcleo, tarefas e colmeias/mandrágoras."
+  },
+  "ru": {
+   "name": "True Ironman",
+   "short_name": "True Ironman",
+   "description": "Включает надёжное сохранение и загрузку прямо в подземелье (выход в меню, смена этажа, конец боя, гибель поселенца, таймер), опциональный строгий режим «Железная воля» и полное сохранение волн патрулей, возрождений, состояния ядра, задач и ульев/мандрагор."
+  },
+  "ja": {
+   "name": "True Ironman",
+   "short_name": "True Ironman",
+   "description": "ダンジョン途中での安全なセーブと再開（タイトル終了・階層移動・戦闘終了・死亡・定期タイマー）を有効にし、厳格アイアンマンモードと巡回ウェーブ・再出現・コア状態・共有タスク・蜂の巣／マンドレイク状態の完全復元を備えます。"
+  },
+  "ko": {
+   "name": "True Ironman",
+   "short_name": "True Ironman",
+   "description": "던전 도중 안전한 저장 및 이어하기(타이틀 종료, 층 이동, 전투 종료, 정착민 사망, 주기적 저장)를 지원하며, 선택적 엄격 철인 모드와 순찰 웨이브·방 리스폰·코어 상태·공유 작업·벌집/맨드레이크 상태의 완전 복원을 제공합니다."
+  },
+  "zh-Hans": {
+   "name": "True Ironman",
+   "short_name": "True Ironman",
+   "description": "支持安全可靠的地下城中途存档与读档（退回标题、楼层切换、战斗结束、定居者阵亡与定时存档），提供可选单槽铁人模式，并完整持久化巡逻波次、房间刷新、核心状态、共享任务与蜂巢/曼德拉草状态。"
+  },
+  "zh-Hant": {
+   "name": "True Ironman",
+   "short_name": "True Ironman",
+   "description": "支援安全可靠的地下城中途存檔與讀檔（返回標題、樓層切換、戰鬥結束、定居者陣亡與定時存檔），提供可選單槽鐵人模式，並完整持久化巡邏波次、房間刷新、核心狀態、共享任務與蜂巢／曼德拉草狀態。"
+  }
+ }
+}

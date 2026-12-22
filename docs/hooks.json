@@ -7372,10 +7372,586 @@
    "label": "mana-weapons UnitVisualViewPresenter.RefreshEquipVisual",
    "source": "ds_modloader:loader/modules/mana-weapons/mana_weapons.c",
    "key": "mana-weapons|mana_weapons.c|h_presenter_refresh|"
+  },
+  {
+   "owner": "combat-bugfixes",
+   "kind": "detour",
+   "method": "Refactor.Combat.SkillRelated.SKILL_WaterDive.<AttackRoutine>d__6$$MoveNext",
+   "platforms": {
+    "mac-arm64": {
+     "rvas": null,
+     "rva": "0x987f14"
+    },
+    "win-x64": {
+     "rvas": null,
+     "rva": "0x6e7480"
+    }
+   },
+   "active": "always (mod enabled)",
+   "label": "combat-bugfixes",
+   "source": "ds_modloader:loader/modules/combat-bugfixes/combat_bugfixes.c",
+   "key": "combat-bugfixes|combat_bugfixes.c|h_waterdive_next|"
+  },
+  {
+   "owner": "combat-bugfixes",
+   "kind": "detour",
+   "method": "Refactor.Combat.SkillRelated.SKILL_BulkShot.Passive_BulkShot.<BulkShotRoutine>d__8$$MoveNext",
+   "platforms": {
+    "mac-arm64": {
+     "rvas": null,
+     "rva": "0x9aaaac"
+    },
+    "win-x64": {
+     "rvas": null,
+     "rva": "0x7074b0"
+    }
+   },
+   "active": "always (mod enabled)",
+   "label": "combat-bugfixes",
+   "source": "ds_modloader:loader/modules/combat-bugfixes/combat_bugfixes.c",
+   "key": "combat-bugfixes|combat_bugfixes.c|h_bulkshot_next|"
+  },
+  {
+   "owner": "combat-bugfixes",
+   "kind": "detour",
+   "method": "Refactor.Combat.AffecterRelated.AFFECTER_ShockWaveInscription.Passive_ShockWave.<ShockwaveRoutine>d__3$$MoveNext",
+   "platforms": {
+    "mac-arm64": {
+     "rvas": null,
+     "rva": "0x9d8fa0"
+    },
+    "win-x64": {
+     "rvas": null,
+     "rva": "0x73d1e0"
+    }
+   },
+   "active": "always (mod enabled)",
+   "label": "combat-bugfixes",
+   "source": "ds_modloader:loader/modules/combat-bugfixes/combat_bugfixes.c",
+   "key": "combat-bugfixes|combat_bugfixes.c|h_shockwave_next|"
+  },
+  {
+   "owner": "combat-bugfixes",
+   "kind": "detour",
+   "method": "Refactor.Combat.SkillRelated.SKILL_ResurrectionGoblin.<SkillRoutine>d__2$$MoveNext",
+   "platforms": {
+    "mac-arm64": {
+     "rvas": null,
+     "rva": "0x948d50"
+    },
+    "win-x64": {
+     "rvas": null,
+     "rva": "0x6a5ce0"
+    }
+   },
+   "active": "always (mod enabled)",
+   "label": "combat-bugfixes",
+   "source": "ds_modloader:loader/modules/combat-bugfixes/combat_bugfixes.c",
+   "key": "combat-bugfixes|combat_bugfixes.c|h_res_goblin_next|"
+  },
+  {
+   "owner": "combat-bugfixes",
+   "kind": "detour",
+   "method": "Refactor.Combat.ExecutionProcess.AffecterSimulator$$Simulate",
+   "platforms": {
+    "mac-arm64": {
+     "rva": "0x9bc8a0"
+    },
+    "win-x64": {
+     "rva": "0x70d1f0"
+    }
+   },
+   "active": "always (mod enabled)",
+   "label": "combat-bugfixes AffecterSimulator.Simulate",
+   "source": "ds_modloader:loader/modules/combat-bugfixes/combat_bugfixes.c",
+   "key": "combat-bugfixes|combat_bugfixes.c|h_aff_sim|"
+  },
+  {
+   "owner": "combat-bugfixes",
+   "kind": "detour",
+   "method": "Refactor.Combat.CombatUtility$$GetTilesInDirection",
+   "platforms": {
+    "mac-arm64": {
+     "rva": "0x90aa98"
+    },
+    "win-x64": {
+     "rva": "0x6565a0"
+    }
+   },
+   "active": "always (mod enabled)",
+   "label": "combat-bugfixes CombatUtility.GetTilesInDirection",
+   "source": "ds_modloader:loader/modules/combat-bugfixes/combat_bugfixes.c",
+   "key": "combat-bugfixes|combat_bugfixes.c|h_get_tiles_dir|"
+  },
+  {
+   "owner": "combat-bugfixes",
+   "kind": "detour",
+   "method": "Refactor.Combat.ExecutionProcess.ExecutionSequence$$CheckCondition",
+   "platforms": {
+    "mac-arm64": {
+     "rva": "0x9baa38"
+    },
+    "win-x64": {
+     "rva": "0x710d90"
+    }
+   },
+   "active": "always (mod enabled)",
+   "label": "combat-bugfixes ExecutionSequence.CheckCondition",
+   "source": "ds_modloader:loader/modules/combat-bugfixes/combat_bugfixes.c",
+   "key": "combat-bugfixes|combat_bugfixes.c|h_seq_check_condition|"
+  },
+  {
+   "owner": "combat-bugfixes",
+   "kind": "detour",
+   "method": "Refactor.Combat.ExecutionProcess.MoveSimulator$$Simulate",
+   "platforms": {
+    "mac-arm64": {
+     "rva": "0x9c0258"
+    },
+    "win-x64": {
+     "rva": "0x712740"
+    }
+   },
+   "active": "always (mod enabled)",
+   "label": "combat-bugfixes MoveSimulator.Simulate",
+   "source": "ds_modloader:loader/modules/combat-bugfixes/combat_bugfixes.c",
+   "key": "combat-bugfixes|combat_bugfixes.c|h_move_sim|"
+  },
+  {
+   "owner": "combat-bugfixes",
+   "kind": "detour",
+   "method": "Refactor.TickEvent$$CallOnAfterProcess",
+   "platforms": {
+    "mac-arm64": {
+     "rva": "0x8444dc"
+    },
+    "win-x64": {
+     "rva": "0x5bfd40"
+    }
+   },
+   "active": "always (mod enabled)",
+   "label": "combat-bugfixes TickEvent.CallOnAfterProcess",
+   "source": "ds_modloader:loader/modules/combat-bugfixes/combat_bugfixes.c",
+   "key": "combat-bugfixes|combat_bugfixes.c|h_call_after_process|"
+  },
+  {
+   "owner": "combat-bugfixes",
+   "kind": "detour",
+   "method": "Refactor.TickEvent$$CallOnBeforeProcess",
+   "platforms": {
+    "mac-arm64": {
+     "rva": "0x84433c"
+    },
+    "win-x64": {
+     "rva": "0x5bff10"
+    }
+   },
+   "active": "always (mod enabled)",
+   "label": "combat-bugfixes TickEvent.CallOnBeforeProcess",
+   "source": "ds_modloader:loader/modules/combat-bugfixes/combat_bugfixes.c",
+   "key": "combat-bugfixes|combat_bugfixes.c|h_call_before_process|"
+  },
+  {
+   "owner": "combat-bugfixes",
+   "kind": "detour",
+   "method": "Refactor.TickEvent$$CallOnCalcStatus",
+   "platforms": {
+    "mac-arm64": {
+     "rva": "0x84419c"
+    },
+    "win-x64": {
+     "rva": "0x5c0020"
+    }
+   },
+   "active": "always (mod enabled)",
+   "label": "combat-bugfixes TickEvent.CallOnCalcStatus",
+   "source": "ds_modloader:loader/modules/combat-bugfixes/combat_bugfixes.c",
+   "key": "combat-bugfixes|combat_bugfixes.c|h_call_calc_status|"
+  },
+  {
+   "owner": "true-ironman",
+   "kind": "detour",
+   "method": "Refactor.CampaignSaveLoader$$Save",
+   "platforms": {
+    "mac-arm64": {
+     "rvas": null,
+     "rva": "0x854380"
+    },
+    "win-x64": {
+     "rvas": null,
+     "rva": "0x5afb40"
+    }
+   },
+   "active": "always (mod enabled, builds 27316807/27498443)",
+   "label": "true-ironman",
+   "source": "ds_modloader:loader/modules/true-ironman/true_ironman.c",
+   "key": "true-ironman|true_ironman.c|h_loader_save4|"
+  },
+  {
+   "owner": "true-ironman",
+   "kind": "detour",
+   "method": null,
+   "platforms": {
+    "mac-arm64": {
+     "rvas": null,
+     "rva": null
+    },
+    "win-x64": {
+     "rvas": null,
+     "rva": null
+    }
+   },
+   "active": "always (mod enabled, build 25846389)",
+   "label": "true-ironman",
+   "source": "ds_modloader:loader/modules/true-ironman/true_ironman.c",
+   "key": "true-ironman|true_ironman.c|h_loader_save3|"
+  },
+  {
+   "owner": "true-ironman",
+   "kind": "detour",
+   "method": "Refactor.Combat.AffecterRelated.AFFECTER_BeeHive.Passive_BeeHive$$OnEnable",
+   "platforms": {
+    "mac-arm64": {
+     "rvas": null,
+     "rva": "0xa0e624"
+    },
+    "win-x64": {
+     "rvas": null,
+     "rva": "0x75af50"
+    }
+   },
+   "active": "always (mod enabled)",
+   "label": "true-ironman",
+   "source": "ds_modloader:loader/modules/true-ironman/true_ironman.c",
+   "key": "true-ironman|true_ironman.c|h_beehive_enable|"
+  },
+  {
+   "owner": "true-ironman",
+   "kind": "detour",
+   "method": "Refactor.Combat.AffecterRelated.AFFECTER_MandrakeAwake.Passive_MandrakeAwake$$OnEnable",
+   "platforms": {
+    "mac-arm64": {
+     "rvas": null,
+     "rva": "0xa0bf6c"
+    },
+    "win-x64": {
+     "rvas": null,
+     "rva": "0x7615b0"
+    }
+   },
+   "active": "always (mod enabled)",
+   "label": "true-ironman",
+   "source": "ds_modloader:loader/modules/true-ironman/true_ironman.c",
+   "key": "true-ironman|true_ironman.c|h_mandrake_enable|"
+  },
+  {
+   "owner": "true-ironman",
+   "kind": "detour",
+   "method": "Refactor.Tick.DataApply.MainEventApplier$$Apply",
+   "platforms": {
+    "mac-arm64": {
+     "rvas": [
+      "0xb55514",
+      "0xb55624",
+      "0xb553c8",
+      "0xb552e0",
+      "0xb54b9c",
+      "0xb54ab4",
+      "0xb548bc",
+      "0xb548d8",
+      "0xb54744",
+      "0xb50fa0",
+      "0xb51130",
+      "0xb52eac",
+      "0xb52a4c",
+      "0xb528d4",
+      "0xb52bc8",
+      "0xb5308c",
+      "0xb52160",
+      "0xb531a0",
+      "0xb512c0",
+      "0xb52024",
+      "0xb53578",
+      "0xb537c4",
+      "0xb542c0",
+      "0xb55790",
+      "0xb53938",
+      "0xb53a3c",
+      "0xb53b6c",
+      "0xb5578c",
+      "0xb53ea8",
+      "0xb53fb0",
+      "0xb54138",
+      "0xb54654",
+      "0xb549c8",
+      "0xb54ccc",
+      "0xb54dd0",
+      "0xb54f00",
+      "0xb50eb0",
+      "0xb54ffc"
+     ],
+     "rva": null,
+     "shared_with": []
+    },
+    "win-x64": {
+     "rvas": [
+      "0x870f40",
+      "0x8714c0",
+      "0x872f30",
+      "0x871c90",
+      "0x873050",
+      "0x873ef0",
+      "0x86f070",
+      "0x871bd0",
+      "0x872cd0",
+      "0x8721d0",
+      "0x871680",
+      "0x873f90",
+      "0x874370",
+      "0x874150",
+      "0x8711a0",
+      "0x8710c0",
+      "0x86f090",
+      "0x872820",
+      "0x873140",
+      "0x874590",
+      "0x872640",
+      "0x872e20",
+      "0x872350",
+      "0x871e00",
+      "0x870ff0",
+      "0x873c50",
+      "0x872a90",
+      "0x52f900",
+      "0x870e60",
+      "0x872060",
+      "0x871ef0",
+      "0x8742c0",
+      "0x8744e0",
+      "0x871d30",
+      "0x873de0",
+      "0x873b90",
+      "0x873d30",
+      "0x871800"
+     ],
+     "rva": null,
+     "shared_with": []
+    }
+   },
+   "active": "always (mod enabled)",
+   "label": "true-ironman",
+   "source": "ds_modloader:loader/modules/true-ironman/true_ironman.c",
+   "key": "true-ironman|true_ironman.c|h_dead_apply|"
+  },
+  {
+   "owner": "true-ironman",
+   "kind": "detour",
+   "method": "Refactor.Main.Event.CampaignLoadingEventHandler$$.ctor",
+   "platforms": {
+    "mac-arm64": {
+     "rva": "0xe68620"
+    },
+    "win-x64": {
+     "rva": "0xb62ed0"
+    }
+   },
+   "active": "always (mod enabled)",
+   "label": "true-ironman CampaignLoadingEventHandler..ctor",
+   "source": "ds_modloader:loader/modules/true-ironman/true_ironman.c",
+   "key": "true-ironman|true_ironman.c|h_cleh_ctor|"
+  },
+  {
+   "owner": "true-ironman",
+   "kind": "detour",
+   "method": "Refactor.CampaignSaveHelper$$CleanupAutoSaves",
+   "platforms": {
+    "mac-arm64": {
+     "rva": "0x1110dc4"
+    },
+    "win-x64": {
+     "rva": "0xdfb530"
+    }
+   },
+   "active": "always (mod enabled)",
+   "label": "true-ironman CampaignSaveHelper.CleanupAutoSaves",
+   "source": "ds_modloader:loader/modules/true-ironman/true_ironman.c",
+   "key": "true-ironman|true_ironman.c|h_cleanup_autosaves|"
+  },
+  {
+   "owner": "true-ironman",
+   "kind": "detour",
+   "method": "Refactor.CampaignSaveHelper$$ResolveNextAutoSaveIndex",
+   "platforms": {
+    "mac-arm64": {
+     "rva": "0x1110424"
+    },
+    "win-x64": {
+     "rva": "0xdfc800"
+    }
+   },
+   "active": "always (mod enabled)",
+   "label": "true-ironman CampaignSaveHelper.ResolveNextAutoSaveIndex",
+   "source": "ds_modloader:loader/modules/true-ironman/true_ironman.c",
+   "key": "true-ironman|true_ironman.c|h_resolve_autosave_idx|"
+  },
+  {
+   "owner": "true-ironman",
+   "kind": "detour",
+   "method": "Refactor.CampaignSaveLoader$$TryLoad",
+   "platforms": {
+    "mac-arm64": {
+     "rva": "0x853e90"
+    },
+    "win-x64": {
+     "rva": "0x5b0300"
+    }
+   },
+   "active": "always (mod enabled)",
+   "label": "true-ironman CampaignSaveLoader.TryLoad",
+   "source": "ds_modloader:loader/modules/true-ironman/true_ironman.c",
+   "key": "true-ironman|true_ironman.c|h_loader_tryload|"
+  },
+  {
+   "owner": "true-ironman",
+   "kind": "detour",
+   "method": "Refactor.Tick.DataApply.CombatStateApplier$$Apply",
+   "platforms": {
+    "mac-arm64": {
+     "rva": "0xb4d4f0"
+    },
+    "win-x64": {
+     "rva": "0x86aa10"
+    }
+   },
+   "active": "always (mod enabled)",
+   "label": "true-ironman CombatStateApplier.Apply",
+   "source": "ds_modloader:loader/modules/true-ironman/true_ironman.c",
+   "key": "true-ironman|true_ironman.c|h_combat_state_apply|"
+  },
+  {
+   "owner": "true-ironman",
+   "kind": "detour",
+   "method": "Refactor.Runtime.DungeonBehaviorSimulator$$OnEnterDungeon",
+   "platforms": {
+    "mac-arm64": {
+     "rva": "0xc92dfc"
+    },
+    "win-x64": {
+     "rva": "0x9a1730"
+    }
+   },
+   "active": "always (mod enabled)",
+   "label": "true-ironman DungeonBehaviorSimulator.OnEnterDungeon",
+   "source": "ds_modloader:loader/modules/true-ironman/true_ironman.c",
+   "key": "true-ironman|true_ironman.c|h_enter_dungeon|"
+  },
+  {
+   "owner": "true-ironman",
+   "kind": "detour",
+   "method": "Refactor.Main.InputModule.InputEventFactory$$ConvertUIEventToEventData",
+   "platforms": {
+    "mac-arm64": {
+     "rva": "0xe34640"
+    },
+    "win-x64": {
+     "rva": "0xb24f80"
+    }
+   },
+   "active": "always (mod enabled)",
+   "label": "true-ironman InputEventFactory.ConvertUIEventToEventData",
+   "source": "ds_modloader:loader/modules/true-ironman/true_ironman.c",
+   "key": "true-ironman|true_ironman.c|h_ui_event|"
+  },
+  {
+   "owner": "true-ironman",
+   "kind": "detour",
+   "method": "Refactor.UI.SystemMenuPresenter$$OnActivateView",
+   "platforms": {
+    "mac-arm64": {
+     "rva": "0x108ab78"
+    },
+    "win-x64": {
+     "rva": "0xd81950"
+    }
+   },
+   "active": "always (mod enabled)",
+   "label": "true-ironman SystemMenuPresenter.OnActivateView",
+   "source": "ds_modloader:loader/modules/true-ironman/true_ironman.c",
+   "key": "true-ironman|true_ironman.c|h_sysmenu_activate|"
+  },
+  {
+   "owner": "true-ironman",
+   "kind": "detour",
+   "method": "Refactor.Tick.DataApply.TaskApplier$$CalculateSideEffect",
+   "platforms": {
+    "mac-arm64": {
+     "rva": "0xb5fa00"
+    },
+    "win-x64": {
+     "rva": "0x8a3b20"
+    }
+   },
+   "active": "always (mod enabled)",
+   "label": "true-ironman TaskApplier.CalculateSideEffect",
+   "source": "ds_modloader:loader/modules/true-ironman/true_ironman.c",
+   "key": "true-ironman|true_ironman.c|h_task_side_effect|"
+  },
+  {
+   "owner": "debug-spawner",
+   "kind": "detour",
+   "method": "Refactor.Tick.DataApplier$$Inject",
+   "platforms": {
+    "mac-arm64": {
+     "rva": "0xb2d9a4"
+    },
+    "win-x64": {
+     "rva": "0x85b0f0"
+    }
+   },
+   "active": "always (mod enabled)",
+   "label": "debug-spawner DataApplier.Inject",
+   "source": "ds_modloader:loader/modules/debug-spawner/debug_spawner.c",
+   "key": "debug-spawner|debug_spawner.c|h_da_inject|"
+  },
+  {
+   "owner": "debug-spawner",
+   "kind": "detour",
+   "method": "Refactor.Main.Processor.ItemControlProcessor$$.ctor",
+   "platforms": {
+    "mac-arm64": {
+     "rva": "0xe44c34"
+    },
+    "win-x64": {
+     "rva": "0xb539a0"
+    }
+   },
+   "active": "always (mod enabled)",
+   "label": "debug-spawner ItemControlProcessor..ctor",
+   "source": "ds_modloader:loader/modules/debug-spawner/debug_spawner.c",
+   "key": "debug-spawner|debug_spawner.c|h_item_ctrl_ctor|"
+  },
+  {
+   "owner": "debug-spawner",
+   "kind": "detour",
+   "method": "Refactor.Main.Processor.SelectProcessor$$Select",
+   "platforms": {
+    "mac-arm64": {
+     "rva": "0xe56d94"
+    },
+    "win-x64": {
+     "rva": "0xb721d0"
+    }
+   },
+   "active": "always (mod enabled)",
+   "label": "debug-spawner SelectProcessor.Select",
+   "source": "ds_modloader:loader/modules/debug-spawner/debug_spawner.c",
+   "key": "debug-spawner|debug_spawner.c|h_select_proc|"
   }
  ],
  "notes": [
   "gcd-cdr|gcd_cdr.c|my_set_gcd| (mac): Refactor.Component.SkillComponent$$SetGlobalCooldown/0: 0 match(es) in the dump",
-  "gcd-cdr|gcd_cdr.c|my_set_gcd| (win): Refactor.Component.SkillComponent$$SetGlobalCooldown/0: 0 match(es) in the dump"
+  "gcd-cdr|gcd_cdr.c|my_set_gcd| (win): Refactor.Component.SkillComponent$$SetGlobalCooldown/0: 0 match(es) in the dump",
+  "true-ironman|true_ironman.c|h_loader_save3| (mac): Refactor.CampaignSaveLoader$$Save not in the dump",
+  "true-ironman|true_ironman.c|h_loader_save3| (win): Refactor.CampaignSaveLoader$$Save not in the dump"
  ]
 }
