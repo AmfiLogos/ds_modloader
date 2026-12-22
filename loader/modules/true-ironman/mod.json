@@ -2,7 +2,7 @@
  "id": "true-ironman",
  "name": "True Ironman",
  "short_name": "True Ironman",
- "version": "0.2.0",
+ "version": "0.3.0",
  "author": "AmfiLogos",
  "kind": "code",
  "api": 7,
@@ -28,8 +28,86 @@
   "loader>=3.2.0"
  ],
  "conflicts": [],
- "description": "Per-world True Ironman game mode toggle in New Campaign (with Load screen badge), safe mid-dungeon save & resume on Quit to Title, floor transitions, combat end, settler death, and periodic timers, optional strict single-slot Ironman mode, and full dungeon reload bugfixes (patrol waves, room respawns, Core state, shared tasks, BeeHive/Mandrake, Slime Regen, Giant Tree HP, Withstand, Last Cinder, and Spiny/Crystal Carapace reflect).",
+ "description": "Automatically enhances the game's built-in Ironman Mode (or adds an optional separate per-world toggle in settings): safe mid-dungeon save & resume on Quit to Title, floor transitions, combat end, settler death, and periodic timers, optional strict single-slot Ironman mode, Load screen badge, and full dungeon reload bugfixes (patrol waves, room respawns, Core state, shared tasks, BeeHive/Mandrake, Slime Regen, Giant Tree HP, Withstand, Last Cinder, and Spiny/Crystal Carapace reflect).",
  "settings": [
+  {
+   "id": "mode_scope",
+   "type": "choice",
+   "default": "ironman_only",
+   "scope": "local",
+   "label": "Activation mode",
+   "help": "Choose whether True Ironman automatically applies to worlds created with regular Ironman Mode on (default, no extra New Game panel), or adds a separate per-world True Ironman toggle on the New Game screen.",
+   "choices": [
+    {
+     "id": "ironman_only",
+     "label": "Enhance regular Ironman",
+     "i18n": {
+      "fr": "Améliorer le mode Ironman standard",
+      "de": "Standard-Ironman verbessern",
+      "es": "Mejorar el modo Ironman normal",
+      "pt-BR": "Aprimorar o modo Ironman padrão",
+      "ru": "Улучшать обычный режим «Железная воля»",
+      "ja": "通常のアイアンマンを強化",
+      "ko": "기본 철인 모드 강화",
+      "zh-Hans": "增强原版铁人模式",
+      "zh-Hant": "增強原版鐵人模式"
+     }
+    },
+    {
+     "id": "separate_toggle",
+     "label": "Separate per-world toggle",
+     "i18n": {
+      "fr": "Option séparée par monde",
+      "de": "Eigener Schalter pro Welt",
+      "es": "Interruptor separado por mundo",
+      "pt-BR": "Alternador separado por mundo",
+      "ru": "Отдельный переключатель для каждого мира",
+      "ja": "ワールド別の独立スイッチ",
+      "ko": "월드별 별도 토글",
+      "zh-Hans": "按世界独立开关",
+      "zh-Hant": "依世界獨立開關"
+     }
+    }
+   ],
+   "i18n": {
+    "fr": {
+     "label": "Mode d'activation",
+     "help": "Choisissez si True Ironman s'applique automatiquement aux mondes en mode Ironman standard (par défaut, sans panneau supplémentaire en Nouvelle partie) ou ajoute une option séparée par monde."
+    },
+    "de": {
+     "label": "Aktivierungsmodus",
+     "help": "Wähle, ob True Ironman automatisch für Welten mit aktiviertem Standard-Ironman gilt (Standard, ohne zusätzliches Neues-Spiel-Feld) oder einen eigenen Schalter pro Welt im Neues-Spiel-Menü anzeigt."
+    },
+    "es": {
+     "label": "Modo de activación",
+     "help": "Elige si True Ironman se aplica automáticamente a mundos con el modo Ironman normal activado (predeterminado, sin panel extra en Nueva partida) o añade un selector independiente por mundo."
+    },
+    "pt-BR": {
+     "label": "Modo de ativação",
+     "help": "Escolha se o True Ironman se aplica automaticamente a mundos com o modo Ironman padrão ativado (padrão, sem painel extra em Novo Jogo) ou exibe um alternador separado por mundo."
+    },
+    "ru": {
+     "label": "Режим активации",
+     "help": "Выберите, применяется ли True Ironman автоматически к мирам с обычным режимом «Железная воля» (по умолчанию, без лишней панели в Новой игре) или добавляет отдельный переключатель для каждого мира."
+    },
+    "ja": {
+     "label": "適用モード",
+     "help": "通常のアイアンマンモードが有効なワールドへ自動適用するか（初期設定・新規作成画面に追加パネルなし）、新規作成画面にワールド別の独立トグルを表示するかを選びます。"
+    },
+    "ko": {
+     "label": "활성화 방식",
+     "help": "기본 철인 모드가 켜진 월드에 True Ironman을 자동 적용할지(기본값, 새 게임 추가 패널 없음), 새 게임 화면에 월드별 별도 토글을 표시할지 선택합니다."
+    },
+    "zh-Hans": {
+     "label": "启用方式",
+     "help": "选择 True Ironman 自动应用于开启原版铁人模式的世界（默认，新建游戏无额外面板），或在新建游戏界面提供按世界独立开关。"
+    },
+    "zh-Hant": {
+     "label": "啟用方式",
+     "help": "選擇 True Ironman 自動套用於開啟原版鐵人模式的世界（預設，新建遊戲無額外面板），或在新建遊戲畫面提供依世界獨立開關。"
+    }
+   }
+  },
   {
    "id": "strict_ironman",
    "type": "toggle",
@@ -222,47 +300,47 @@
   "fr": {
    "name": "True Ironman",
    "short_name": "True Ironman",
-   "description": "Option de mode True Ironman par monde à la création de campagne (avec badge de chargement), sauvegarde/reprise sûre en donjon (quitter, étage, fin de combat, mort, minuterie), mode Ironman strict en option et correctifs complets au rechargement (patrouilles, respawns, noyau, tâches, ruches/mandragores, slime, Arbre Géant, Résistance, Dernière Braise et Carapaces)."
+   "description": "Améliore automatiquement le mode Ironman standard (ou option séparée par monde dans les réglages) : sauvegarde/reprise sûre en donjon (quitter, étage, fin de combat, mort, minuterie), mode Ironman strict en option, badge de chargement et correctifs complets au rechargement (patrouilles, respawns, noyau, tâches, ruches/mandragores, slime, Arbre Géant, Résistance, Dernière Braise et Carapaces)."
   },
   "de": {
    "name": "True Ironman",
    "short_name": "True Ironman",
-   "description": "Weltweiter True-Ironman-Schalter bei neuer Kampagne (mit Lade-Badge), sicheres Speichern/Fortsetzen im Dungeon (Beenden, Ebene, Kampfende, Tod, Timer), optionaler strenger Ironman-Modus und vollständige Reload-Bugfixes (Patrouillen, Respawns, Kern, Aufgaben, Bienenstock/Alraune, Schleim-Regen, Riesenbaum-LP, Standhalten, Letzte Glut, Panzer-Reflexion)."
+   "description": "Verbessert den Standard-Ironman-Modus automatisch (oder optionaler Weltschalter in den Einstellungen): sicheres Speichern/Fortsetzen im Dungeon (Beenden, Ebene, Kampfende, Tod, Timer), optionaler strenger Ironman-Modus, Lade-Badge und vollständige Reload-Bugfixes (Patrouillen, Respawns, Kern, Aufgaben, Bienenstock/Alraune, Schleim-Regen, Riesenbaum-LP, Standhalten, Letzte Glut, Panzer-Reflexion)."
   },
   "es": {
    "name": "True Ironman",
    "short_name": "True Ironman",
-   "description": "Selector de modo True Ironman por mundo en Nueva Campaña (con insignia al cargar), guardado y reanudación seguros en mazmorra, modo Ironman estricto opcional y correcciones completas al recargar (patrullas, reapariciones, núcleo, tareas, colmenas/mandrágoras, limo, Árbol Gigante, Resistir, Última Brasa y caparazones)."
+   "description": "Mejora automáticamente el modo Ironman normal (o interruptor separado por mundo en ajustes): guardado y reanudación seguros en mazmorra, modo Ironman estricto opcional, insignia al cargar y correcciones completas al recargar (patrullas, reapariciones, núcleo, tareas, colmenas/mandrágoras, limo, Árbol Gigante, Resistir, Última Brasa y caparazones)."
   },
   "pt-BR": {
    "name": "True Ironman",
    "short_name": "True Ironman",
-   "description": "Opção de modo True Ironman por mundo em Nova Campanha (com selo na tela de carregar), salvamento e retomada seguros em masmorra, modo Ironman estrito opcional e correções completas ao recarregar (patrulhas, respawns, núcleo, tarefas, colmeias/mandrágoras, slime, Árvore Gigante, Resistir, Última Brasa e carapaças)."
+   "description": "Aprimora automaticamente o modo Ironman padrão (ou alternador separado por mundo nas configurações): salvamento e retomada seguros em masmorra, modo Ironman estrito opcional, selo na tela de carregar e correções completas ao recarregar (patrulhas, respawns, núcleo, tarefas, colmeias/mandrágoras, slime, Árvore Gigante, Resistir, Última Brasa e carapaças)."
   },
   "ru": {
    "name": "True Ironman",
    "short_name": "True Ironman",
-   "description": "Переключатель режима True Ironman для каждого мира при создании кампании (с меткой в списке загрузок), надёжное сохранение и загрузка в подземелье, опциональный строгий режим и полные исправления перезагрузки (патрули, возрождения, ядро, задачи, ульи/мандрагоры, реген слизи, HP Гигантского дерева, Стойкость, Последний уголёк и панцири)."
+   "description": "Автоматически улучшает обычный режим «Железная воля» (или отдельный переключатель по мирам в настройках): надёжное сохранение и загрузка в подземелье, опциональный строгий режим, метка в списке загрузок и полные исправления перезагрузки (патрули, возрождения, ядро, задачи, ульи/мандрагоры, реген слизи, HP Гигантского дерева, Стойкость, Последний уголёк и панцири)."
   },
   "ja": {
    "name": "True Ironman",
    "short_name": "True Ironman",
-   "description": "新規キャンペーン作成時のワールド別True Ironman切替（ロード画面バッジ付き）、ダンジョン途中の安全なセーブ／再開、厳格アイアンマン、さらに全リロード不具合修正（巡回・再出現・コア・タスク・蜂の巣／マンドレイク・スライム回復・巨樹HP・踏みとどまり・最後の残り火・甲羅反射）を搭載します。"
+   "description": "通常のアイアンマンモードを自動強化（設定でワールド別スイッチに変更可能）。ダンジョン途中の安全なセーブ／再開、厳格アイアンマン、ロード画面バッジ、さらに全リロード不具合修正（巡回・再出現・コア・タスク・蜂の巣／マンドレイク・スライム回復・巨樹HP・踏みとどまり・最後の残り火・甲羅反射）を搭載します。"
   },
   "ko": {
    "name": "True Ironman",
    "short_name": "True Ironman",
-   "description": "새 캠페인 생성 시 월드별 True Ironman 토글(불러오기 배지 포함), 안전한 던전 도중 저장 및 이어하기, 선택적 엄격 철인 모드, 모든 던전 재로드 버그 수정(순찰·리스폰·코어·작업·벌집/맨드레이크·슬라임 재생·거대 나무 체력·버티기·마지막 불씨·등껍질 반사)을 제공합니다."
+   "description": "기본 철인 모드를 자동 강화(설정에서 월드별 별도 토글 선택 가능)합니다. 안전한 던전 도중 저장 및 이어하기, 선택적 엄격 철인 모드, 불러오기 배지, 모든 던전 재로드 버그 수정(순찰·리스폰·코어·작업·벌집/맨드레이크·슬라임 재생·거대 나무 체력·버티기·마지막 불씨·등껍질 반사)을 제공합니다."
   },
   "zh-Hans": {
    "name": "True Ironman",
    "short_name": "True Ironman",
-   "description": "新建战役时提供分世界 True Ironman 开关（读档界面显示徽章），支持地下城中途安全存档与续玩、可选单槽铁人模式，并完整修复全部地下城重读漏洞（巡逻波次、房间刷新、核心、共享任务、蜂巢/曼德拉草、史莱姆回复、巨树生命、坚守、余烬与甲壳反伤）。"
+   "description": "自动增强原版铁人模式（也可在设置中切换为按世界独立开关）：支持地下城中途安全存档与续玩、可选单槽铁人模式、读档徽章，并完整修复全部地下城重读漏洞（巡逻波次、房间刷新、核心、共享任务、蜂巢/曼德拉草、史莱姆回复、巨树生命、坚守、余烬与甲壳反伤）。"
   },
   "zh-Hant": {
    "name": "True Ironman",
    "short_name": "True Ironman",
-   "description": "新建戰役時提供分世界 True Ironman 開關（讀檔畫面顯示徽章），支援地下城中途安全存檔與續玩、可選單槽鐵人模式，並完整修復全部地下城重讀漏洞（巡邏波次、房間刷新、核心、共享任務、蜂巢／曼德拉草、史萊姆回復、巨樹生命、堅守、餘燼與甲殼反傷）。"
+   "description": "自動增強原版鐵人模式（也可在設定中切換為依世界獨立開關）：支援地下城中途安全存檔與續玩、可選單槽鐵人模式、讀檔徽章，並完整修復全部地下城重讀漏洞（巡邏波次、房間刷新、核心、共享任務、蜂巢／曼德拉草、史萊姆回復、巨樹生命、堅守、餘燼與甲殼反傷）。"
   }
  }
 }

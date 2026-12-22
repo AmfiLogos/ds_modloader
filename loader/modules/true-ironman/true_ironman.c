@@ -1,15 +1,19 @@
-// True Ironman (mod id true-ironman, v0.2.0):
-// Per-world True Ironman game mode toggle in New Campaign (with Load list badge), mid-dungeon save &
-// resume + anti-save-scum triggers + optional strict single-slot Ironman mode, and full dungeon-reload
-// bugfixes (#20, #34, #35, #46, #59, #81, #96) across game builds 25846389, 27316807, 27498443, and
-// 27594528 (Mac arm64 + Win x64):
+// True Ironman (mod id true-ironman, v0.3.0):
+// Enhances regular built-in Ironman Mode by default (mode_scope="ironman_only", zero extra New Game UI)
+// or offers an optional separate per-world toggle (mode_scope="separate_toggle", dynamically placed
+// with zero overlap), mid-dungeon save & resume + anti-save-scum triggers + optional strict single-slot
+// Ironman mode, Load screen badge, and full dungeon-reload bugfixes (#20, #34, #35, #46, #59, #81, #96)
+// across game builds 25846389, 27316807, 27498443, and 27594528 (Mac arm64 + Win x64):
 //
-// 1. Per-world True Ironman toggle & Load screen badge:
-//    - CreateCampaignPresenter.OnActivateView + CreateCampaignView.{ShowGameSettingPanel,ShowSelectScenarioPanel,
-//      ShowEstablishModePanel} + CreateCampaignRequested..ctor/10: native dsl_ui True Ironman Game Mode card
-//      on the Campaign Settings step, persisted per campaign GUID in <ModData>/true-ironman/worlds.json
-//      (legacy worlds without an entry default to active; Units Lab test worlds are automatically skipped).
-//    - DSLLoadRow badge ("True Ironman") on enabled campaigns in the stock Load screen.
+// 1. Activation mode (mode_scope) & Load screen badge:
+//    - Default ("ironman_only"): activates automatically on any world whose built-in Ironman Mode is ON
+//      (detected via CampaignSaveHeader / CampaignStartSetting / CreateCampaignRequested, incl. Devastation/Hell
+//      forced Ironman; Units Lab 7e57f167-... worlds are automatically skipped), with NO extra New Game card.
+//    - Optional ("separate_toggle"): shows a dynamically placed True Ironman card on CreateCampaignView's
+//      Campaign Settings step (measures live world corners of MODS OF THIS WORLD & NEW GAME SETTINGS, placing
+//      below MODS OF THIS WORLD when space fits or cleanly centered below NEW GAME SETTINGS when tall), persisted
+//      per campaign GUID in <ModData>/true-ironman/worlds.json.
+//    - DSLLoadRow badge ("True Ironman") on active Ironman / enabled campaigns in the stock Load screen.
 //
 // 2. Mid-dungeon save enabling & anti-save-scum triggers (gated on per-world True Ironman active):
 //    - InputEventFactory.ConvertUIEventToEventData: sets QuitToTitleSceneRequested.autoSaveBeforeQuit
@@ -86,7 +90,13 @@ enum {
     SAVE_URGENT    = 3
 };
 
+enum {
+    MODE_IRONMAN_ONLY    = 0,
+    MODE_SEPARATE_TOGGLE = 1
+};
+
 /* ---- Settings ---- */
+static int g_mode_scope           = MODE_IRONMAN_ONLY;
 static int g_strict_ironman       = 1;
 static int g_save_on_death        = 1;
 static int g_save_on_combat_end   = 1;
@@ -96,6 +106,7 @@ static int g_dungeon_autosave_sec = 120;
 static struct {
     void *(*object_get_class)(Obj);
     Obj (*object_new)(void *);
+    Obj (*array_new)(void *, uintptr_t);
     void *(*class_get_parent)(void *);
     void *(*class_get_nested_types)(void *, void **);
     void *(*class_get_element_class)(void *);
@@ -129,9 +140,17 @@ static struct {
     void *save_loader;
     void *save_data;
     void *save_header;
+    void *camp_setting;
+    void *camp_start;
     void *cc_presenter;
     void *cc_view;
     void *cc_req;
+    void *u_obj;
+    void *u_comp;
+    void *u_go;
+    void *u_tr;
+    void *u_rt;
+    void *u_vec3;
     void *pac;
     void *withstand_skill;
     void *withstand_passive;
@@ -173,13 +192,16 @@ static struct {
 
 /* ---- Resolved field offsets (100% by name) ---- */
 static struct {
-    int32_t if_cur_map, if_save_loader;
+    int32_t if_cur_map, if_save_loader, if_setting;
     int32_t qr_autosave;
-    int32_t cleh_save_helper, cleh_save_loader, cleh_campaign_data;
+    int32_t cleh_save_helper, cleh_save_loader, cleh_campaign_data, cleh_setting;
     int32_t cdc_cur_map, cdc_task_container;
-    int32_t sh_loader;
-    int32_t sl_guid, sl_savename, sl_campaign_data;
-    int32_t csd_header, csh_guid;
+    int32_t sh_loader, sh_setting;
+    int32_t sl_guid, sl_savename, sl_campaign_data, sl_setting;
+    int32_t csc_start, css_iron, css_cdiff;
+    int32_t ccr_iron, ccr_cdiff;
+    int32_t ccv_set_panel;
+    int32_t csd_header, csh_guid, csh_cdiff, csh_iron, csh_freesave;
     int32_t pac_actions, pa_values, ws_is_active;
     int32_t dbs_raw, dbs_inmap, dbs_respawns, dbs_state, dbs_handlers;
     int32_t dbs_seed, dbs_patrol_term, dbs_floor_min, dbs_core_act, dbs_safe_floor;
@@ -232,6 +254,15 @@ static struct {
     void *inmap_is_valid_mi;
     void *inmap_all_players_mi;
     void *ientity_get_guid_mi;
+    void *cleh_try_hdr_mi, *cleh_try_hdr_fn;
+    void *u_alive_mi, *u_alive_fn;
+    void *u_comp_tr_mi, *u_comp_tr_fn;
+    void *u_comp_go_mi, *u_comp_go_fn;
+    void *u_go_tree_mi, *u_go_tree_fn;
+    void *u_tr_parent_mi, *u_tr_parent_fn;
+    void *u_tr_ccnt_mi, *u_tr_ccnt_fn;
+    void *u_tr_child_mi, *u_tr_child_fn;
+    void *u_rt_corners_mi, *u_rt_corners_fn;
 } M;
 
 /* ---- Hook trampolines ---- */
@@ -297,6 +328,8 @@ static uintptr_t g_save_helper_h   = 0;
 static uintptr_t g_save_loader_h   = 0;
 static uintptr_t g_dbs_h           = 0;
 static uintptr_t g_pac_h           = 0;
+static uintptr_t g_cc_view_h       = 0;
+static uintptr_t g_corners_arr_h   = 0;
 
 #define MAX_LIVE_HAZARDS 64
 static uintptr_t g_live_beehives[MAX_LIVE_HAZARDS];
@@ -312,13 +345,34 @@ typedef struct {
 static WorldRec g_worlds[MAX_WORLD_RECS];
 static int g_worlds_n = 0;
 static int g_worlds_loaded = 0;
-static int g_world_ti_active = 1;
+static int g_world_ti_active = 0;
+static int g_world_ironman = 0;
+static int g_pending_new_world_iron = -1;
+static char g_current_world_guid[40] = "";
 static int g_create_ti_on = 1;
 static int g_create_view_visited = 0;
 static int g_pending_new_world_ti = -1;
-static DSLObj g_create_panel = NULL;
-static DSLObj g_create_toggle = NULL;
-static DSLObj g_create_desc = NULL;
+static uintptr_t g_create_panel_h = 0;
+static uintptr_t g_create_title_h = 0;
+static uintptr_t g_create_toggle_h = 0;
+static uintptr_t g_create_desc_h = 0;
+static int g_create_parented = 0;
+static int g_create_horiz = -1;
+static float g_create_last_x = -9999.0f, g_create_last_y = -9999.0f;
+static float g_create_last_w = 0.0f, g_create_last_h = 0.0f;
+static uint64_t g_create_layout_frame = 0;
+static int g_create_layout_warmup = 0;
+
+/* Cached built-in Ironman status by save name & by campaign GUID (for Load screen & autosave hooks) */
+#define MAX_IRON_CACHE 256
+typedef struct {
+    char key[128];
+    int iron;
+} IronCacheRec;
+static IronCacheRec g_hdr_iron[MAX_IRON_CACHE];
+static int g_hdr_iron_n = 0;
+static IronCacheRec g_guid_iron[MAX_IRON_CACHE];
+static int g_guid_iron_n = 0;
 
 /* ---- #35 GiantTree reload ratio restore & #59 Carapace reflect timer keeper ---- */
 #define MAX_GT_PENDING 32
@@ -1345,10 +1399,119 @@ static int world_ti_is_active_uuid(const char *guid) {
     return world_ti_lookup(guid) != 0;
 }
 
+static int iron_cache_get(const IronCacheRec *arr, int n, const char *key) {
+    if (!key || !key[0]) return -1;
+    for (int i = 0; i < n; i++) {
+        if (strcmp(arr[i].key, key) == 0) return arr[i].iron;
+    }
+    return -1;
+}
+
+static void iron_cache_put(IronCacheRec *arr, int *n, const char *key, int iron) {
+    if (!key || !key[0]) return;
+    for (int i = 0; i < *n; i++) {
+        if (strcmp(arr[i].key, key) == 0) {
+            arr[i].iron = iron ? 1 : 0;
+            return;
+        }
+    }
+    int idx = (*n < MAX_IRON_CACHE) ? (*n)++ : (MAX_IRON_CACHE - 1);
+    snprintf(arr[idx].key, sizeof(arr[idx].key), "%s", key);
+    arr[idx].iron = iron ? 1 : 0;
+}
+
+/* Matches CampaignSaveHeader.ResolveIronModeEnabled() + covers CombatDifficulty >= 4 (Devastation/Hell) */
+static int header_is_ironman(const uint8_t *hdr) {
+    if (!hdr || O.csh_cdiff < 0 || O.csh_iron < 0 || O.csh_freesave < 0) return 0;
+    int32_t cdiff = 0;
+    memcpy(&cdiff, hdr + O.csh_cdiff, sizeof(cdiff));
+    if (cdiff >= 4) return 1;
+    uint8_t has_val = hdr[O.csh_iron];
+    uint8_t val     = hdr[O.csh_iron + 1];
+    if (has_val) return val != 0;
+    return hdr[O.csh_freesave] == 0;
+}
+
+/* Read built-in Ironman flag directly from live CampaignSettingContainer.CampaignStartSetting */
+static int live_campaign_is_ironman(void) {
+    Obj csc = NULL;
+    if (O.sl_setting >= 0) {
+        Obj sl = weak_get(&g_save_loader_h);
+        if (sl) csc = AT(sl, O.sl_setting, Obj);
+    }
+    if (!csc && O.cleh_setting >= 0) {
+        Obj cleh = weak_get(&g_cleh_h);
+        if (cleh) csc = AT(cleh, O.cleh_setting, Obj);
+    }
+    if (!csc && O.sh_setting >= 0) {
+        Obj sh = weak_get(&g_save_helper_h);
+        if (sh) csc = AT(sh, O.sh_setting, Obj);
+    }
+    if (!csc && O.if_setting >= 0) {
+        Obj ifac = weak_get(&g_input_factory_h);
+        if (ifac) csc = AT(ifac, O.if_setting, Obj);
+    }
+    if (!csc || O.csc_start < 0 || O.css_iron < 0 || O.css_cdiff < 0) return -1;
+    Obj css = AT(csc, O.csc_start, Obj);
+    if (!css) return -1;
+    return (AT(css, O.css_iron, uint8_t) != 0 || AT(css, O.css_cdiff, int32_t) >= 4) ? 1 : 0;
+}
+
+/* Query save header's built-in Ironman status (cached by save name & GUID) */
+static int save_header_is_ironman(const char *save_name, const char *guid) {
+    if (save_name && save_name[0]) {
+        int c = iron_cache_get(g_hdr_iron, g_hdr_iron_n, save_name);
+        if (c >= 0) return c;
+        Obj cleh = weak_get(&g_cleh_h);
+        if (cleh && M.cleh_try_hdr_fn) {
+            Obj ks = I.string_new(save_name);
+            if (ks) {
+                typedef uint8_t (*fn_try_hdr_t)(Obj self, Obj name, void *out_hdr, void *out_set, void *mi);
+                uint8_t hdr_buf[0x180];
+                uint8_t set_buf[0x80];
+                memset(hdr_buf, 0, sizeof(hdr_buf));
+                memset(set_buf, 0, sizeof(set_buf));
+                if (((fn_try_hdr_t)M.cleh_try_hdr_fn)(cleh, ks, hdr_buf, set_buf, M.cleh_try_hdr_mi)) {
+                    int iron = header_is_ironman(hdr_buf);
+                    iron_cache_put(g_hdr_iron, &g_hdr_iron_n, save_name, iron);
+                    if (O.csh_guid >= 0) {
+                        char hguid[40];
+                        guid_bytes_to_uuid(hdr_buf + O.csh_guid, hguid);
+                        if (hguid[0]) iron_cache_put(g_guid_iron, &g_guid_iron_n, hguid, iron);
+                    }
+                    return iron;
+                }
+            }
+        }
+    }
+    if (guid && guid[0]) {
+        char norm[40];
+        normalize_uuid_lower(guid, norm);
+        int c = iron_cache_get(g_guid_iron, g_guid_iron_n, norm);
+        if (c >= 0) return c;
+    }
+    return 0;
+}
+
+static int eval_world_ti_active(const char *guid, int built_in_iron) {
+    if (guid && guid[0] && is_units_lab_guid(guid)) return 0;
+    if (g_mode_scope == MODE_IRONMAN_ONLY) return built_in_iron ? 1 : 0;
+    return world_ti_is_active_uuid(guid);
+}
+
 static int world_ti_is_active_guid16(Guid16 g) {
     if (!guid_nonzero(g)) return g_world_ti_active;
     char uuid[40];
     guid16_to_uuid(g, uuid);
+    if (is_units_lab_guid(uuid)) return 0;
+    if (g_mode_scope == MODE_IRONMAN_ONLY) {
+        if (g_current_world_guid[0] && strcmp(g_current_world_guid, uuid) == 0) {
+            int live = live_campaign_is_ironman();
+            return (live >= 0) ? live : g_world_ironman;
+        }
+        int cached = iron_cache_get(g_guid_iron, g_guid_iron_n, uuid);
+        return (cached >= 0) ? cached : g_world_ti_active;
+    }
     return world_ti_is_active_uuid(uuid);
 }
 
@@ -1376,35 +1539,91 @@ static void world_ti_set(const char *guid, int enabled) {
 
 static void ti_loadrow_text(void *ud, const char *guid, const char *save_name, char *out, size_t cap) {
     (void)ud;
-    (void)save_name;
     if (!out || cap == 0) return;
     out[0] = 0;
-    if (guid && guid[0] && world_ti_lookup(guid) == 1) {
-        snprintf(out, cap, "True Ironman");
+    if (guid && guid[0] && is_units_lab_guid(guid)) return;
+    if (g_mode_scope == MODE_IRONMAN_ONLY) {
+        if (save_header_is_ironman(save_name, guid) == 1) {
+            snprintf(out, cap, "True Ironman");
+        }
+    } else {
+        if (guid && guid[0] && world_ti_lookup(guid) == 1) {
+            snprintf(out, cap, "True Ironman");
+        }
     }
 }
 
-/* ---- New Campaign Mode Toggle UI (CreateCampaignView Campaign Settings step) ---- */
-static void destroy_create_panel(void) {
-    if (!g_create_panel) return;
-    const DSLUi *ui = dsl_ui(H);
-    if (ui) {
-        dsl_esc_drop(ui, g_create_panel);
-        ui->destroy(g_create_panel);
+/* ---- New Campaign Mode Toggle UI (ONLY shown when mode_scope == "separate_toggle") ---- */
+static int unity_alive(Obj o) {
+    if (!o) return 0;
+    if (!M.u_alive_fn) return 1;
+    typedef uint8_t (*fn_alive_t)(Obj obj, void *mi);
+    return ((fn_alive_t)M.u_alive_fn)(o, M.u_alive_mi) != 0;
+}
+
+static int rt_world_bounds(Obj rt, float out[4]) {
+    if (!rt || !K.u_rt || !K.u_vec3 || !M.u_rt_corners_fn || !I.array_new) return 0;
+    if (!unity_alive(rt) || obj_class(rt) != K.u_rt) return 0;
+    Obj arr = weak_get(&g_corners_arr_h);
+    if (!arr) {
+        arr = I.array_new(K.u_vec3, 4);
+        if (!arr) return 0;
+        weak_set(&g_corners_arr_h, arr);
     }
-    g_create_panel = NULL;
-    g_create_toggle = NULL;
-    g_create_desc = NULL;
+    typedef void (*fn_corners_t)(Obj self, Obj arr_obj, void *mi);
+    ((fn_corners_t)M.u_rt_corners_fn)(rt, arr, M.u_rt_corners_mi);
+    const float *v = (const float *)((const char *)arr + AHDR);
+    float minx = v[0], maxx = v[0], miny = v[1], maxy = v[1];
+    for (int i = 1; i < 4; i++) {
+        float x = v[i * 3 + 0];
+        float y = v[i * 3 + 1];
+        if (x < minx) minx = x;
+        if (x > maxx) maxx = x;
+        if (y < miny) miny = y;
+        if (y > maxy) maxy = y;
+    }
+    out[0] = minx; out[1] = miny; out[2] = maxx; out[3] = maxy;
+    return (maxx - minx > 1.0f && maxy - miny > 1.0f) ? 1 : 0;
+}
+
+static Obj get_setting_panel_tr(void) {
+    if (O.ccv_set_panel < 0 || !M.u_comp_tr_fn) return NULL;
+    Obj view = weak_get(&g_cc_view_h);
+    if (!view || !unity_alive(view)) return NULL;
+    Obj set_panel = AT(view, O.ccv_set_panel, Obj);
+    if (!set_panel || !unity_alive(set_panel)) return NULL;
+    return ((fn_obj0_t)M.u_comp_tr_fn)(set_panel, M.u_comp_tr_mi);
+}
+
+static void destroy_create_panel(void) {
+    Obj p = weak_get(&g_create_panel_h);
+    const DSLUi *ui = dsl_ui(H);
+    if (p && ui) {
+        if (!g_create_parented) dsl_esc_drop(ui, (DSLObj)p);
+        if (unity_alive(p)) ui->destroy((DSLObj)p);
+    }
+    weak_clear(&g_create_panel_h);
+    weak_clear(&g_create_title_h);
+    weak_clear(&g_create_toggle_h);
+    weak_clear(&g_create_desc_h);
+    g_create_parented = 0;
+    g_create_horiz = -1;
+    g_create_last_x = -9999.0f;
+    g_create_last_y = -9999.0f;
+    g_create_last_w = 0.0f;
+    g_create_last_h = 0.0f;
+    g_create_layout_warmup = 0;
 }
 
 static void update_create_desc(void) {
     const DSLUi *ui = dsl_ui(H);
-    if (!ui || !g_create_desc) return;
+    Obj desc = weak_get(&g_create_desc_h);
+    if (!ui || !desc || !unity_alive(desc)) return;
     if (g_create_ti_on) {
-        ui->set_text(g_create_desc,
+        ui->set_text((DSLObj)desc,
                      "ON: Mid-dungeon save & resume, single rolling slot, and full dungeon reload fixes.");
     } else {
-        ui->set_text(g_create_desc,
+        ui->set_text((DSLObj)desc,
                      "OFF: Standard Dungeon Settlers save rules apply for this world.");
     }
 }
@@ -1418,30 +1637,199 @@ static void cb_create_ti_toggle(void *ud, DSLObj w) {
     H->log(ME, "true-ironman: new campaign mode toggle -> %s", g_create_ti_on ? "ON" : "OFF");
 }
 
-static void show_create_panel(void) {
+static void apply_create_panel_layout(float x, float y, float w, float h, int horiz) {
     const DSLUi *ui = dsl_ui(H);
-    if (!ui) return;
-    if (g_create_panel) {
-        if (g_create_toggle) ui->toggle_set(g_create_toggle, g_create_ti_on);
-        update_create_desc();
+    Obj panel = weak_get(&g_create_panel_h);
+    if (!ui || !panel || !unity_alive(panel)) return;
+    float dx = x - g_create_last_x; if (dx < 0) dx = -dx;
+    float dy = y - g_create_last_y; if (dy < 0) dy = -dy;
+    float dw = w - g_create_last_w; if (dw < 0) dw = -dw;
+    float dh = h - g_create_last_h; if (dh < 0) dh = -dh;
+    if (horiz == g_create_horiz && dx < 1.0f && dy < 1.0f && dw < 1.0f && dh < 1.0f) return;
+
+    g_create_last_x = x;
+    g_create_last_y = y;
+    g_create_last_w = w;
+    g_create_last_h = h;
+    g_create_horiz = horiz;
+
+    Obj title = weak_get(&g_create_title_h);
+    Obj tog   = weak_get(&g_create_toggle_h);
+    Obj desc  = weak_get(&g_create_desc_h);
+    ui->place((DSLObj)panel, x, y, w, h);
+    if (!horiz) {
+        if (title && unity_alive(title)) ui->place((DSLObj)title, 14.0f, 12.0f, w - 28.0f, 28.0f);
+        if (tog   && unity_alive(tog))   ui->place((DSLObj)tog,   14.0f, 48.0f, w - 28.0f, 36.0f);
+        if (desc  && unity_alive(desc))  ui->place((DSLObj)desc,  14.0f, 90.0f, w - 28.0f, h - 100.0f);
+    } else {
+        float tw = 196.0f;
+        if (title && unity_alive(title)) ui->place((DSLObj)title, 16.0f, 12.0f, tw, 28.0f);
+        if (tog   && unity_alive(tog))   ui->place((DSLObj)tog,   224.0f, 10.0f, w - 240.0f, 36.0f);
+        if (desc  && unity_alive(desc))  ui->place((DSLObj)desc,  16.0f, 52.0f, w - 32.0f, 42.0f);
+    }
+}
+
+/* Dynamically measure live MODS OF THIS WORLD & NEW GAME SETTINGS bounds so separate_toggle card
+   NEVER overlaps MODS OF THIS WORLD, NEW GAME SETTINGS, Title Sidebar, or Roadmap/Discord. */
+static void layout_create_panel(void) {
+    Obj panel = weak_get(&g_create_panel_h);
+    if (!panel || !g_create_parented) return;
+    if (!unity_alive(panel)) {
+        destroy_create_panel();
         return;
     }
-    /* Aligned cleanly in the right-hand side column below Custom Difficulty & Mods of This World
-       (matching dsl_newgame.c width/style; fixed card via DSL_RULE_MOVE avoids first-frame mv_clamp). */
-    g_create_panel = ui->panel(NULL, 1342, 692, 330, 164, 0);
-    if (!g_create_panel) return;
-    ui->text(g_create_panel, 14, 12, 302, 28, "TRUE IRONMAN", 20, DSL_TXT_LEFT | DSL_TXT_TITLE, 0xD9BE8FFF);
-    g_create_toggle = ui->toggle(g_create_panel, 14, 48, 302, "True Ironman Mode",
-                                 g_create_ti_on, cb_create_ti_toggle, NULL);
-    g_create_desc = ui->text(g_create_panel, 14, 90, 302, 62, "", 13, DSL_TXT_LEFT | DSL_TXT_WRAP, 0xD9C7B0FF);
+    Obj set_tr = get_setting_panel_tr();
+    if (!set_tr || !M.u_tr_parent_fn || !M.u_tr_ccnt_fn || !M.u_tr_child_fn) return;
+    Obj frame_tr = ((fn_obj0_t)M.u_tr_parent_fn)(set_tr, M.u_tr_parent_mi);
+    if (!frame_tr) return;
+
+    float P[4], F[4], S[4];
+    if (!rt_world_bounds(set_tr, P) || !rt_world_bounds(frame_tr, F)) return;
+    if (!rt_world_bounds(panel, S)) return;
+    float ref_w = (g_create_last_w > 50.0f) ? g_create_last_w : 330.0f;
+    float wpu = (S[2] - S[0]) / ref_w;
+    if (wpu <= 1e-5f) return;
+
+    /* Walk up to root Canvas RectTransform for exact full-screen bounds in identical world space */
+    float R[4] = { F[0] - 600.0f * wpu, F[1] - 200.0f * wpu, F[2] + 600.0f * wpu, F[3] + 200.0f * wpu };
+    Obj cur = frame_tr;
+    for (int depth = 0; depth < 16 && cur; depth++) {
+        Obj par = ((fn_obj0_t)M.u_tr_parent_fn)(cur, M.u_tr_parent_mi);
+        if (!par || !unity_alive(par)) {
+            rt_world_bounds(cur, R);
+            break;
+        }
+        cur = par;
+    }
+
+    /* Measure all active right-hand side panels attached to SubUI_CampaignSetting (Custom Difficulty + Mods of This World) */
+    int32_t ccnt = ((fn_i32_0_t)M.u_tr_ccnt_fn)(set_tr, M.u_tr_ccnt_mi);
+    typedef Obj (*fn_child_t)(Obj self, int32_t idx, void *mi);
+    int right_has = 0;
+    float right_min_x = 0.0f, right_max_x = 0.0f, right_bot_y = 0.0f;
+    for (int32_t i = 0; i < ccnt && i < 64; i++) {
+        Obj ch = ((fn_child_t)M.u_tr_child_fn)(set_tr, i, M.u_tr_child_mi);
+        if (!ch || ch == panel) continue;
+        if (M.u_comp_go_fn && M.u_go_tree_fn) {
+            Obj go = ((fn_obj0_t)M.u_comp_go_fn)(ch, M.u_comp_go_mi);
+            if (!go || !((fn_bool0_t)M.u_go_tree_fn)(go, M.u_go_tree_mi)) continue;
+        }
+        float C[4];
+        if (!rt_world_bounds(ch, C)) continue;
+        /* Right column panels sit strictly to the right of NEW GAME SETTINGS (F[2]) */
+        if (C[0] >= F[2] - 2.0f * wpu && (C[2] - C[0]) >= 80.0f * wpu && (C[3] - C[1]) >= 24.0f * wpu) {
+            if (!right_has) {
+                right_has = 1;
+                right_min_x = C[0];
+                right_max_x = C[2];
+                right_bot_y = C[1];
+            } else {
+                if (C[0] < right_min_x) right_min_x = C[0];
+                if (C[2] > right_max_x) right_max_x = C[2];
+                if (C[1] < right_bot_y) right_bot_y = C[1];
+            }
+        }
+    }
+
+    float vert_h = 164.0f;
+    float gap = 16.0f;
+    float bottom_right_guard = 148.0f; /* stay cleanly above Roadmap/Discord buttons */
+
+    if (!right_has) {
+        /* No right-column panels present: dock cleanly at top-right beside NEW GAME SETTINGS */
+        float vx = (F[2] - P[0]) / wpu + gap;
+        float vy = (P[3] - F[3]) / wpu + 56.0f;
+        float vw = 330.0f;
+        if (F[2] + (gap + vw + 12.0f) * wpu <= R[2]) {
+            apply_create_panel_layout(vx, vy, vw, vert_h, 0);
+            return;
+        }
+    } else {
+        /* Place cleanly below MODS OF THIS WORLD if it fits above Roadmap/Discord and inside right edge */
+        float vw = (right_max_x - right_min_x) / wpu;
+        if (vw < 300.0f) vw = 300.0f;
+        if (vw > 380.0f) vw = 380.0f;
+        if (right_min_x + (vw + 8.0f) * wpu <= R[2] &&
+            right_bot_y - (gap + vert_h) * wpu >= R[1] + bottom_right_guard * wpu) {
+            float vx = (right_min_x - P[0]) / wpu;
+            float vy = (P[3] - right_bot_y) / wpu + gap;
+            apply_create_panel_layout(vx, vy, vw, vert_h, 0);
+            return;
+        }
+    }
+
+    /* Right column is tall (many mods): place sleek horizontal bar centered cleanly below (or above) NEW GAME SETTINGS */
+    float hw = (F[2] - F[0]) / wpu;
+    if (hw < 540.0f) hw = 540.0f;
+    if (hw > 760.0f) hw = 760.0f;
+    float hh = 102.0f;
+    float hx = ((F[0] + F[2]) * 0.5f - P[0]) / wpu - hw * 0.5f;
+    float hy;
+    if (F[1] - (10.0f + hh) * wpu >= R[1] + 8.0f * wpu) {
+        hy = (P[3] - F[1]) / wpu + 10.0f;
+    } else {
+        hy = (P[3] - F[3]) / wpu - hh - 10.0f;
+    }
+    apply_create_panel_layout(hx, hy, hw, hh, 1);
+}
+
+static void show_create_panel(void) {
+    if (g_mode_scope != MODE_SEPARATE_TOGGLE) {
+        destroy_create_panel();
+        return;
+    }
+    const DSLUi *ui = dsl_ui(H);
+    if (!ui) return;
+    Obj existing = weak_get(&g_create_panel_h);
+    if (existing) {
+        if (!unity_alive(existing)) {
+            destroy_create_panel();
+        } else {
+            Obj tog = weak_get(&g_create_toggle_h);
+            if (tog && unity_alive(tog)) ui->toggle_set((DSLObj)tog, g_create_ti_on);
+            update_create_desc();
+            layout_create_panel();
+            return;
+        }
+    }
+
+    Obj set_tr = get_setting_panel_tr();
+    g_create_parented = set_tr ? 1 : 0;
+    /* When parented to SubUI_CampaignSetting, layout_create_panel() places dynamically right below
+       MODS OF THIS WORLD (or horizontally below NEW GAME SETTINGS if tall). Fallback places centered
+       below NEW GAME SETTINGS on dsl_ui_layer so it never collides with MODS OF THIS WORLD. */
+    float init_x = g_create_parented ? 820.0f : 570.0f;
+    float init_y = g_create_parented ? 480.0f : 936.0f;
+    float init_w = g_create_parented ? 330.0f : 750.0f;
+    float init_h = g_create_parented ? 164.0f : 102.0f;
+    int init_horiz = g_create_parented ? 0 : 1;
+
+    DSLObj p = ui->panel((DSLObj)set_tr, init_x, init_y, init_w, init_h, 0);
+    if (!p) { g_create_parented = 0; return; }
+    weak_set(&g_create_panel_h, (Obj)p);
+    DSLObj t = ui->text(p, 14, 12, 302, 28, "TRUE IRONMAN", 20, DSL_TXT_LEFT | DSL_TXT_TITLE, 0xD9BE8FFF);
+    DSLObj g = ui->toggle(p, 14, 48, 302, "True Ironman Mode", g_create_ti_on, cb_create_ti_toggle, NULL);
+    DSLObj d = ui->text(p, 14, 90, 302, 62, "", 13, DSL_TXT_LEFT | DSL_TXT_WRAP, 0xD9C7B0FF);
+    if (t) weak_set(&g_create_title_h, (Obj)t);
+    if (g) weak_set(&g_create_toggle_h, (Obj)g);
+    if (d) weak_set(&g_create_desc_h, (Obj)d);
     update_create_desc();
     if (ui->tooltip) {
-        ui->tooltip(g_create_panel, "True Ironman Mode",
+        ui->tooltip(p, "True Ironman Mode",
                     "Choose whether this new world uses True Ironman rules. Saved per world and tagged in the Load screen.");
     }
-    dsl_esc_push(ui, g_create_panel, NULL, NULL, DSL_ESC_HUD);
-    dsl_scale_follow(ui, g_create_panel);
-    dsl_rules_own(ui, g_create_panel, DSL_RULE_MOVE);
+    g_create_horiz = -1;
+    g_create_last_x = -9999.0f;
+    apply_create_panel_layout(init_x, init_y, init_w, init_h, init_horiz);
+    if (!g_create_parented) {
+        dsl_esc_push(ui, p, NULL, NULL, DSL_ESC_HUD);
+        dsl_scale_follow(ui, p);
+        dsl_rules_own(ui, p, DSL_RULE_MOVE);
+    } else {
+        g_create_layout_frame = 0;
+        g_create_layout_warmup = 0;
+        layout_create_panel();
+    }
 }
 
 /* ---- Reload Bugfix Helpers (#20, #35, #46, #59) ---- */
@@ -2082,6 +2470,7 @@ static void h_cleanup_autosaves(Obj self, Guid16 campaign_guid, int32_t max_coun
 /* Hook 4: CampaignSaveLoader.Save (4 args on 27316807/27498443/27594528, 3 args on 25846389) */
 static void on_save_succeeded(Obj loader, Obj campaign_name_str) {
     if (loader) weak_set(&g_save_loader_h, loader);
+    g_hdr_iron_n = 0; /* refresh save header cache on next Load screen visit */
     if (!g_world_ti_active) return;
     char sname[128];
     cs_str_to_utf8(campaign_name_str, sname, sizeof(sname));
@@ -2118,12 +2507,21 @@ static uint8_t h_loader_tryload(Obj self, Obj fname, Obj *out_data, Obj *out_rea
         char sname[128];
         cs_str_to_utf8(fname, sname, sizeof(sname));
 
-        /* Determine per-world True Ironman state BEFORE OnEnterDungeon & PassiveActionContainer.Register fire */
+        /* Determine Ironman & True Ironman state BEFORE OnEnterDungeon & PassiveActionContainer.Register fire */
         if (out_data && O.csd_header >= 0 && O.csh_guid >= 0) {
+            const uint8_t *hdr = (const uint8_t *)out_data + O.csd_header;
             char uuid[40];
-            guid_bytes_to_uuid((const uint8_t *)out_data + O.csd_header + O.csh_guid, uuid);
-            g_world_ti_active = world_ti_is_active_uuid(uuid);
-            H->log(ME, "true-ironman: TryLoad '%s' guid=%s ti_active=%d", sname, uuid, g_world_ti_active);
+            guid_bytes_to_uuid(hdr + O.csh_guid, uuid);
+            int iron = header_is_ironman(hdr);
+            g_world_ironman = iron;
+            snprintf(g_current_world_guid, sizeof(g_current_world_guid), "%s", uuid);
+            iron_cache_put(g_hdr_iron, &g_hdr_iron_n, sname, iron);
+            iron_cache_put(g_guid_iron, &g_guid_iron_n, uuid, iron);
+            g_world_ti_active = eval_world_ti_active(uuid, iron);
+            H->log(ME, "true-ironman: TryLoad '%s' guid=%s iron=%d scope=%s ti_active=%d",
+                   sname, uuid, iron,
+                   (g_mode_scope == MODE_IRONMAN_ONLY) ? "ironman_only" : "separate_toggle",
+                   g_world_ti_active);
         }
 
         clear_reload_trackers();
@@ -2325,16 +2723,18 @@ static void h_sysmenu_activate(Obj self, void *mi) {
     if (M.smv_set_load_fn) ((fn_smv_set_load_t)M.smv_set_load_fn)(view, 0, M.smv_set_load_mi);
 }
 
-/* Hooks 14-18: New Campaign True Ironman Mode Toggle */
+/* Hooks 14-18: New Campaign True Ironman Mode Toggle & Built-in Ironman Capture */
 static void h_cc_activate(Obj self, void *mi) {
     orig_cc_activate(self, mi);
     g_create_view_visited = 1;
     g_create_ti_on = 1;
     g_pending_new_world_ti = -1;
+    g_pending_new_world_iron = -1;
     destroy_create_panel();
 }
 
 static void h_cc_show_setting(Obj self, void *mi) {
+    if (self) weak_set(&g_cc_view_h, self);
     orig_cc_show_setting(self, mi);
     g_create_view_visited = 1;
     show_create_panel();
@@ -2354,12 +2754,24 @@ static void h_cc_req_ctor(Obj self, Obj name, int32_t scen, int32_t cdiff, int32
                           Obj seed, uint8_t iron, uint8_t magic, uint8_t tut,
                           Obj estab, uint8_t lock_cons, void *mi) {
     orig_cc_req_ctor(self, name, scen, cdiff, mdiff, seed, iron, magic, tut, estab, lock_cons, mi);
-    if (g_create_view_visited) {
+    int built_in_iron = (self && AT(self, O.ccr_iron, uint8_t) != 0) ||
+                        (self && AT(self, O.ccr_cdiff, int32_t) >= 4) ||
+                        (iron != 0 || cdiff >= 4);
+    g_pending_new_world_iron = built_in_iron ? 1 : 0;
+    g_world_ironman = g_pending_new_world_iron;
+    if (g_mode_scope == MODE_IRONMAN_ONLY) {
+        g_world_ti_active = g_world_ironman;
+        g_create_view_visited = 0;
+        destroy_create_panel();
+        H->log(ME, "true-ironman: new campaign iron=%d scope=ironman_only ti_active=%d",
+               g_world_ironman, g_world_ti_active);
+    } else if (g_create_view_visited) {
         g_pending_new_world_ti = g_create_ti_on;
         g_world_ti_active = g_create_ti_on;
         g_create_view_visited = 0;
         destroy_create_panel();
-        H->log(ME, "true-ironman: latched new campaign mode=%s", g_create_ti_on ? "ON" : "OFF");
+        H->log(ME, "true-ironman: latched new campaign mode=%s (iron=%d)",
+               g_create_ti_on ? "ON" : "OFF", g_world_ironman);
     }
 }
 
@@ -2490,6 +2902,20 @@ static void reset_world_handles(void) {
     }
 }
 
+static void on_frame_title(void *ud, const DSLEvent *ev) {
+    (void)ud;
+    if (!g_create_panel_h || !ev || ev->loading) return;
+    if (g_mode_scope != MODE_SEPARATE_TOGGLE) {
+        destroy_create_panel();
+        return;
+    }
+    if (g_create_layout_warmup < 6 || g_create_layout_frame == 0 || ev->frame - g_create_layout_frame >= 10) {
+        if (g_create_layout_warmup < 6) g_create_layout_warmup++;
+        g_create_layout_frame = ev->frame;
+        layout_create_panel();
+    }
+}
+
 static void on_view_hidden(void *ud, const DSLEvent *ev) {
     (void)ud;
     (void)ev;
@@ -2500,24 +2926,38 @@ static void on_world_event(void *ud, const DSLEvent *ev) {
     (void)ud;
     if (!ev) return;
     if (ev->type == DSL_EV_WORLD_LOADED) {
+        int live_iron = live_campaign_is_ironman();
+        if (live_iron >= 0) {
+            g_world_ironman = live_iron;
+        } else if (g_pending_new_world_iron >= 0) {
+            g_world_ironman = g_pending_new_world_iron;
+        }
+        g_pending_new_world_iron = -1;
+
         if (ev->guid && ev->guid[0]) {
-            if (g_pending_new_world_ti >= 0) {
-                if (!is_units_lab_guid(ev->guid)) {
-                    world_ti_set(ev->guid, g_pending_new_world_ti);
-                    g_world_ti_active = g_pending_new_world_ti;
-                } else {
-                    g_world_ti_active = 0;
-                }
+            normalize_uuid_lower(ev->guid, g_current_world_guid);
+            iron_cache_put(g_guid_iron, &g_guid_iron_n, g_current_world_guid, g_world_ironman);
+            if (is_units_lab_guid(g_current_world_guid)) {
+                g_world_ti_active = 0;
+                g_pending_new_world_ti = -1;
+            } else if (g_mode_scope == MODE_IRONMAN_ONLY) {
+                g_world_ti_active = g_world_ironman;
+                g_pending_new_world_ti = -1;
+            } else if (g_pending_new_world_ti >= 0) {
+                world_ti_set(g_current_world_guid, g_pending_new_world_ti);
+                g_world_ti_active = g_pending_new_world_ti;
                 g_pending_new_world_ti = -1;
             } else {
-                g_world_ti_active = world_ti_is_active_uuid(ev->guid);
+                g_world_ti_active = world_ti_is_active_uuid(g_current_world_guid);
             }
         }
         g_last_save_req_ms = now_ms();
         g_loading_from_save = 0;
         g_dungeon_restored = 0;
-        H->log(ME, "true-ironman: world loaded (guid=%s ti_active=%d)",
-               ev->guid ? ev->guid : "", g_world_ti_active);
+        H->log(ME, "true-ironman: world loaded (guid=%s iron=%d scope=%s ti_active=%d)",
+               ev->guid ? ev->guid : "", g_world_ironman,
+               (g_mode_scope == MODE_IRONMAN_ONLY) ? "ironman_only" : "separate_toggle",
+               g_world_ti_active);
     } else if (ev->type == DSL_EV_WORLD_CLOSED ||
                (ev->type == DSL_EV_SCENE && ev->scene != DSL_SCENE_WORLD)) {
         if (ev->type == DSL_EV_SCENE && ev->scene != DSL_SCENE_TITLE) {
@@ -2526,6 +2966,9 @@ static void on_world_event(void *ud, const DSLEvent *ev) {
         if (ev->type == DSL_EV_SCENE && ev->scene == DSL_SCENE_TITLE) {
             g_create_view_visited = 0;
             g_pending_new_world_ti = -1;
+            g_pending_new_world_iron = -1;
+            g_current_world_guid[0] = 0;
+            g_hdr_iron_n = 0;
         }
         reset_world_handles();
         /* Preserve pending sidecar while an in-world reload (TryLoad -> WORLD_CLOSED -> OnEnterDungeon) is active */
@@ -2536,8 +2979,29 @@ static void on_world_event(void *ud, const DSLEvent *ev) {
     }
 }
 
+static void load_mode_scope(void) {
+    const char *ms = dsl_get_choice(H, ME, "mode_scope", "ironman_only");
+    g_mode_scope = (ms && strcmp(ms, "separate_toggle") == 0) ? MODE_SEPARATE_TOGGLE : MODE_IRONMAN_ONLY;
+}
+
 static void on_setting_change(void *ud, const char *id) {
     (void)ud;
+    if (!id || strcmp(id, "mode_scope") == 0) {
+        int prev = g_mode_scope;
+        load_mode_scope();
+        if (g_mode_scope == MODE_IRONMAN_ONLY) destroy_create_panel();
+        if (g_current_world_guid[0]) {
+            int live = live_campaign_is_ironman();
+            if (live >= 0) g_world_ironman = live;
+            g_world_ti_active = eval_world_ti_active(g_current_world_guid, g_world_ironman);
+        }
+        if (prev != g_mode_scope) {
+            H->log(ME, "true-ironman: mode_scope changed -> %s (ti_active=%d)",
+                   (g_mode_scope == MODE_IRONMAN_ONLY) ? "ironman_only" : "separate_toggle",
+                   g_world_ti_active);
+            if (DSL_HAS(H, loadlist_refresh)) H->loadlist_refresh();
+        }
+    }
     if (!id || strcmp(id, "dungeon_autosave_sec") == 0) {
         g_dungeon_autosave_sec = dsl_get_int(H, ME, "dungeon_autosave_sec", 120);
         if (g_dungeon_autosave_sec < 0) g_dungeon_autosave_sec = 0;
@@ -2603,6 +3067,7 @@ static void *find_method_by_param(void *klass, const char *mname, uint32_t argc,
 static int resolve_all(void) {
     NEED_FN(I.object_get_class,          "il2cpp_object_get_class");
     NEED_FN(I.object_new,                "il2cpp_object_new");
+    I.array_new = H->il2cpp_fn("il2cpp_array_new");
     NEED_FN(I.class_get_parent,          "il2cpp_class_get_parent");
     NEED_FN(I.class_get_nested_types,    "il2cpp_class_get_nested_types");
     NEED_FN(I.class_get_element_class,   "il2cpp_class_get_element_class");
@@ -2633,9 +3098,17 @@ static int resolve_all(void) {
     NEED_CLS(K.save_loader,          "Refactor",                        "CampaignSaveLoader");
     NEED_CLS(K.save_data,            "Refactor",                        "CampaignSaveData");
     NEED_CLS(K.save_header,          "Refactor",                        "CampaignSaveHeader");
+    NEED_CLS(K.camp_setting,         "Refactor.Main",                   "CampaignSettingContainer");
+    NEED_CLS(K.camp_start,           "Refactor.Main",                   "CampaignStartSetting");
     NEED_CLS(K.cc_presenter,         "Refactor.UI",                     "CreateCampaignPresenter");
     NEED_CLS(K.cc_view,              "Refactor.UI",                     "CreateCampaignView");
     NEED_CLS(K.cc_req,               "Refactor.Main.Event",             "CreateCampaignRequested");
+    K.u_obj  = H->find_class("UnityEngine", "Object");
+    K.u_comp = H->find_class("UnityEngine", "Component");
+    K.u_go   = H->find_class("UnityEngine", "GameObject");
+    K.u_tr   = H->find_class("UnityEngine", "Transform");
+    K.u_rt   = H->find_class("UnityEngine", "RectTransform");
+    K.u_vec3 = H->find_class("UnityEngine", "Vector3");
     NEED_CLS(K.pac,                  "Refactor.Tick",                   "PassiveActionContainer");
     NEED_CLS(K.withstand_skill,      "Refactor.Combat.SkillRelated",    "SKILL_Withstand");
     NEED_CLS(K.dbs,                  "Refactor.Runtime",                "DungeonBehaviorSimulator");
@@ -2680,23 +3153,39 @@ static int resolve_all(void) {
 
     NEED_FLD(O.if_cur_map,       "Refactor.Main.InputModule", "InputEventFactory",           "_currentMap");
     O.if_save_loader = H->field_offset(K.input_factory, "_saveLoader"); /* absent on build 25846389 */
+    O.if_setting     = H->field_offset(K.input_factory, "_campaignSettingContainer");
     NEED_FLD(O.qr_autosave,      "Refactor.Main.Event",       "QuitToTitleSceneRequested",   "autoSaveBeforeQuit");
     NEED_FLD(O.cleh_save_helper, "Refactor.Main.Event",       "CampaignLoadingEventHandler", "CampaignSaveHelper");
     O.cleh_save_loader   = H->field_offset(K.cleh, "_campaignSaveLoader");
     O.cleh_campaign_data = H->field_offset(K.cleh, "_campaignData");
+    O.cleh_setting       = H->field_offset(K.cleh, "_campaignSetting");
     NEED_FLD(O.cdc_cur_map,        "Refactor.Main",             "CampaignDataContainer",       "<CurrentMap>k__BackingField");
     NEED_FLD(O.cdc_task_container, "Refactor.Main",             "CampaignDataContainer",       "TaskContainer");
     NEED_FLD(O.sh_loader,        "Refactor",                  "CampaignSaveHelper",          "_campaignSaveLoader");
+    O.sh_setting         = H->field_offset(K.save_helper, "_campaignSettingContainer");
     NEED_FLD(O.sl_guid,          "Refactor",                  "CampaignSaveLoader",          "_campaignGuid");
     NEED_FLD(O.sl_savename,      "Refactor",                  "CampaignSaveLoader",          "_saveName");
     O.sl_campaign_data   = H->field_offset(K.save_loader, "_campaignDataContainer");
+    O.sl_setting         = H->field_offset(K.save_loader, "_campaignSettingContainer");
+    NEED_FLD(O.csc_start,        "Refactor.Main",             "CampaignSettingContainer",    "<CampaignStartSetting>k__BackingField");
+    NEED_FLD(O.css_iron,         "Refactor.Main",             "CampaignStartSetting",        "_ironModeEnabled");
+    NEED_FLD(O.css_cdiff,        "Refactor.Main",             "CampaignStartSetting",        "_combatDifficulty");
+    NEED_FLD(O.ccr_iron,         "Refactor.Main.Event",       "CreateCampaignRequested",     "IronModeEnabled");
+    NEED_FLD(O.ccr_cdiff,        "Refactor.Main.Event",       "CreateCampaignRequested",     "CombatDifficulty");
+    O.ccv_set_panel      = H->field_offset(K.cc_view, "_campaignSettingPanel");
 
     /* Unboxed value-type offsets inside CampaignSaveData / CampaignSaveHeader (IL2CPP includes +0x10 box header) */
     {
         int32_t fh = H->field_offset(K.save_data, "CampaignSaveHeader");
         int32_t fg = H->field_offset(K.save_header, "CampaignGuid");
-        O.csd_header = (fh >= 0x10) ? (fh - 0x10) : -1;
-        O.csh_guid   = (fg >= 0x10) ? (fg - 0x10) : -1;
+        int32_t fc = H->field_offset(K.save_header, "CombatDifficulty");
+        int32_t fi = H->field_offset(K.save_header, "IronModeEnabled");
+        int32_t ff = H->field_offset(K.save_header, "FreeSaveMode");
+        O.csd_header   = (fh >= 0x10) ? (fh - 0x10) : -1;
+        O.csh_guid     = (fg >= 0x10) ? (fg - 0x10) : -1;
+        O.csh_cdiff    = (fc >= 0x10) ? (fc - 0x10) : -1;
+        O.csh_iron     = (fi >= 0x10) ? (fi - 0x10) : -1;
+        O.csh_freesave = (ff >= 0x10) ? (ff - 0x10) : -1;
     }
     NEED_FLD(O.pac_actions, "Refactor.Tick", "PassiveActionContainer", "_passiveActions");
     NEED_FLD(O.pa_values,   "Refactor.Combat.AffecterRelated", "PassiveAction", "<Values>k__BackingField");
@@ -2759,7 +3248,8 @@ static int resolve_all(void) {
     }
 
     if (O.pcg_guids < 0 || O.pcg_ticks < 0 || O.vp_view < 0 ||
-        O.csd_header < 0 || O.csh_guid < 0 || O.ws_is_active < 0 ||
+        O.csd_header < 0 || O.csh_guid < 0 || O.csh_cdiff < 0 || O.csh_iron < 0 || O.csh_freesave < 0 ||
+        O.ws_is_active < 0 ||
         O.bh_gather < 0 || O.bh_time < 0 || O.bh_spawn_cnt < 0 || O.bh_spawn_max < 0 ||
         O.md_gather < 0 || O.md_time < 0 || !O.ec_instance_fld) {
         H->log(ME, "missing nested, struct, presenter, or static field offset");
@@ -2808,6 +3298,18 @@ static int resolve_all(void) {
     M.smv_set_load_mi = H->find_method(K.system_menu_view, "SetLoadCampaignInteractable", 1);
     M.smv_set_load_fn = M.smv_set_load_mi ? H->method_address(M.smv_set_load_mi) : NULL;
 
+    M.cleh_try_hdr_mi = H->find_method(K.cleh, "TryGetSaveHeader", 3);
+    M.cleh_try_hdr_fn = M.cleh_try_hdr_mi ? H->method_address(M.cleh_try_hdr_mi) : NULL;
+
+    if (K.u_obj)  { M.u_alive_mi      = H->find_method(K.u_obj,  "op_Implicit", 1);           M.u_alive_fn      = M.u_alive_mi      ? H->method_address(M.u_alive_mi)      : NULL; }
+    if (K.u_comp) { M.u_comp_tr_mi    = H->find_method(K.u_comp, "get_transform", 0);         M.u_comp_tr_fn    = M.u_comp_tr_mi    ? H->method_address(M.u_comp_tr_mi)    : NULL;
+                    M.u_comp_go_mi    = H->find_method(K.u_comp, "get_gameObject", 0);        M.u_comp_go_fn    = M.u_comp_go_mi    ? H->method_address(M.u_comp_go_mi)    : NULL; }
+    if (K.u_go)   { M.u_go_tree_mi    = H->find_method(K.u_go,   "get_activeInHierarchy", 0); M.u_go_tree_fn    = M.u_go_tree_mi    ? H->method_address(M.u_go_tree_mi)    : NULL; }
+    if (K.u_tr)   { M.u_tr_parent_mi  = H->find_method(K.u_tr,   "get_parent", 0);            M.u_tr_parent_fn  = M.u_tr_parent_mi  ? H->method_address(M.u_tr_parent_mi)  : NULL;
+                    M.u_tr_ccnt_mi    = H->find_method(K.u_tr,   "get_childCount", 0);        M.u_tr_ccnt_fn    = M.u_tr_ccnt_mi    ? H->method_address(M.u_tr_ccnt_mi)    : NULL;
+                    M.u_tr_child_mi   = H->find_method(K.u_tr,   "GetChild", 1);              M.u_tr_child_fn   = M.u_tr_child_mi   ? H->method_address(M.u_tr_child_mi)   : NULL; }
+    if (K.u_rt)   { M.u_rt_corners_mi = H->find_method(K.u_rt,   "GetWorldCorners", 1);       M.u_rt_corners_fn = M.u_rt_corners_mi ? H->method_address(M.u_rt_corners_mi) : NULL; }
+
     M.itask_get_or_def_mi  = dsl_need_method(H, ME, "Refactor.Task", "ITaskReader", "GetTaskOrDefault", 1);
     M.inmap_is_valid_mi    = dsl_need_method(H, ME, "Refactor", "IInMapDataSupplier", "IsValidEntity", 1);
     M.inmap_all_players_mi = dsl_need_method(H, ME, "Refactor", "IInMapDataSupplier", "GetAllPlayerUnits", 1);
@@ -2826,6 +3328,8 @@ DSL_EXPORT int dsl_plugin_init(const DSLHost *host, DSLPlugin *self) {
     H = host;
     ME = self;
 
+    load_mode_scope();
+    g_world_ti_active      = (g_mode_scope == MODE_SEPARATE_TOGGLE) ? 1 : 0;
     g_strict_ironman       = dsl_get_bool(H, ME, "strict_ironman", 1);
     g_save_on_death        = dsl_get_bool(H, ME, "save_on_death", 1);
     g_save_on_combat_end   = dsl_get_bool(H, ME, "save_on_combat_end", 1);
@@ -2907,6 +3411,7 @@ DSL_EXPORT int dsl_plugin_init(const DSLHost *host, DSLPlugin *self) {
     }
 
     /* Loader events & live local setting reload */
+    dsl_on_event(H, ME, DSL_EV_FRAME,        DSL_EVF_TITLE, NULL,      on_frame_title, NULL);
     dsl_on_event(H, ME, DSL_EV_FRAME,        DSL_EVF_WORLD, NULL,      on_frame_world, NULL);
     dsl_on_event(H, ME, DSL_EV_WORLD_LOADED, 0,             NULL,      on_world_event, NULL);
     dsl_on_event(H, ME, DSL_EV_WORLD_CLOSED, 0,             NULL,      on_world_event, NULL);
@@ -2914,7 +3419,8 @@ DSL_EXPORT int dsl_plugin_init(const DSLHost *host, DSLPlugin *self) {
     dsl_on_event(H, ME, DSL_EV_VIEW_HIDDEN,  0,             K.cc_view, on_view_hidden, NULL);
     dsl_on_setting_change(H, ME, on_setting_change, NULL);
 
-    H->log(ME, "ready v0.2.0 (strict=%d death=%d combat_end=%d timer=%ds save_argc=%d worlds=%d)",
+    H->log(ME, "ready v0.3.0 (scope=%s strict=%d death=%d combat_end=%d timer=%ds save_argc=%d worlds=%d)",
+           (g_mode_scope == MODE_IRONMAN_ONLY) ? "ironman_only" : "separate_toggle",
            g_strict_ironman, g_save_on_death, g_save_on_combat_end,
            g_dungeon_autosave_sec, M.sl_save_argc, g_worlds_n);
     return 0;

@@ -156,7 +156,6 @@ simple recruit-passives recruit_passives.c
 simple mana-weapons mana_weapons.c
 simple combat-bugfixes combat_bugfixes.c
 simple true-ironman true_ironman.c
-simple debug-spawner debug_spawner.c
 # Hell table half: deltas from the stock table bundles (game files, read only; only the delta ships)
 # owner 2026-10-20: the CrossOver DSMP bottle is gone; its stock Windows bundle was copied next to the Mac one
 if [[ -n ${HELL_BUILDS:-} ]]; then

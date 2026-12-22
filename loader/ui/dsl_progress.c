@@ -1,8 +1,11 @@
 // dsl_progress.c - the progress overlay of a soft restart, styled directly from Dungeon Settlers' native UI:
-//   - Outer frame: Tooltip_ETC Box 138x200 9-slice at 2x pixel scale (notched copper rim + #241E1F inner groove)
-//   - Polarity matching NEW GAME SETTINGS / CommonNotice: darker #222025 header/footer around a lighter #312D36 inset well
-//   - Native Devider / Devider_LowLevel copper dividers and Options HorizontalNumbericBar slim track + bronze fill
-//   - D_STRIP blends seamlessly into LoadingUI (#222025) above NOW LOADING with tapered native hairlines (no heavy box)
+//   - Centered modes (D_PANEL, D_ORNAMENT): transparent 1920x1080 root + oversized full-bleed #19171D backdrop child so
+//     every aspect ratio (16:10, 16:9, 21:9, 4:3) fills edge-to-edge with zero letterbox seam, zero LoadingUI tip text
+//     bleeding past the card edges, and zero double-loading clash with NOW LOADING.
+//   - Outer frame: Tooltip_ETC Box 138x200 9-slice at 2x pixel scale (notched copper rim + #241E1F inner groove) over a
+//     soft layered shadow, with darker #222025 header/footer around a lighter #312D36 inset well.
+//   - Native Devider / Devider_LowLevel copper dividers and Options HorizontalNumbericBar slim track + bronze fill.
+//   - D_STRIP blends seamlessly into LoadingUI (#222025) above NOW LOADING with tapered native hairlines (no heavy box).
 // Long mod lists ("Loading <mods>") wrap cleanly inside the inset well; the card resizes so text never overlaps.
 // The log line stays unchanged ("progress: N% <english step>") for deterministic tests. Shared C: Mac & Windows.
 #include "../src/dsl_internal.h"
@@ -15,6 +18,10 @@ int dsl_soft_progress_view(int *pct, char *text, size_t cap, char *arg, size_t a
 void dsl_ui_raise(DSLObj o, int order);
 void dsl_ui_fit_screen(DSLObj w, float wd, float h, float ay);
 
+#define CLEAR_C     0x01000000u   /* non-zero uint32 so rgba_col() uses alpha=0 rather than default white */
+#define BG_CANVAS   0x19171DFFu   /* full-bleed warm obsidian-plum backdrop matching native #222025 palette */
+#define SH_OUTER    0x09070C66u
+#define SH_INNER    0x050408AAu
 #define TITLE_C     0xEFE6D6FFu
 #define GOLD_C      0xD9BE8FFFu
 #define BODY_C      0xDCD0C0FFu
@@ -24,7 +31,6 @@ void dsl_ui_fit_screen(DSLObj w, float wd, float h, float ay);
 #define WELL_CARD   0x312D36FFu
 #define WELL_GROOVE 0x1A171DFFu
 #define BAR_TRACK   0x17141AFFu
-#define BAR_RIM     0x583E2FFFu
 #define BAR_FILL    0xC48A55FFu
 #define FALL_RIM    0x915847FFu
 #define FALL_DIV    0x8C6245FFu
@@ -32,7 +38,7 @@ void dsl_ui_fit_screen(DSLObj w, float wd, float h, float ay);
 static const DSLUi *U;
 enum { D_STRIP, D_PANEL, D_ORNAMENT };
 
-static DSLObj root, card, card_inner, hdr_div, foot_div, well_rim, well_bg;
+static DSLObj root, scrim, sh_out, sh_in, card, card_inner, hdr_div, foot_div, well_rim, well_bg;
 static DSLObj f_bt, f_bb, f_bl, f_br; /* fallback 1px muted rim only when native Box sprite is not yet loaded */
 static DSLObj bar_track, bar_fill;
 static DSLObj title_t, step_t, pct_t, sub_t, foot_t;
@@ -56,7 +62,7 @@ static DSLObj nspr_at(DSLObj parent, float x, float y, float w, float h, int kin
 static float text_h(DSLObj t, float w) { return (t && U->text_height) ? U->text_height(t, w) : 0.f; }
 static void destroy_ui(void) {
     if (root) U->destroy(root);
-    root = card = card_inner = hdr_div = foot_div = well_rim = well_bg = NULL;
+    root = scrim = sh_out = sh_in = card = card_inner = hdr_div = foot_div = well_rim = well_bg = NULL;
     f_bt = f_bb = f_bl = f_br = NULL;
     bar_track = bar_fill = NULL;
     title_t = step_t = pct_t = sub_t = foot_t = NULL;
@@ -64,15 +70,17 @@ static void destroy_ui(void) {
     last_text[0] = 0; last_arg[0] = 0;
 }
 
-/* Native Box 138x200 outer shell (notched copper rim + #241E1F inner groove) + darker #222025 header/footer fill */
+/* Native Box 138x200 outer shell (notched copper rim + #241E1F inner groove) + soft layered drop shadow */
 static void native_box_build(float x, float y, float w, float h) {
+    sh_out = flat_at(root, x - 12, y - 8, w + 24, h + 22, SH_OUTER);
+    sh_in  = flat_at(root, x - 4,  y - 2, w + 8,  h + 8,  SH_INNER);
     card = nspr_at(root, x, y, w, h, DSL_NSPR_BOX, 0xFFFFFFFFu, OUTER_DARK, &has_box_spr);
     if (!card) return;
     if (has_box_spr) {
         /* Keep outer 6 units (notched copper rim + 1px dark groove) intact, darken body behind header/footer to #222025 */
         card_inner = flat_at(card, 6, 6, w - 12, h - 12, OUTER_DARK);
     } else {
-        /* Fallback before sprites finish loading: subtle 1px muted copper rim + dark inner groove */
+        /* Fallback before sprites finish loading: subtle muted copper rim + dark inner body */
         f_bt = flat_at(card, 0, 0, w, 2, FALL_RIM);
         f_bb = flat_at(card, 0, h - 2, w, 2, FALL_RIM);
         f_bl = flat_at(card, 0, 0, 2, h, FALL_RIM);
@@ -81,6 +89,8 @@ static void native_box_build(float x, float y, float w, float h) {
     }
 }
 static void native_box_place(float x, float y, float w, float h) {
+    if (sh_out) U->place(sh_out, x - 12, y - 8, w + 24, h + 22);
+    if (sh_in)  U->place(sh_in,  x - 4,  y - 2, w + 8,  h + 8);
     if (card) U->place(card, x, y, w, h);
     if (has_box_spr) {
         if (card_inner) U->place(card_inner, 6, 6, w - 12, h - 12);
@@ -111,56 +121,58 @@ static void bar_place(float x, float y, float w, float h, int pct) {
 
 /* design B: LoadingUI-native bottom strip (blends into the game's #222025 loading screen above NOW LOADING) */
 static void build_strip(void) {
-    root = flat_at(NULL, 0, 0, 1920, 1080, 0x00000001u); if (!root) return;
+    root = flat_at(NULL, 0, 0, 1920, 1080, CLEAR_C); if (!root) return;
     U->esc_push(root, NULL, NULL, DSL_ESC_HUD);
     float w = 1520, h = 114;
-    card = flat_at(root, (1920 - w) / 2, 1080 - 96 - h, w, h, STRIP_BG);
+    card = flat_at(root, (1920 - w) / 2, 1080 - 112 - h, w, h, STRIP_BG);
     if (!card) return;
     hdr_div = nspr_at(card, 0, 0, w, 4, DSL_NSPR_DIVLO, 0xFFFFFFFFu, FALL_DIV, NULL);
     foot_div = nspr_at(card, 0, h - 4, w, 4, DSL_NSPR_DIVLO, 0xFFFFFFFFu, FALL_DIV, NULL);
     title_t = U->text(card, 28, 12, 480, 36, TR("Applying mods"), 25, DSL_TXT_LEFT | DSL_TXT_TITLE, TITLE_C);
     step_t = U->text(card, 520, 14, w - 656, 32, "", 21, DSL_TXT_RIGHT, BODY_C);
     pct_t = U->text(card, w - 128, 14, 100, 32, "", 21, DSL_TXT_RIGHT | DSL_TXT_TITLE, GOLD_C);
-    bar_build(card, 28, 56, w - 56, 14);
-    sub_t = U->text(card, 28, 78, w - 56, 24, "", 17, DSL_TXT_LEFT | DSL_TXT_WRAP, MUTED_C);
+    bar_build(card, 28, 56, w - 56, 16);
+    sub_t = U->text(card, 28, 80, w - 56, 24, "", 17, DSL_TXT_LEFT | DSL_TXT_WRAP, MUTED_C);
     U->set_active(sub_t, 0);
 }
 
-/* design C: native Dungeon Settlers centered popup (dark header, native copper divider, lighter inset well) */
+/* design C: native Dungeon Settlers centered popup (full-bleed backdrop, dark header, copper divider, inset well) */
 static void build_ornament(void) {
-    root = flat_at(NULL, 0, 0, 1920, 1080, 0x00000084u); if (!root) return;
+    root = flat_at(NULL, 0, 0, 1920, 1080, CLEAR_C); if (!root) return;
     U->esc_push(root, NULL, NULL, DSL_ESC_HUD);
+    scrim = flat_at(root, -4000, -4000, 9920, 9080, BG_CANVAS);
     float w = 880, h = 250;
     native_box_build((1920 - w) / 2, (1080 - h) / 2, w, h);
     if (!card) return;
-    title_t = U->text(card, 40, 20, w - 80, 48, TR("Applying mods"), 36, DSL_TXT_CENTER | DSL_TXT_TITLE, TITLE_C);
-    hdr_div = nspr_at(card, 40, 74, w - 80, 6, DSL_NSPR_DIV, 0xFFFFFFFFu, FALL_DIV, NULL);
-    well_rim = flat_at(card, 42, 92, w - 84, 124, WELL_GROOVE);
-    well_bg = flat_at(card, 44, 94, w - 88, 120, WELL_CARD);
-    step_t = U->text(card, 68, 110, w - 252, 32, "", 22, DSL_TXT_LEFT, BODY_C);
-    pct_t = U->text(card, w - 180, 110, 112, 32, "", 22, DSL_TXT_RIGHT | DSL_TXT_TITLE, GOLD_C);
-    bar_build(card, 68, 152, w - 136, 14);
-    sub_t = U->text(card, 68, 178, w - 136, 24, "", 18, DSL_TXT_LEFT | DSL_TXT_WRAP, MUTED_C);
+    title_t = U->text(card, 40, 22, w - 80, 44, TR("Applying mods"), 34, DSL_TXT_CENTER | DSL_TXT_TITLE, TITLE_C);
+    hdr_div = nspr_at(card, 40, 76, w - 80, 6, DSL_NSPR_DIV, 0xFFFFFFFFu, FALL_DIV, NULL);
+    well_rim = flat_at(card, 40, 96, w - 80, 104, WELL_GROOVE);
+    well_bg = flat_at(card, 42, 98, w - 84, 100, WELL_CARD);
+    step_t = U->text(card, 68, 114, w - 252, 32, "", 22, DSL_TXT_LEFT, BODY_C);
+    pct_t = U->text(card, w - 180, 114, 112, 32, "", 22, DSL_TXT_RIGHT | DSL_TXT_TITLE, GOLD_C);
+    bar_build(card, 68, 156, w - 136, 16);
+    sub_t = U->text(card, 68, 184, w - 136, 24, "", 18, DSL_TXT_LEFT | DSL_TXT_WRAP, MUTED_C);
     U->set_active(sub_t, 0);
 }
 
 /* design A: Flow K centered popup matching NEW GAME SETTINGS / CommonNotice */
 static void build_panel(void) {
-    root = flat_at(NULL, 0, 0, 1920, 1080, 0x00000094u); if (!root) return;
+    root = flat_at(NULL, 0, 0, 1920, 1080, CLEAR_C); if (!root) return;
     U->esc_push(root, NULL, NULL, DSL_ESC_HUD);
-    float w = 840, h = 300;
+    scrim = flat_at(root, -4000, -4000, 9920, 9080, BG_CANVAS);
+    float w = 840, h = 276;
     native_box_build((1920 - w) / 2, (1080 - h) / 2, w, h);
     if (!card) return;
-    title_t = U->text(card, 40, 22, w - 80, 48, TR("Applying mods"), 38, DSL_TXT_CENTER | DSL_TXT_TITLE, TITLE_C);
-    hdr_div = nspr_at(card, 40, 76, w - 80, 6, DSL_NSPR_DIV, 0xFFFFFFFFu, FALL_DIV, NULL);
-    well_rim = flat_at(card, 42, 94, w - 84, 130, WELL_GROOVE);
-    well_bg = flat_at(card, 44, 96, w - 88, 126, WELL_CARD);
-    step_t = U->text(card, 68, 112, w - 248, 32, "", 23, DSL_TXT_LEFT, BODY_C);
-    pct_t = U->text(card, w - 176, 112, 108, 32, "", 23, DSL_TXT_RIGHT | DSL_TXT_TITLE, GOLD_C);
-    bar_build(card, 68, 154, w - 136, 14);
-    sub_t = U->text(card, 68, 180, w - 136, 24, "", 18, DSL_TXT_LEFT | DSL_TXT_WRAP, MUTED_C);
+    title_t = U->text(card, 40, 24, w - 80, 44, TR("Applying mods"), 34, DSL_TXT_CENTER | DSL_TXT_TITLE, TITLE_C);
+    hdr_div = nspr_at(card, 40, 78, w - 80, 6, DSL_NSPR_DIV, 0xFFFFFFFFu, FALL_DIV, NULL);
+    well_rim = flat_at(card, 40, 98, w - 80, 104, WELL_GROOVE);
+    well_bg = flat_at(card, 42, 100, w - 84, 100, WELL_CARD);
+    step_t = U->text(card, 68, 116, w - 248, 32, "", 23, DSL_TXT_LEFT, BODY_C);
+    pct_t = U->text(card, w - 176, 116, 108, 32, "", 23, DSL_TXT_RIGHT | DSL_TXT_TITLE, GOLD_C);
+    bar_build(card, 68, 158, w - 136, 16);
+    sub_t = U->text(card, 68, 186, w - 136, 24, "", 18, DSL_TXT_LEFT | DSL_TXT_WRAP, MUTED_C);
     U->set_active(sub_t, 0);
-    foot_t = U->text(card, 48, 242, w - 96, 28, TR("Your world opens when this is done."), 19, DSL_TXT_CENTER, MUTED_C);
+    foot_t = U->text(card, 48, 222, w - 96, 28, TR("Your world opens when this is done."), 19, DSL_TXT_CENTER, MUTED_C);
 }
 
 /* full step string for the log (exact English format preserved for tests) */
@@ -199,39 +211,39 @@ static void layout_state(int design, int pct, const char *head, const char *sub)
         float w = 840, sw = w - 136, sh = 0;
         if (sub_t) {
             U->set_active(sub_t, has_sub);
-            if (has_sub) { U->set_text(sub_t, sub); sh = text_h(sub_t, sw); if (sh < 24.f) sh = 24.f; U->place(sub_t, 68, 180, sw, sh); }
+            if (has_sub) { U->set_text(sub_t, sub); sh = text_h(sub_t, sw); if (sh < 24.f) sh = 24.f; U->place(sub_t, 68, 186, sw, sh); }
         }
-        float inner_h = has_sub ? (180.f - 96.f) + sh + 20.f : 96.f;
-        float fy = 96.f + inner_h + 18.f;
-        float h = fy + 28.f + 22.f;
+        float inner_h = has_sub ? (186.f - 100.f) + sh + 22.f : 100.f;
+        float fy = 100.f + inner_h + 22.f;
+        float h = fy + 28.f + 26.f;
         native_box_place((1920 - w) / 2, (1080 - h) / 2, w, h);
-        if (well_rim) U->place(well_rim, 42, 94, w - 84, inner_h + 4);
-        if (well_bg) U->place(well_bg, 44, 96, w - 88, inner_h);
+        if (well_rim) U->place(well_rim, 40, 98, w - 80, inner_h + 4);
+        if (well_bg) U->place(well_bg, 42, 100, w - 84, inner_h);
         if (foot_t) U->place(foot_t, 48, fy, w - 96, 28);
-        bar_place(68, 154, sw, 14, pct);
+        bar_place(68, 158, sw, 16, pct);
     } else if (design == D_ORNAMENT) {
         float w = 880, sw = w - 136, sh = 0;
         if (sub_t) {
             U->set_active(sub_t, has_sub);
-            if (has_sub) { U->set_text(sub_t, sub); sh = text_h(sub_t, sw); if (sh < 24.f) sh = 24.f; U->place(sub_t, 68, 178, sw, sh); }
+            if (has_sub) { U->set_text(sub_t, sub); sh = text_h(sub_t, sw); if (sh < 24.f) sh = 24.f; U->place(sub_t, 68, 184, sw, sh); }
         }
-        float inner_h = has_sub ? (178.f - 94.f) + sh + 20.f : 96.f;
-        float h = 94.f + inner_h + 26.f;
+        float inner_h = has_sub ? (184.f - 98.f) + sh + 22.f : 100.f;
+        float h = 98.f + inner_h + 30.f;
         native_box_place((1920 - w) / 2, (1080 - h) / 2, w, h);
-        if (well_rim) U->place(well_rim, 42, 92, w - 84, inner_h + 4);
-        if (well_bg) U->place(well_bg, 44, 94, w - 88, inner_h);
-        bar_place(68, 152, sw, 14, pct);
+        if (well_rim) U->place(well_rim, 40, 96, w - 80, inner_h + 4);
+        if (well_bg) U->place(well_bg, 42, 98, w - 84, inner_h);
+        bar_place(68, 156, sw, 16, pct);
     } else {
         float w = 1520, sw = w - 56, sh = 0;
         if (sub_t) {
             U->set_active(sub_t, has_sub);
-            if (has_sub) { U->set_text(sub_t, sub); sh = text_h(sub_t, sw); if (sh < 22.f) sh = 22.f; U->place(sub_t, 28, 78, sw, sh); }
+            if (has_sub) { U->set_text(sub_t, sub); sh = text_h(sub_t, sw); if (sh < 22.f) sh = 22.f; U->place(sub_t, 28, 80, sw, sh); }
         }
-        float h = has_sub ? 78.f + sh + 16.f : 86.f;
-        if (card) U->place(card, (1920 - w) / 2, 1080 - 96 - h, w, h);
+        float h = has_sub ? 80.f + sh + 18.f : 88.f;
+        if (card) U->place(card, (1920 - w) / 2, 1080 - 112 - h, w, h);
         if (hdr_div) U->place(hdr_div, 0, 0, w, 4);
         if (foot_div) U->place(foot_div, 0, h - 4, w, 4);
-        bar_place(28, 56, sw, 14, pct);
+        bar_place(28, 56, sw, 16, pct);
     }
 }
 

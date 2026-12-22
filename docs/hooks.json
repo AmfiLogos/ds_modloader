@@ -7,8 +7,8 @@
   "mac-arm64",
   "win-x64"
  ],
- "mp_pin": "9fd40a82c827a80e8c8f0bcd2922df51dd7cfbd0",
- "cm_pin": "d1db9ab8895369eefaebdfb640de2485b3cd5892",
+ "mp_pin": "a55d9d7d0c5088b69e5f5c6b741eaa30d0b458a4",
+ "cm_pin": "6ee40cf4565ba68e3c3d361f62a5fc2d6e15e1f4",
  "fields": {
   "owner": "loader or the mod id",
   "kind": "detour (the first instructions jump to our code; the original stays callable) or patch (instruction bytes changed in place)",
@@ -4883,6 +4883,57 @@
   {
    "owner": "custom-modes",
    "kind": "detour",
+   "method": "Refactor.Tick.DataApplier$$Inject",
+   "platforms": {
+    "mac-arm64": {
+     "rva": "0xb2d9a4"
+    },
+    "win-x64": {
+     "rva": "0x85b0f0"
+    }
+   },
+   "active": "always (module loaded; passive service capture, Debug Spawner activates only inside Units Laboratory test worlds)",
+   "label": "custom-modes DataApplier.Inject",
+   "source": "ds_custommodes:fights/tf_debug.c",
+   "key": "custom-modes|tf_debug.c|h_da_inject|"
+  },
+  {
+   "owner": "custom-modes",
+   "kind": "detour",
+   "method": "Refactor.Main.Processor.ItemControlProcessor$$.ctor",
+   "platforms": {
+    "mac-arm64": {
+     "rva": "0xe44c34"
+    },
+    "win-x64": {
+     "rva": "0xb539a0"
+    }
+   },
+   "active": "always (module loaded; passive service capture, Debug Spawner activates only inside Units Laboratory test worlds)",
+   "label": "custom-modes ItemControlProcessor..ctor",
+   "source": "ds_custommodes:fights/tf_debug.c",
+   "key": "custom-modes|tf_debug.c|h_item_ctrl_ctor|"
+  },
+  {
+   "owner": "custom-modes",
+   "kind": "detour",
+   "method": "Refactor.Main.Processor.SelectProcessor$$Select",
+   "platforms": {
+    "mac-arm64": {
+     "rva": "0xe56d94"
+    },
+    "win-x64": {
+     "rva": "0xb721d0"
+    }
+   },
+   "active": "always (module loaded; passive service capture, Debug Spawner activates only inside Units Laboratory test worlds)",
+   "label": "custom-modes SelectProcessor.Select",
+   "source": "ds_custommodes:fights/tf_debug.c",
+   "key": "custom-modes|tf_debug.c|h_select_proc|"
+  },
+  {
+   "owner": "custom-modes",
+   "kind": "detour",
    "method": "Refactor.FX.AffecterFX_SelfRepair$$OnFXCall",
    "platforms": {
     "mac-arm64": {
@@ -8014,57 +8065,6 @@
    "label": "true-ironman TaskApplier.CalculateSideEffect",
    "source": "ds_modloader:loader/modules/true-ironman/true_ironman.c",
    "key": "true-ironman|true_ironman.c|h_task_side_effect|"
-  },
-  {
-   "owner": "debug-spawner",
-   "kind": "detour",
-   "method": "Refactor.Tick.DataApplier$$Inject",
-   "platforms": {
-    "mac-arm64": {
-     "rva": "0xb2d9a4"
-    },
-    "win-x64": {
-     "rva": "0x85b0f0"
-    }
-   },
-   "active": "always (mod enabled)",
-   "label": "debug-spawner DataApplier.Inject",
-   "source": "ds_modloader:loader/modules/debug-spawner/debug_spawner.c",
-   "key": "debug-spawner|debug_spawner.c|h_da_inject|"
-  },
-  {
-   "owner": "debug-spawner",
-   "kind": "detour",
-   "method": "Refactor.Main.Processor.ItemControlProcessor$$.ctor",
-   "platforms": {
-    "mac-arm64": {
-     "rva": "0xe44c34"
-    },
-    "win-x64": {
-     "rva": "0xb539a0"
-    }
-   },
-   "active": "always (mod enabled)",
-   "label": "debug-spawner ItemControlProcessor..ctor",
-   "source": "ds_modloader:loader/modules/debug-spawner/debug_spawner.c",
-   "key": "debug-spawner|debug_spawner.c|h_item_ctrl_ctor|"
-  },
-  {
-   "owner": "debug-spawner",
-   "kind": "detour",
-   "method": "Refactor.Main.Processor.SelectProcessor$$Select",
-   "platforms": {
-    "mac-arm64": {
-     "rva": "0xe56d94"
-    },
-    "win-x64": {
-     "rva": "0xb721d0"
-    }
-   },
-   "active": "always (mod enabled)",
-   "label": "debug-spawner SelectProcessor.Select",
-   "source": "ds_modloader:loader/modules/debug-spawner/debug_spawner.c",
-   "key": "debug-spawner|debug_spawner.c|h_select_proc|"
   }
  ],
  "notes": [

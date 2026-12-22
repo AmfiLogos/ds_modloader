@@ -181,13 +181,6 @@ put $TI/true-ironman.dylib
 cp modules/true-ironman/mod.json $TI/
 echo "built $TI"
 
-# debug-spawner (Debug Spawner): one source, every hook by il2cpp name (no per-build table)
-DS=build/mods/debug-spawner; mkdir -p $DS
-nice -n 19 clang -arch arm64 $CF -Isdk -dynamiclib -install_name @rpath/debug-spawner.dylib -o $DS/debug-spawner.dylib.tmp modules/debug-spawner/debug_spawner.c
-put $DS/debug-spawner.dylib
-cp modules/debug-spawner/mod.json $DS/
-echo "built $DS"
-
 # hell-difficulty: code half + table half (hell_data.c rebuilds the Hell table bundle from the player's stock one and the
 # delta rva/<build>_mac_tables.dsdelta; without the delta the module turns Hell off). The delta is made from the stock
 # Mac table bundle (game file, read only; HELL_STOCK_MAC / HELL_STOCK_MAC_<build> / HELL_STOCK_DIR) by
