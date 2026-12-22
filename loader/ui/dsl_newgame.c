@@ -341,29 +341,45 @@ static void tog_tip(int k, DSLObj w) {
 #define MP_BTN_W 110.f
 #define MP_BTN_H 34.f
 #define MP_LINES 7
-static uintptr_t h_pn, h_pn_tt, h_mp, h_mp_bg, h_mp_band, h_mp_hl, h_mp_bt, h_mp_bb, h_mp_bl, h_mp_br;
+static uintptr_t h_pn, h_pn_hdr, h_pn_div, h_pn_well, h_pn_tt;
+static uintptr_t h_mp, h_mp_hdr, h_mp_div, h_mp_well;
 static uintptr_t h_mp_tt, h_mp_body, h_mp_feat, h_mp_last, h_mp_rbtn, h_mp_btn, h_found;
 static unsigned pn_gen, mp_gen; static float pn_need, pn_ht, mp_need, mp_btn_w = MP_BTN_W, mp_rbtn_w = 136.f, mp_bh, mp_fh, mp_lh, mp_ht, col_w, col_last[7];
 static char mp_all[2048], mp_text[2200], mp_feat_all[600]; static int mp_n, mp_k, mp_stale = 1, mp_lines = 0;   /* 0 = auto fit all lines that fit on screen; >0 = test override */
 static int mp_last_diff;
 static float mp_fill_w; static int mp_fill_lines;
 float dsl_newgame_pn_rect[4], dsl_newgame_mp_rect[4], dsl_newgame_frame_rect[4], dsl_newgame_col_scale;   /* test: the last placing */
+static DSLObj ng_flat(DSLObj parent, float x, float y, float w, float h, uint32_t rgba) {
+    DSLObj p = U->panel(parent, x, y, w, h, rgba);
+    if (p) dsl_ui_flat(p, rgba);
+    return p;
+}
+static DSLObj ng_nspr(DSLObj parent, float x, float y, float w, float h, int kind, uint32_t tint, uint32_t fallback_c) {
+    DSLObj p = U->panel(parent, x, y, w, h, 0);
+    if (p && !dsl_ui_native_sprite(p, kind, tint)) dsl_ui_flat(p, fallback_c);
+    return p;
+}
 static void pn_drop(void) {
     DSLObj p = held(&h_pn); if (p) U->destroy(p);
-    hold(&h_pn, NULL); hold(&h_pn_tt, NULL); for (int k = 0; k < MAXD; k++) hold(&D[k].h_tog, NULL);
+    hold(&h_pn, NULL); hold(&h_pn_hdr, NULL); hold(&h_pn_div, NULL); hold(&h_pn_well, NULL); hold(&h_pn_tt, NULL);
+    for (int k = 0; k < MAXD; k++) hold(&D[k].h_tog, NULL);
 }
-/* the Custom difficulty panel: its title and one switch per difficulty mod; pn_need = the width its texts need on one line */
+/* the Custom difficulty panel: native Box 138x200 frame + dark header + native divider + inset well */
 static DSLObj pn_build(Obj set) {
     DSLObj pn = held(&h_pn);
     if (pn && pn_gen != dsi_generation()) { pn_drop(); pn = NULL; }   /* a language change: built again */
     if (pn) return pn;
     diff_scan(); if (!nd) return NULL;
-    pn = U->panel(tr_of(set), 0, 0, PN_W, 100, 0);                     /* the game's dark Box panel */
+    pn = ng_nspr(tr_of(set), 0, 0, PN_W, 100, DSL_NSPR_BOX, 0xFFFFFFFFu, 0x222025FFu);
     if (!pn) return NULL;
     hold(&h_pn, pn); pn_gen = dsi_generation(); col_w = 0;
-    DSLObj tt = U->text(pn, PN_PAD, 10, PN_W - 2 * PN_PAD, 30, TR("Custom difficulty"), 20, DSL_TXT_LEFT | DSL_TXT_TITLE, 0xD9BE8FFF);
+    DSLObj hdr = ng_flat(pn, 6, 6, PN_W - 12, 34, 0x222025FFu);
+    DSLObj div = ng_nspr(pn, 6, 40, PN_W - 12, 4, DSL_NSPR_DIV, 0xFFFFFFFFu, 0x8C6245FFu);
+    DSLObj well = ng_flat(pn, 6, 44, PN_W - 12, 50, 0x312D36FFu);
+    hold(&h_pn_hdr, hdr); hold(&h_pn_div, div); hold(&h_pn_well, well);
+    DSLObj tt = U->text(pn, PN_PAD, 8, PN_W - 2 * PN_PAD, 30, TR("Custom difficulty"), 20, DSL_TXT_LEFT | DSL_TXT_TITLE, 0xD9BE8FFF);
     hold(&h_pn_tt, tt);
-    float need = (tt ? dsl_ui_text_line_w(tt) : 0) + 2 * PN_PAD, y = 48;
+    float need = (tt ? dsl_ui_text_line_w(tt) : 0) + 2 * PN_PAD, y = 52;
     for (int k = 0; k < nd; k++) {
         const DSLModInfo *m = mod_of(D[k].id); if (!m) continue;
         DSLObj w = U->toggle(pn, PN_PAD, y, PN_W - 2 * PN_PAD, m->name, running(D[k].id) && show_get(D[k].id), tog_click, (void *)(intptr_t)k);
@@ -378,8 +394,12 @@ static DSLObj pn_build(Obj set) {
     return pn;
 }
 static void pn_layout(float w) {
-    DSLObj tt = held(&h_pn_tt); if (tt) U->place(tt, PN_PAD, 10, w - 2 * PN_PAD, 30);
-    for (int k = 0, y = 48; k < nd; k++) { DSLObj t = held(&D[k].h_tog); if (t) { U->place(t, PN_PAD, (float)y, w - 2 * PN_PAD, 36); y += (int)PN_ROW; } }
+    DSLObj hdr = held(&h_pn_hdr), div = held(&h_pn_div), well = held(&h_pn_well), tt = held(&h_pn_tt);
+    if (hdr) U->place(hdr, 6, 6, w - 12, 34);
+    if (div) U->place(div, 6, 40, w - 12, 4);
+    if (well) U->place(well, 6, 44, w - 12, pn_ht - 50);
+    if (tt) U->place(tt, PN_PAD, 8, w - 2 * PN_PAD, 30);
+    for (int k = 0, y = 52; k < nd; k++) { DSLObj t = held(&D[k].h_tog); if (t) { U->place(t, PN_PAD, (float)y, w - 2 * PN_PAD, 36); y += (int)PN_ROW; } }
 }
 static void mp_click(void *ud, DSLObj w) { (void)ud; (void)w; dsl_log("newgame: Mods of this world [Change]"); dsl_newworld_change(); }
 static void mp_restore_click(void *ud, DSLObj w) {
@@ -396,15 +416,9 @@ static void mp_restore_click(void *ud, DSLObj w) {
 }
 static void mp_drop(void) {
     DSLObj p = held(&h_mp); if (p) U->destroy(p);
-    hold(&h_mp, NULL); hold(&h_mp_bg, NULL); hold(&h_mp_band, NULL); hold(&h_mp_hl, NULL);
-    hold(&h_mp_bt, NULL); hold(&h_mp_bb, NULL); hold(&h_mp_bl, NULL); hold(&h_mp_br, NULL);
+    hold(&h_mp, NULL); hold(&h_mp_hdr, NULL); hold(&h_mp_div, NULL); hold(&h_mp_well, NULL);
     hold(&h_mp_tt, NULL); hold(&h_mp_body, NULL); hold(&h_mp_feat, NULL);
     hold(&h_mp_last, NULL); hold(&h_mp_rbtn, NULL); hold(&h_mp_btn, NULL);
-}
-static DSLObj ng_flat(DSLObj parent, float x, float y, float w, float h, uint32_t rgba) {
-    DSLObj p = U->panel(parent, x, y, w, h, rgba);
-    if (p) dsl_ui_flat(p, rgba);
-    return p;
 }
 static void mp_build_restore_tip(char *out, size_t cap) {
     const char *want[64]; int nw = dsl_newgame_last_mods(want, 64);
@@ -427,19 +441,14 @@ static DSLObj mp_build(Obj set) {
     DSLObj mp = held(&h_mp);
     if (mp && mp_gen != dsi_generation()) { mp_drop(); mp = NULL; }
     if (mp) return mp;
-    mp = ng_flat(tr_of(set), 0, 0, PN_W, 100, 0x00000001u);
+    mp = ng_nspr(tr_of(set), 0, 0, PN_W, 100, DSL_NSPR_BOX, 0xFFFFFFFFu, 0x222025FFu);
     if (!mp) return NULL;
     hold(&h_mp, mp); mp_gen = dsi_generation(); col_w = 0; mp_stale = 1; mp_fill_w = 0;
-    /* Explicit frame + header band keeps the copper rule cleanly under the title at every panel height */
-    DSLObj bg = ng_flat(mp, 2, 2, PN_W - 4, 96, 0x222025FFu);
-    DSLObj band = ng_flat(mp, 2, 2, PN_W - 4, 40, 0x2D2A31FFu);
-    DSLObj hl = ng_flat(mp, 2, 42, PN_W - 4, 2, 0xB6835AFFu);
-    DSLObj bdr_t = ng_flat(mp, 0, 0, PN_W, 2, 0xB6835AFFu);
-    DSLObj bdr_b = ng_flat(mp, 0, 98, PN_W, 2, 0xB6835AFFu);
-    DSLObj bdr_l = ng_flat(mp, 0, 0, 2, 100, 0xB6835AFFu);
-    DSLObj bdr_r = ng_flat(mp, PN_W - 2, 0, 2, 100, 0xB6835AFFu);
-    hold(&h_mp_bg, bg); hold(&h_mp_band, band); hold(&h_mp_hl, hl);
-    hold(&h_mp_bt, bdr_t); hold(&h_mp_bb, bdr_b); hold(&h_mp_bl, bdr_l); hold(&h_mp_br, bdr_r);
+    /* Native Box 138x200 frame + dark #222025 header + native copper Devider + lighter #312D36 body well */
+    DSLObj hdr = ng_flat(mp, 6, 6, PN_W - 12, 34, 0x222025FFu);
+    DSLObj div = ng_nspr(mp, 6, 40, PN_W - 12, 4, DSL_NSPR_DIV, 0xFFFFFFFFu, 0x8C6245FFu);
+    DSLObj well = ng_flat(mp, 6, 44, PN_W - 12, 50, 0x312D36FFu);
+    hold(&h_mp_hdr, hdr); hold(&h_mp_div, div); hold(&h_mp_well, well);
     DSLObj tt = U->text(mp, PN_PAD, 8, PN_W - 2 * PN_PAD, 30, TR("Mods of this world"), 20, DSL_TXT_LEFT | DSL_TXT_TITLE, 0xD9BE8FFF);
     DSLObj body = U->text(mp, PN_PAD, MP_BODY_Y, PN_W - 2 * PN_PAD, 24, "", 16, DSL_TXT_LEFT | DSL_TXT_WRAP, 0xD9C7B0FF);
     DSLObj feat = U->text(mp, PN_PAD, MP_BODY_Y + 26, PN_W - 2 * PN_PAD, 20, "", 13, DSL_TXT_LEFT | DSL_TXT_WRAP, 0xA69085FF);
@@ -532,15 +541,10 @@ static void mp_layout(float w) {
         y += MP_BTN_H;
     }
     mp_ht = y + PN_PAD;
-    DSLObj bg = held(&h_mp_bg), band = held(&h_mp_band), hl = held(&h_mp_hl);
-    DSLObj bt = held(&h_mp_bt), bb = held(&h_mp_bb), bl = held(&h_mp_bl), br = held(&h_mp_br);
-    if (bg) U->place(bg, 2, 2, w - 4, mp_ht - 4);
-    if (band) U->place(band, 2, 2, w - 4, 40);
-    if (hl) U->place(hl, 2, 42, w - 4, 2);
-    if (bt) U->place(bt, 0, 0, w, 2);
-    if (bb) U->place(bb, 0, mp_ht - 2, w, 2);
-    if (bl) U->place(bl, 0, 0, 2, mp_ht);
-    if (br) U->place(br, w - 2, 0, 2, mp_ht);
+    DSLObj hdr = held(&h_mp_hdr), div = held(&h_mp_div), well = held(&h_mp_well);
+    if (hdr) U->place(hdr, 6, 6, w - 12, 34);
+    if (div) U->place(div, 6, 40, w - 12, 4);
+    if (well) U->place(well, 6, 44, w - 12, mp_ht - 50);
 }
 /* both panels from the screen: x right of the window, top level with the list's top, under the title corner when they would
    meet it, inside the screen (moved up, then smaller when too tall) */

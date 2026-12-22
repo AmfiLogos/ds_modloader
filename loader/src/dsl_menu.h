@@ -32,6 +32,15 @@ void dsl_ui_tip_below(DSLObj target);              /* its hover card right below
 DSLObj dsl_ui_menu_divider(DSLObj parent, float x, float y, float w, float *h);   /* the title menu's ornament line, w wide; *h its height */
 int dsl_ui_move_screen(DSLObj o, float dx, float dy);  /* any RectTransform moved by (dx, dy) screen pixels */
 void dsl_ui_flat(DSLObj o, uint32_t rgba);         /* a kit panel as a flat colour */
+/* native game UI sprites (src/dsl_ui.c): sliced at 2 canvas units per pixel (matches game pixel scale) */
+enum {
+    DSL_NSPR_BOX = 1,      /* Tooltip_ETC Box 138x200 (notched copper rim, dark inner groove, uniform fill) */
+    DSL_NSPR_DIV = 2,      /* Devider 136x3 (copper divider) */
+    DSL_NSPR_DIVLO = 3,    /* Devider_LowLevel 136x2 (tapered hairline divider) */
+    DSL_NSPR_HBAR = 4,     /* HorizontalNumbericBar_base 221x5 (Options slider track) */
+    DSL_NSPR_HFILL = 5,    /* HorizontalNumbericBar_Color_Normal 3x3 (Options slider fill) */
+};
+int dsl_ui_native_sprite(DSLObj o, int kind, uint32_t rgba);   /* 1 = applied native sprite, 0 = fallback flat rgba */
 DSLObj dsl_ui_child(DSLObj parent, const char *path);   /* Transform.Find */
 void dsl_ui_set_scale(DSLObj o, float s);
 float dsl_ui_width(DSLObj o);                       /* RectTransform.rect.width, local units */
