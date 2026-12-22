@@ -9,8 +9,8 @@ loader	detour	Refactor.UI.UI_Base$$Activate	0x10bb414	0xdc4ec0	always	loader eve
 loader	detour	Refactor.UI.UI_Base$$Deactivate	0x10bb420	0xdc4ee0	always	loader events UI_Base.Deactivate	ds_modloader:loader/src/dsl_events.c
 loader	detour	Refactor.UI.UI_Base$$InitOnCreateUI	0x10bb394	0xdc4f00	always	loader events UI_Base.InitOnCreateUI	ds_modloader:loader/src/dsl_events.c
 loader	detour	UnityEngine.AssetBundle$$LoadFromFileAsync	0x53663a8	0x3b1a700	fast boot on (platform default; DSL_FB_CRC / DSL_FASTBOOT)	loader fastboot AssetBundle.LoadFromFileAsync	ds_modloader:loader/src/dsl_fastboot.c
-loader	detour	export il2cpp_init	0x72f3c4	0x4bfb30	always (the loader's start: dsl_plugin_init runs after il2cpp_init)	loader il2cpp_init	ds_modloader:loader/src/dsl_main.c
-loader	detour	export il2cpp_init_utf16	0x72f3f8	0x4bfb60	always (the loader's start)	loader il2cpp_init_utf16	ds_modloader:loader/src/dsl_main.c
+loader	detour	export il2cpp_init	0x72f7bc	0x4bfb30	always (the loader's start: dsl_plugin_init runs after il2cpp_init)	loader il2cpp_init	ds_modloader:loader/src/dsl_main.c
+loader	detour	export il2cpp_init_utf16	0x72f7f0	0x4bfb60	always (the loader's start)	loader il2cpp_init_utf16	ds_modloader:loader/src/dsl_main.c
 loader	detour	Refactor.UI.SaveLoadPresenter$$ClickLoadButton	0x10d1624	0xdd5440	always	loader rows SaveLoadPresenter.ClickLoadButton	ds_modloader:loader/src/dsl_rows.c
 loader	detour	Refactor.UI.SaveLoadPresenter$$ClickRemoveButton	0x10d1e80	0xdd5980	always	loader rows SaveLoadPresenter.ClickRemoveButton	ds_modloader:loader/src/dsl_rows.c
 loader	detour	Refactor.UI.SaveLoadPresenter$$OpenLoad	0x10cfe10	0xdd67e0	always	loader rows SaveLoadPresenter.OpenLoad	ds_modloader:loader/src/dsl_rows.c
@@ -416,8 +416,15 @@ true-ironman	detour	Refactor.CampaignSaveHelper$$CleanupAutoSaves	0x1110dc4	0xdf
 true-ironman	detour	Refactor.CampaignSaveHelper$$ResolveNextAutoSaveIndex	0x1110424	0xdfc800	always (mod enabled)	true-ironman CampaignSaveHelper.ResolveNextAutoSaveIndex	ds_modloader:loader/modules/true-ironman/true_ironman.c
 true-ironman	detour	Refactor.CampaignSaveLoader$$TryLoad	0x853e90	0x5b0300	always (mod enabled)	true-ironman CampaignSaveLoader.TryLoad	ds_modloader:loader/modules/true-ironman/true_ironman.c
 true-ironman	detour	Refactor.Tick.DataApply.CombatStateApplier$$Apply	0xb4d4f0	0x86aa10	always (mod enabled)	true-ironman CombatStateApplier.Apply	ds_modloader:loader/modules/true-ironman/true_ironman.c
+true-ironman	detour	Refactor.UI.CreateCampaignPresenter$$OnActivateView	0xf748c4	0xc5c940	always (mod enabled)	true-ironman CreateCampaignPresenter.OnActivateView	ds_modloader:loader/modules/true-ironman/true_ironman.c
+true-ironman	detour	Refactor.Main.Event.CreateCampaignRequested$$.ctor	0xe647cc	0xb63890	always (mod enabled)	true-ironman CreateCampaignRequested..ctor	ds_modloader:loader/modules/true-ironman/true_ironman.c
+true-ironman	detour	Refactor.UI.CreateCampaignView$$ShowEstablishModePanel	0xf76ec4	0xc60da0	always (mod enabled)	true-ironman CreateCampaignView.ShowEstablishModePanel	ds_modloader:loader/modules/true-ironman/true_ironman.c
+true-ironman	detour	Refactor.UI.CreateCampaignView$$ShowGameSettingPanel	0xf79728	0xc60f40	always (mod enabled)	true-ironman CreateCampaignView.ShowGameSettingPanel	ds_modloader:loader/modules/true-ironman/true_ironman.c
+true-ironman	detour	Refactor.UI.CreateCampaignView$$ShowSelectScenarioPanel	0xf75980	0xc610d0	always (mod enabled)	true-ironman CreateCampaignView.ShowSelectScenarioPanel	ds_modloader:loader/modules/true-ironman/true_ironman.c
 true-ironman	detour	Refactor.Runtime.DungeonBehaviorSimulator$$OnEnterDungeon	0xc92dfc	0x9a1730	always (mod enabled)	true-ironman DungeonBehaviorSimulator.OnEnterDungeon	ds_modloader:loader/modules/true-ironman/true_ironman.c
 true-ironman	detour	Refactor.Main.InputModule.InputEventFactory$$ConvertUIEventToEventData	0xe34640	0xb24f80	always (mod enabled)	true-ironman InputEventFactory.ConvertUIEventToEventData	ds_modloader:loader/modules/true-ironman/true_ironman.c
+true-ironman	detour	Refactor.Tick.PassiveActionContainer$$Register	0xaf957c	0x842ea0	always (mod enabled)	true-ironman PassiveActionContainer.Register	ds_modloader:loader/modules/true-ironman/true_ironman.c
+true-ironman	detour	Refactor.Tick.PassiveActionContainer$$Unregister	0xaf999c	0x843770	always (mod enabled)	true-ironman PassiveActionContainer.Unregister	ds_modloader:loader/modules/true-ironman/true_ironman.c
 true-ironman	detour	Refactor.UI.SystemMenuPresenter$$OnActivateView	0x108ab78	0xd81950	always (mod enabled)	true-ironman SystemMenuPresenter.OnActivateView	ds_modloader:loader/modules/true-ironman/true_ironman.c
 true-ironman	detour	Refactor.Tick.DataApply.TaskApplier$$CalculateSideEffect	0xb5fa00	0x8a3b20	always (mod enabled)	true-ironman TaskApplier.CalculateSideEffect	ds_modloader:loader/modules/true-ironman/true_ironman.c
 debug-spawner	detour	Refactor.Tick.DataApplier$$Inject	0xb2d9a4	0x85b0f0	always (mod enabled)	debug-spawner DataApplier.Inject	ds_modloader:loader/modules/debug-spawner/debug_spawner.c

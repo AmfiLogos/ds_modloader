@@ -1,7 +1,7 @@
 {
  "id": "multiplayer",
  "name": "Multiplayer",
- "version": "0.1.36",
+ "version": "0.1.37",
  "category": "feature",
  "author": "AmfiLogos",
  "kind": "code",
@@ -10,7 +10,8 @@
  "game_builds": [
   "25846389",
   "27316807",
-  "27498443"
+  "27498443",
+  "27594528"
  ],
  "platforms": {
   "mac-arm64": {

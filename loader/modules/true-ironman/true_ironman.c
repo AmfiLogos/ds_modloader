@@ -1,9 +1,17 @@
-// True Ironman (mod id true-ironman):
-// Mid-dungeon save & resume + anti-save-scum triggers + optional strict single-slot Ironman mode,
-// with full atomic sidecar persistence for latent mid-dungeon reload bugs (#81 & #96) across game
-// builds 25846389, 27316807, and 27498443 (Mac arm64 + Win x64):
+// True Ironman (mod id true-ironman, v0.2.0):
+// Per-world True Ironman game mode toggle in New Campaign (with Load list badge), mid-dungeon save &
+// resume + anti-save-scum triggers + optional strict single-slot Ironman mode, and full dungeon-reload
+// bugfixes (#20, #34, #35, #46, #59, #81, #96) across game builds 25846389, 27316807, 27498443, and
+// 27594528 (Mac arm64 + Win x64):
 //
-// 1. Mid-dungeon save enabling & anti-save-scum triggers:
+// 1. Per-world True Ironman toggle & Load screen badge:
+//    - CreateCampaignPresenter.OnActivateView + CreateCampaignView.{ShowGameSettingPanel,ShowSelectScenarioPanel,
+//      ShowEstablishModePanel} + CreateCampaignRequested..ctor/10: native dsl_ui True Ironman Game Mode card
+//      on the Campaign Settings step, persisted per campaign GUID in <ModData>/true-ironman/worlds.json
+//      (legacy worlds without an entry default to active; Units Lab test worlds are automatically skipped).
+//    - DSLLoadRow badge ("True Ironman") on enabled campaigns in the stock Load screen.
+//
+// 2. Mid-dungeon save enabling & anti-save-scum triggers (gated on per-world True Ironman active):
 //    - InputEventFactory.ConvertUIEventToEventData: sets QuitToTitleSceneRequested.autoSaveBeforeQuit
 //      to true even when _currentMap == MapType.Dungeon (1).
 //    - CampaignLoadingEventHandler..ctor / CampaignSaveHelper.{ResolveNextAutoSaveIndex,CleanupAutoSaves}:
@@ -14,13 +22,16 @@
 //      (player death -> urgent save), DungeonBehaviorSimulator.OnEnterDungeon (fresh floor entry -> save),
 //      and DSL_EV_FRAME periodic dungeon timer (live-reloaded via dsl_on_setting_change).
 //
-// 2. Sidecar JSON persistence fixing #81 (DungeonBehaviorSimulator + DungeonCoreHandler + TaskSourceContainer/SharedTaskData.IsStarted)
-//    and #96 (AFFECTER_BeeHive.Passive_BeeHive + AFFECTER_MandrakeAwake.Passive_MandrakeAwake):
-//    - Written atomically into <ModData>/true-ironman/save_<sanitized_save_name>.json on CampaignSaveLoader.Save.
-//    - Loaded on CampaignSaveLoader.TryLoad and hydrated right after DungeonBehaviorSimulator.OnEnterDungeon,
-//      TaskApplier.CalculateSideEffect, Passive_BeeHive.OnEnable, and Passive_MandrakeAwake.OnEnable.
+// 3. Full dungeon-reload bugfix suite (gated on per-world True Ironman active):
+//    - #81 (DungeonBehaviorSimulator + DungeonCoreHandler + TaskSourceContainer/SharedTaskData.IsStarted)
+//      and #96 (AFFECTER_BeeHive.Passive_BeeHive + AFFECTER_MandrakeAwake.Passive_MandrakeAwake) via atomic
+//      sidecar JSON in <ModData>/true-ironman/save_<sanitized_save_name>.json.
+//    - #34 (AFFECTER_LiquidMonster slime regen lost on reload), #59 (AFFECTER_SpinyCarapace / CrystalCarapace
+//      999s reflect lost on reload & 999s timer expiry), #20 (SKILL_Withstand _isActive desync + OnDispose leak),
+//      #46 (SKILL_LastCinder missing OnInit check + OnDispose leak), and #35 (SKILL_GiantTree ~10.7% HP loss on
+//      reload) via PassiveActionContainer.{Register/3,Unregister/3}.
 //
-// 100% by-name IL2CPP lookups, ICF=1 on Windows, clean 4-insn arm64 prologues across all 3 builds,
+// 100% by-name IL2CPP lookups, ICF=1 on Windows, clean 4-insn arm64 prologues across all 4 builds,
 // T1h always-chain-orig, T2 uint8_t bools, T11 deterministic (zero UnityEngine.Random calls), zero FindObjectOfType.
 #define DSL_PLUGIN_API 7
 #include "dsl_sdk.h"
@@ -57,6 +68,15 @@ enum {
     FACTION_PLAYER    = 1,
     COMBAT_IN_COMBAT  = 2,
     DSTATE_CORE_ACT   = 4
+};
+
+enum {
+    STAT_MAX_HP_HEAD  = 7,
+    STAT_MAX_HP_BODY  = 8,
+    STAT_HP_TOTAL     = 9,
+    STAT_HP_HEAD      = 13,
+    STAT_HP_BODY      = 14,
+    STAT_MAX_HP_TOT   = 22
 };
 
 enum {
@@ -107,6 +127,14 @@ static struct {
     void *campaign_data;
     void *save_helper;
     void *save_loader;
+    void *save_data;
+    void *save_header;
+    void *cc_presenter;
+    void *cc_view;
+    void *cc_req;
+    void *pac;
+    void *withstand_skill;
+    void *withstand_passive;
     void *dbs;
     void *core_handler;
     void *pending_group;
@@ -133,6 +161,9 @@ static struct {
     void *comp_list;
     void *affecter_comp;
     void *combat_info_comp;
+    void *status_comp;
+    void *status_reader;
+    void *istatus_iface;
     void *system_menu_view;
     void *sysmenu_presenter;
     void *inmap_iface;
@@ -148,6 +179,8 @@ static struct {
     int32_t cdc_cur_map, cdc_task_container;
     int32_t sh_loader;
     int32_t sl_guid, sl_savename, sl_campaign_data;
+    int32_t csd_header, csh_guid;
+    int32_t pac_actions, pa_values, ws_is_active;
     int32_t dbs_raw, dbs_inmap, dbs_respawns, dbs_state, dbs_handlers;
     int32_t dbs_seed, dbs_patrol_term, dbs_floor_min, dbs_core_act, dbs_safe_floor;
     int32_t raw_region, raw_floor, raw_seed;
@@ -183,7 +216,16 @@ static struct {
     void *unit_faction_mi, *unit_faction_fn;
     void *unit_is_dead_mi, *unit_is_dead_fn;
     void *aff_has_mi, *aff_has_fn;
+    void *aff_add_mi, *aff_add_fn;
+    void *aff_sub_mi, *aff_sub_fn;
+    void *aff_add_dur_mi, *aff_add_dur_fn;
+    void *aff_get_dur_mi, *aff_get_dur_fn;
     void *clist_get_all_mi, *clist_get_all_fn;
+    void *clist_try_reader_mi, *clist_try_reader_fn;
+    void *sr_get_val_mi, *sr_get_val_fn;
+    void *st_get_mi, *st_get_fn;
+    void *ist_get_val_mi, *ist_set_val_mi;
+    void *pac_reg_mi;
     void *smv_set_save_mi, *smv_set_save_fn;
     void *smv_set_load_mi, *smv_set_load_fn;
     void *itask_get_or_def_mi;
@@ -207,6 +249,10 @@ typedef void (*fn_passive_enable_t)(Obj self, Obj tick_event, Obj inmap, void *m
 typedef void (*fn_apply2_t)(Obj self, Obj data, Obj derive, void *mi);
 typedef void (*fn_apply1_t)(Obj self, Obj data, void *mi);
 typedef void (*fn_void0_t)(Obj self, void *mi);
+typedef void (*fn_cc_req_ctor_t)(Obj self, Obj name, int32_t scen, int32_t cdiff, int32_t mdiff,
+                                 Obj seed, uint8_t iron, uint8_t magic, uint8_t tut,
+                                 Obj estab, uint8_t lock_cons, void *mi);
+typedef void (*fn_pac_reg_t)(Obj self, Obj entity, Obj key_str, uint8_t flag, void *mi);
 
 static fn_ui_event_t orig_ui_event;
 static fn_cleh_ctor_t orig_cleh_ctor;
@@ -222,6 +268,13 @@ static fn_passive_enable_t orig_mandrake_enable;
 static fn_apply2_t orig_combat_state_apply;
 static fn_apply1_t orig_dead_apply;
 static fn_void0_t orig_sysmenu_activate;
+static fn_void0_t orig_cc_activate;
+static fn_void0_t orig_cc_show_setting;
+static fn_void0_t orig_cc_show_scenario;
+static fn_void0_t orig_cc_show_establish;
+static fn_cc_req_ctor_t orig_cc_req_ctor;
+static fn_pac_reg_t orig_pac_register;
+static fn_pac_reg_t orig_pac_unregister;
 
 /* ---- Direct call types ---- */
 typedef void (*fn_req_autosave_t)(Obj self, uint8_t force, void *mi);
@@ -243,10 +296,48 @@ static uintptr_t g_cleh_h          = 0;
 static uintptr_t g_save_helper_h   = 0;
 static uintptr_t g_save_loader_h   = 0;
 static uintptr_t g_dbs_h           = 0;
+static uintptr_t g_pac_h           = 0;
 
 #define MAX_LIVE_HAZARDS 64
 static uintptr_t g_live_beehives[MAX_LIVE_HAZARDS];
 static uintptr_t g_live_mandrakes[MAX_LIVE_HAZARDS];
+
+/* ---- Per-world True Ironman persistence (worlds.json) + New Campaign toggle UI ---- */
+#define MAX_WORLD_RECS 256
+typedef struct {
+    char guid[40];
+    int enabled;
+} WorldRec;
+
+static WorldRec g_worlds[MAX_WORLD_RECS];
+static int g_worlds_n = 0;
+static int g_worlds_loaded = 0;
+static int g_world_ti_active = 1;
+static int g_create_ti_on = 1;
+static int g_create_view_visited = 0;
+static int g_pending_new_world_ti = -1;
+static DSLObj g_create_panel = NULL;
+static DSLObj g_create_toggle = NULL;
+static DSLObj g_create_desc = NULL;
+
+/* ---- #35 GiantTree reload ratio restore & #59 Carapace reflect timer keeper ---- */
+#define MAX_GT_PENDING 32
+typedef struct {
+    uintptr_t ent_h;
+    float pre_mh, pre_mb, pre_hh, pre_hb;
+    int frames;
+} GtPending;
+static GtPending g_gt_pending[MAX_GT_PENDING];
+static int g_gt_pending_n = 0;
+
+#define MAX_CARAPACE 64
+typedef struct {
+    uintptr_t ent_h;
+    int is_crystal;
+} CarapaceRec;
+static CarapaceRec g_carapaces[MAX_CARAPACE];
+static int g_carapaces_n = 0;
+static uint64_t g_last_carapace_ms = 0;
 
 /* ---- Save request & timer state ---- */
 static int g_save_want = SAVE_NONE;
@@ -373,6 +464,40 @@ static inline int guid_nonzero(Guid16 g) {
 static void guid_to_hex(Guid16 g, char out[33]) {
     snprintf(out, 33, "%016llx%016llx",
              (unsigned long long)g.lo, (unsigned long long)g.hi);
+}
+
+/* Matches loader's dsl_world.c guid_text() format (lowercase hyphenated UUID) */
+static void guid_bytes_to_uuid(const uint8_t *b, char out[40]) {
+    uint32_t d1 = 0;
+    uint16_t d2 = 0, d3 = 0;
+    memcpy(&d1, b, 4);
+    memcpy(&d2, b + 4, 2);
+    memcpy(&d3, b + 6, 2);
+    snprintf(out, 40, "%08x-%04x-%04x-%02x%02x-%02x%02x%02x%02x%02x%02x",
+             d1, d2, d3, b[8], b[9], b[10], b[11], b[12], b[13], b[14], b[15]);
+}
+
+static void guid16_to_uuid(Guid16 g, char out[40]) {
+    uint8_t b[16];
+    memcpy(b, &g, 16);
+    guid_bytes_to_uuid(b, out);
+}
+
+static void normalize_uuid_lower(const char *src, char out[40]) {
+    size_t i = 0;
+    if (src) {
+        for (; src[i] && i < 39; i++) out[i] = (char)tolower((unsigned char)src[i]);
+    }
+    out[i] = 0;
+}
+
+static int is_units_lab_guid(const char *guid) {
+    if (!guid || strlen(guid) < 15) return 0;
+    static const char pfx[] = "7e57f167-";
+    for (int i = 0; i < 9; i++) {
+        if (tolower((unsigned char)guid[i]) != pfx[i]) return 0;
+    }
+    return guid[14] == '0';
 }
 
 static int hex_to_guid(const char *hex, Guid16 *out) {
@@ -595,9 +720,9 @@ static const DictLay *get_dict_lay(Obj dict) {
     return &g_dict_lay[s];
 }
 
-/* Look up a specific component class on any IEntity via EntityComponent._instance._components */
-static Obj find_entity_component(Obj ent, void *target_comp_cls) {
-    if (!ent || !target_comp_cls || !O.ec_instance_fld) return NULL;
+/* Look up ComponentList on any IEntity via EntityComponent._instance._components */
+static Obj find_component_list(Obj ent) {
+    if (!ent || !O.ec_instance_fld) return NULL;
     Obj ec = NULL;
     I.field_static_get_value(O.ec_instance_fld, &ec);
     if (!ec) return NULL;
@@ -609,7 +734,15 @@ static Obj find_entity_component(Obj ent, void *target_comp_cls) {
     if (!try_fn) return NULL;
     typedef uint8_t (*fn_try_get_t)(Obj d, Obj key, Obj *out_val, void *mi);
     Obj clist = NULL;
-    if (!((fn_try_get_t)try_fn)(dict, ent, &clist, try_mi) || !clist) return NULL;
+    if (!((fn_try_get_t)try_fn)(dict, ent, &clist, try_mi)) return NULL;
+    return clist;
+}
+
+/* Look up a specific component class on any IEntity via EntityComponent._instance._components */
+static Obj find_entity_component(Obj ent, void *target_comp_cls) {
+    if (!ent || !target_comp_cls) return NULL;
+    Obj clist = find_component_list(ent);
+    if (!clist) return NULL;
     Obj list = ((fn_obj0_t)M.clist_get_all_fn)(clist, M.clist_get_all_mi);
     if (!list) return NULL;
     const ListLay *ll = get_list_lay(list);
@@ -625,12 +758,110 @@ static Obj find_entity_component(Obj ent, void *target_comp_cls) {
     return NULL;
 }
 
+static Obj find_status_reader(Obj ent) {
+    if (!ent || !M.clist_try_reader_fn) return NULL;
+    Obj clist = find_component_list(ent);
+    if (!clist) return NULL;
+    typedef uint8_t (*fn_tr_t)(Obj self, int32_t comp_type, Obj *out_reader, void *mi);
+    Obj reader = NULL;
+    if (!((fn_tr_t)M.clist_try_reader_fn)(clist, 0 /* ComponentType.Status */, &reader, M.clist_try_reader_mi)) {
+        return NULL;
+    }
+    return (reader && obj_class(reader) == K.status_reader) ? reader : NULL;
+}
+
+static float status_read_val(Obj sr, Obj sc, int32_t stat_type) {
+    if (sr && M.sr_get_val_fn) {
+        typedef float (*fn_srg_t)(Obj self, int32_t st, void *mi);
+        return ((fn_srg_t)M.sr_get_val_fn)(sr, stat_type, M.sr_get_val_mi);
+    }
+    if (!sc || !M.st_get_fn) return 0.0f;
+    typedef Obj (*fn_gs_t)(Obj self, int32_t st, void *mi);
+    Obj ist = ((fn_gs_t)M.st_get_fn)(sc, stat_type, M.st_get_mi);
+    if (!ist) return 0.0f;
+    void *vmi = NULL;
+    void *fn = resolve_iface_fn(ist, M.ist_get_val_mi, &vmi);
+    typedef float (*fn_f0_t)(Obj self, void *mi);
+    return fn ? ((fn_f0_t)fn)(ist, vmi) : 0.0f;
+}
+
+static void status_set_val(Obj sc, int32_t stat_type, float val) {
+    if (!sc || !M.st_get_fn) return;
+    typedef Obj (*fn_gs_t)(Obj self, int32_t st, void *mi);
+    Obj ist = ((fn_gs_t)M.st_get_fn)(sc, stat_type, M.st_get_mi);
+    if (!ist) return;
+    void *vmi = NULL;
+    void *fn = resolve_iface_fn(ist, M.ist_set_val_mi, &vmi);
+    typedef void (*fn_sv_t)(Obj self, float v, void *mi);
+    if (fn) ((fn_sv_t)fn)(ist, val, vmi);
+}
+
 static int entity_has_affecter(Obj ent, const char *key_ascii) {
     Obj ac = find_entity_component(ent, K.affecter_comp);
     if (!ac) return 0;
     Obj ks = I.string_new(key_ascii);
     if (!ks) return 0;
     return ((fn_aff_has_t)M.aff_has_fn)(ac, ks, M.aff_has_mi) != 0;
+}
+
+static void entity_add_affecter(Obj ent, const char *key_ascii, int32_t stack, float duration) {
+    Obj ac = find_entity_component(ent, K.affecter_comp);
+    if (!ac || !M.aff_add_fn) return;
+    Obj ks = I.string_new(key_ascii);
+    if (!ks) return;
+    typedef void (*fn_add_t)(Obj self, Obj key, int32_t st, float dur, void *mi);
+    ((fn_add_t)M.aff_add_fn)(ac, ks, stack, duration, M.aff_add_mi);
+}
+
+static void entity_sub_affecter(Obj ent, const char *key_ascii, int32_t stack) {
+    Obj ac = find_entity_component(ent, K.affecter_comp);
+    if (!ac || !M.aff_sub_fn) return;
+    Obj ks = I.string_new(key_ascii);
+    if (!ks) return;
+    typedef void (*fn_sub_t)(Obj self, Obj key, int32_t st, void *mi);
+    ((fn_sub_t)M.aff_sub_fn)(ac, ks, stack, M.aff_sub_mi);
+}
+
+static Obj find_passive_action(Obj pac, Obj ent, const char *key_ascii) {
+    if (!pac || !ent || !key_ascii || O.pac_actions < 0) return NULL;
+    Guid16 eg = entity_guid(ent);
+    if (!guid_nonzero(eg)) return NULL;
+    Obj outer = AT(pac, O.pac_actions, Obj);
+    const DictLay *odl = outer ? get_dict_lay(outer) : NULL;
+    if (!odl) return NULL;
+    Obj o_entries = AT(outer, odl->o_entries, Obj);
+    int32_t o_cnt = AT(outer, odl->o_count, int32_t);
+    int32_t o_cap = arr_len(o_entries);
+    if (o_cnt > o_cap) o_cnt = o_cap;
+    Obj inner = NULL;
+    for (int32_t i = 0; i < o_cnt; i++) {
+        char *ep = (char *)o_entries + AHDR + i * odl->e_stride;
+        if (*(int32_t *)(ep + odl->e_hash) < 0) continue;
+        Guid16 k;
+        memcpy(&k, ep + odl->e_key, sizeof(Guid16));
+        if (guid_eq(k, eg)) {
+            inner = *(Obj *)(ep + odl->e_val);
+            break;
+        }
+    }
+    if (!inner) return NULL;
+    const DictLay *idl = get_dict_lay(inner);
+    if (!idl) return NULL;
+    Obj i_entries = AT(inner, idl->o_entries, Obj);
+    int32_t i_cnt = AT(inner, idl->o_count, int32_t);
+    int32_t i_cap = arr_len(i_entries);
+    if (i_cnt > i_cap) i_cnt = i_cap;
+    for (int32_t i = 0; i < i_cnt; i++) {
+        char *ep = (char *)i_entries + AHDR + i * idl->e_stride;
+        if (*(int32_t *)(ep + idl->e_hash) < 0) continue;
+        Obj ks = *(Obj *)(ep + idl->e_key);
+        char buf[80];
+        cs_str_to_utf8(ks, buf, sizeof(buf));
+        if (strcmp(buf, key_ascii) == 0) {
+            return *(Obj *)(ep + idl->e_val);
+        }
+    }
+    return NULL;
 }
 
 /* ---- Sidecar path & compact JSON writer / parser ---- */
@@ -1024,6 +1255,405 @@ static int read_sidecar_json(const char *save_name, SidecarState *out) {
     return 0;
 }
 
+/* ---- Per-world True Ironman settings (<ModData>/true-ironman/worlds.json) ---- */
+static int build_worlds_path(char *out, size_t cap) {
+    const char *dir = dsl_mod_data_dir(H, ME);
+    if (!dir || !dir[0]) return -1;
+    ensure_dir(dir);
+    int n = snprintf(out, cap, "%s/worlds.json", dir);
+    return (n > 0 && (size_t)n < cap) ? 0 : -1;
+}
+
+static void load_worlds_json(void) {
+    if (g_worlds_loaded) return;
+    g_worlds_loaded = 1;
+    g_worlds_n = 0;
+
+    char path[512];
+    if (build_worlds_path(path, sizeof(path)) != 0) return;
+    FILE *f = fopen(path, "rb");
+    if (!f) return;
+    fseek(f, 0, SEEK_END);
+    long sz = ftell(f);
+    if (sz <= 0 || sz > 256 * 1024) { fclose(f); return; }
+    fseek(f, 0, SEEK_SET);
+    char *buf = (char *)malloc((size_t)sz + 1);
+    if (!buf) { fclose(f); return; }
+    size_t rd = fread(buf, 1, (size_t)sz, f);
+    fclose(f);
+    buf[rd] = 0;
+
+    const char *p = find_jkey(buf, "worlds");
+    if (p && *p == '{') {
+        p++;
+        while (*p && *p != '}' && g_worlds_n < MAX_WORLD_RECS) {
+            p = skip_ws(p);
+            if (*p == ',') { p++; continue; }
+            if (*p != '"') break;
+            char raw_g[48];
+            p = parse_jstr(p, raw_g, sizeof(raw_g));
+            if (!p) break;
+            p = skip_ws(p);
+            if (*p != ':') break;
+            p++;
+            int32_t en = 0;
+            p = parse_jint(p, &en);
+            if (!p) break;
+            normalize_uuid_lower(raw_g, g_worlds[g_worlds_n].guid);
+            g_worlds[g_worlds_n].enabled = en ? 1 : 0;
+            if (g_worlds[g_worlds_n].guid[0]) g_worlds_n++;
+        }
+    }
+    free(buf);
+}
+
+static int save_worlds_json(void) {
+    char dst[512], tmp[528];
+    if (build_worlds_path(dst, sizeof(dst)) != 0) return -1;
+    snprintf(tmp, sizeof(tmp), "%s.tmp", dst);
+    FILE *f = fopen(tmp, "wb");
+    if (!f) return -1;
+    fprintf(f, "{\n  \"schema_version\": 1,\n  \"worlds\": {\n");
+    for (int i = 0; i < g_worlds_n; i++) {
+        fprintf(f, "    \"%s\": %d%s\n", g_worlds[i].guid, g_worlds[i].enabled ? 1 : 0,
+                (i + 1 < g_worlds_n) ? "," : "");
+    }
+    fprintf(f, "  }\n}\n");
+    fflush(f);
+#ifndef _WIN32
+    fsync(fileno(f));
+#endif
+    fclose(f);
+    return atomic_replace_file(tmp, dst);
+}
+
+/* Returns 1 = explicitly ON, 0 = explicitly OFF, -1 = no entry (legacy/unmarked world) */
+static int world_ti_lookup(const char *guid) {
+    load_worlds_json();
+    if (!guid || !guid[0]) return -1;
+    char norm[40];
+    normalize_uuid_lower(guid, norm);
+    for (int i = 0; i < g_worlds_n; i++) {
+        if (strcmp(g_worlds[i].guid, norm) == 0) return g_worlds[i].enabled;
+    }
+    return -1;
+}
+
+static int world_ti_is_active_uuid(const char *guid) {
+    if (!guid || !guid[0]) return 1;
+    if (is_units_lab_guid(guid)) return 0;
+    return world_ti_lookup(guid) != 0;
+}
+
+static int world_ti_is_active_guid16(Guid16 g) {
+    if (!guid_nonzero(g)) return g_world_ti_active;
+    char uuid[40];
+    guid16_to_uuid(g, uuid);
+    return world_ti_is_active_uuid(uuid);
+}
+
+static void world_ti_set(const char *guid, int enabled) {
+    load_worlds_json();
+    if (!guid || !guid[0] || is_units_lab_guid(guid)) return;
+    char norm[40];
+    normalize_uuid_lower(guid, norm);
+    for (int i = 0; i < g_worlds_n; i++) {
+        if (strcmp(g_worlds[i].guid, norm) == 0) {
+            g_worlds[i].enabled = enabled ? 1 : 0;
+            save_worlds_json();
+            if (DSL_HAS(H, loadlist_refresh)) H->loadlist_refresh();
+            return;
+        }
+    }
+    if (g_worlds_n < MAX_WORLD_RECS) {
+        snprintf(g_worlds[g_worlds_n].guid, sizeof(g_worlds[g_worlds_n].guid), "%s", norm);
+        g_worlds[g_worlds_n].enabled = enabled ? 1 : 0;
+        g_worlds_n++;
+        save_worlds_json();
+        if (DSL_HAS(H, loadlist_refresh)) H->loadlist_refresh();
+    }
+}
+
+static void ti_loadrow_text(void *ud, const char *guid, const char *save_name, char *out, size_t cap) {
+    (void)ud;
+    (void)save_name;
+    if (!out || cap == 0) return;
+    out[0] = 0;
+    if (guid && guid[0] && world_ti_lookup(guid) == 1) {
+        snprintf(out, cap, "True Ironman");
+    }
+}
+
+/* ---- New Campaign Mode Toggle UI (CreateCampaignView Campaign Settings step) ---- */
+static void destroy_create_panel(void) {
+    if (!g_create_panel) return;
+    const DSLUi *ui = dsl_ui(H);
+    if (ui) {
+        dsl_esc_drop(ui, g_create_panel);
+        ui->destroy(g_create_panel);
+    }
+    g_create_panel = NULL;
+    g_create_toggle = NULL;
+    g_create_desc = NULL;
+}
+
+static void update_create_desc(void) {
+    const DSLUi *ui = dsl_ui(H);
+    if (!ui || !g_create_desc) return;
+    if (g_create_ti_on) {
+        ui->set_text(g_create_desc,
+                     "ON: Mid-dungeon save & resume, single rolling slot, and full dungeon reload fixes.");
+    } else {
+        ui->set_text(g_create_desc,
+                     "OFF: Standard Dungeon Settlers save rules apply for this world.");
+    }
+}
+
+static void cb_create_ti_toggle(void *ud, DSLObj w) {
+    (void)ud;
+    const DSLUi *ui = dsl_ui(H);
+    if (!ui || !w) return;
+    g_create_ti_on = ui->toggle_get(w) ? 1 : 0;
+    update_create_desc();
+    H->log(ME, "true-ironman: new campaign mode toggle -> %s", g_create_ti_on ? "ON" : "OFF");
+}
+
+static void show_create_panel(void) {
+    const DSLUi *ui = dsl_ui(H);
+    if (!ui) return;
+    if (g_create_panel) {
+        if (g_create_toggle) ui->toggle_set(g_create_toggle, g_create_ti_on);
+        update_create_desc();
+        return;
+    }
+    /* Aligned cleanly in the right-hand side column below Custom Difficulty & Mods of This World
+       (matching dsl_newgame.c width/style; fixed card via DSL_RULE_MOVE avoids first-frame mv_clamp). */
+    g_create_panel = ui->panel(NULL, 1342, 692, 330, 164, 0);
+    if (!g_create_panel) return;
+    ui->text(g_create_panel, 14, 12, 302, 28, "TRUE IRONMAN", 20, DSL_TXT_LEFT | DSL_TXT_TITLE, 0xD9BE8FFF);
+    g_create_toggle = ui->toggle(g_create_panel, 14, 48, 302, "True Ironman Mode",
+                                 g_create_ti_on, cb_create_ti_toggle, NULL);
+    g_create_desc = ui->text(g_create_panel, 14, 90, 302, 62, "", 13, DSL_TXT_LEFT | DSL_TXT_WRAP, 0xD9C7B0FF);
+    update_create_desc();
+    if (ui->tooltip) {
+        ui->tooltip(g_create_panel, "True Ironman Mode",
+                    "Choose whether this new world uses True Ironman rules. Saved per world and tagged in the Load screen.");
+    }
+    dsl_esc_push(ui, g_create_panel, NULL, NULL, DSL_ESC_HUD);
+    dsl_scale_follow(ui, g_create_panel);
+    dsl_rules_own(ui, g_create_panel, DSL_RULE_MOVE);
+}
+
+/* ---- Reload Bugfix Helpers (#20, #35, #46, #59) ---- */
+static void clear_reload_trackers(void) {
+    for (int i = 0; i < g_gt_pending_n; i++) weak_clear(&g_gt_pending[i].ent_h);
+    g_gt_pending_n = 0;
+    for (int i = 0; i < g_carapaces_n; i++) weak_clear(&g_carapaces[i].ent_h);
+    g_carapaces_n = 0;
+    g_last_carapace_ms = 0;
+}
+
+static void carapace_track(Obj ent, int is_crystal) {
+    if (!ent) return;
+    for (int i = 0; i < g_carapaces_n; i++) {
+        Obj cur = weak_get(&g_carapaces[i].ent_h);
+        if (!cur) {
+            g_carapaces[i] = g_carapaces[--g_carapaces_n];
+            i--;
+            continue;
+        }
+        if (cur == ent && g_carapaces[i].is_crystal == is_crystal) return;
+    }
+    if (g_carapaces_n < MAX_CARAPACE) {
+        g_carapaces[g_carapaces_n].ent_h = I.gch_weak(ent, 0);
+        g_carapaces[g_carapaces_n].is_crystal = is_crystal;
+        g_carapaces_n++;
+    }
+}
+
+static void carapace_untrack(Obj ent, int is_crystal) {
+    if (!ent) return;
+    for (int i = 0; i < g_carapaces_n; i++) {
+        Obj cur = weak_get(&g_carapaces[i].ent_h);
+        if (!cur || (cur == ent && g_carapaces[i].is_crystal == is_crystal)) {
+            weak_clear(&g_carapaces[i].ent_h);
+            g_carapaces[i] = g_carapaces[--g_carapaces_n];
+            i--;
+        }
+    }
+}
+
+/* #59: Prevent 999s ReflectMelee/ReflectMagic from expiring while Spiny/CrystalCarapace is still active */
+static void tick_carapace_refresh(uint64_t now) {
+    if (g_carapaces_n <= 0 || !g_world_ti_active) return;
+    if (g_last_carapace_ms != 0 && now - g_last_carapace_ms < 10000ULL) return;
+    g_last_carapace_ms = now;
+
+    typedef float (*fn_get_dur_t)(Obj self, Obj key, void *mi);
+    typedef void (*fn_add_dur_t)(Obj self, Obj key, float dur, void *mi);
+
+    for (int i = 0; i < g_carapaces_n; i++) {
+        Obj ent = weak_get(&g_carapaces[i].ent_h);
+        if (!ent) {
+            g_carapaces[i] = g_carapaces[--g_carapaces_n];
+            i--;
+            continue;
+        }
+        if (obj_class(ent) == K.unit_entity && ((fn_bool0_t)M.unit_is_dead_fn)(ent, M.unit_is_dead_mi)) {
+            weak_clear(&g_carapaces[i].ent_h);
+            g_carapaces[i] = g_carapaces[--g_carapaces_n];
+            i--;
+            continue;
+        }
+        const char *car_key = g_carapaces[i].is_crystal ? "AFFECTER_CrystalCarapace" : "AFFECTER_SpinyCarapace";
+        const char *ref_key = g_carapaces[i].is_crystal ? "AFFECTER_ReflectMagic"    : "AFFECTER_ReflectMelee";
+        Obj ac = find_entity_component(ent, K.affecter_comp);
+        if (!ac) continue;
+        Obj cks = I.string_new(car_key);
+        if (!cks || !((fn_aff_has_t)M.aff_has_fn)(ac, cks, M.aff_has_mi)) {
+            weak_clear(&g_carapaces[i].ent_h);
+            g_carapaces[i] = g_carapaces[--g_carapaces_n];
+            i--;
+            continue;
+        }
+        Obj rks = I.string_new(ref_key);
+        if (!rks) continue;
+        if (((fn_aff_has_t)M.aff_has_fn)(ac, rks, M.aff_has_mi)) {
+            float rem = ((fn_get_dur_t)M.aff_get_dur_fn)(ac, rks, M.aff_get_dur_mi);
+            if (rem > 0.0f && rem < 600.0f) {
+                ((fn_add_dur_t)M.aff_add_dur_fn)(ac, rks, 999.0f - rem, M.aff_add_dur_mi);
+            }
+        } else {
+            /* Expired reflect while carapace still active: restore affecter + passive via orig_pac_register */
+            entity_add_affecter(ent, ref_key, 1, 999.0f);
+            Obj pac = weak_get(&g_pac_h);
+            if (pac && orig_pac_register && M.pac_reg_mi) {
+                orig_pac_register(pac, ent, rks, 1, M.pac_reg_mi);
+            }
+            H->log(ME, "true-ironman: #59 restored expired %s for %s", ref_key, car_key);
+        }
+    }
+}
+
+/* #35: Snapshot pre-GiantTree HP ratios on reload before Passive_GiantTree.OnInit adds +12% MaxHP */
+static void gt_record_pending(Obj ent) {
+    if (!ent || g_gt_pending_n >= MAX_GT_PENDING) return;
+    Obj sc = find_entity_component(ent, K.status_comp);
+    Obj sr = find_status_reader(ent);
+    if (!sc && !sr) return;
+    float mh = status_read_val(sr, sc, STAT_MAX_HP_HEAD);
+    float mb = status_read_val(sr, sc, STAT_MAX_HP_BODY);
+    if (mh <= 0.01f && mb <= 0.01f) return;
+    float hh = status_read_val(sr, sc, STAT_HP_HEAD);
+    float hb = status_read_val(sr, sc, STAT_HP_BODY);
+    for (int i = 0; i < g_gt_pending_n; i++) {
+        if (weak_get(&g_gt_pending[i].ent_h) == ent) return;
+    }
+    GtPending *g = &g_gt_pending[g_gt_pending_n++];
+    g->ent_h  = I.gch_weak(ent, 0);
+    g->pre_mh = mh;
+    g->pre_mb = mb;
+    g->pre_hh = hh;
+    g->pre_hb = hb;
+    g->frames = 0;
+}
+
+static void tick_giant_tree_restore(void) {
+    if (g_gt_pending_n <= 0 || !g_world_ti_active) return;
+    for (int i = 0; i < g_gt_pending_n; i++) {
+        GtPending *g = &g_gt_pending[i];
+        Obj ent = weak_get(&g->ent_h);
+        g->frames++;
+        if (!ent || g->frames > 120) {
+            weak_clear(&g->ent_h);
+            g_gt_pending[i] = g_gt_pending[--g_gt_pending_n];
+            i--;
+            continue;
+        }
+        Obj sc = find_entity_component(ent, K.status_comp);
+        Obj sr = find_status_reader(ent);
+        if (!sc) continue;
+        float cur_mh = status_read_val(sr, sc, STAT_MAX_HP_HEAD);
+        float cur_mb = status_read_val(sr, sc, STAT_MAX_HP_BODY);
+        if (cur_mh > g->pre_mh + 0.5f || cur_mb > g->pre_mb + 0.5f) {
+            if (g->pre_mh > 0.01f && cur_mh > g->pre_mh + 0.5f) {
+                float r = g->pre_hh / g->pre_mh;
+                if (r < 0.0f) r = 0.0f;
+                if (r > 1.0f) r = 1.0f;
+                float want = r * cur_mh;
+                if (status_read_val(sr, sc, STAT_HP_HEAD) < want - 0.1f) {
+                    status_set_val(sc, STAT_HP_HEAD, want);
+                }
+            }
+            if (g->pre_mb > 0.01f && cur_mb > g->pre_mb + 0.5f) {
+                float r = g->pre_hb / g->pre_mb;
+                if (r < 0.0f) r = 0.0f;
+                if (r > 1.0f) r = 1.0f;
+                float want = r * cur_mb;
+                if (status_read_val(sr, sc, STAT_HP_BODY) < want - 0.1f) {
+                    status_set_val(sc, STAT_HP_BODY, want);
+                }
+            }
+            H->log(ME, "true-ironman: #35 restored SKILL_GiantTree HP ratio (MaxHP %.0f/%.0f -> %.0f/%.0f)",
+                   g->pre_mh, g->pre_mb, cur_mh, cur_mb);
+            weak_clear(&g->ent_h);
+            g_gt_pending[i] = g_gt_pending[--g_gt_pending_n];
+            i--;
+        }
+    }
+}
+
+/* #20: Sync Passive_Withstand._isActive and AFFECTER_Withstand with current HP <= 50% on init/reload */
+static void sync_withstand(Obj pac, Obj ent) {
+    Obj sc = find_entity_component(ent, K.status_comp);
+    Obj sr = find_status_reader(ent);
+    float max_hp = status_read_val(sr, sc, STAT_MAX_HP_TOT);
+    if (max_hp <= 0.01f) return;
+    float cur_hp = status_read_val(sr, sc, STAT_HP_TOTAL);
+    int want = ((cur_hp / max_hp) <= 0.5f) ? 1 : 0;
+    int has = entity_has_affecter(ent, "AFFECTER_Withstand");
+    if (want && !has) {
+        entity_add_affecter(ent, "AFFECTER_Withstand", 1, 1.0f);
+        has = 1;
+        H->log(ME, "true-ironman: #20 synced AFFECTER_Withstand ON (hp=%.0f/%.0f)", cur_hp, max_hp);
+    } else if (!want && has) {
+        entity_sub_affecter(ent, "AFFECTER_Withstand", 9999);
+        has = 0;
+        H->log(ME, "true-ironman: #20 synced AFFECTER_Withstand OFF (hp=%.0f/%.0f)", cur_hp, max_hp);
+    }
+    Obj pa = find_passive_action(pac, ent, "SKILL_Withstand");
+    if (pa && K.withstand_passive && obj_class(pa) == K.withstand_passive && O.ws_is_active >= 0) {
+        AT(pa, O.ws_is_active, uint8_t) = has ? 1 : 0;
+    }
+}
+
+/* #46: Sync AFFECTER_LastCinder with HealthTotal <= MaxHealthTotal * (Values[0] * 0.01f) on init/reload */
+static void sync_last_cinder(Obj pac, Obj ent) {
+    Obj sc = find_entity_component(ent, K.status_comp);
+    Obj sr = find_status_reader(ent);
+    float max_hp = status_read_val(sr, sc, STAT_MAX_HP_TOT);
+    if (max_hp <= 0.01f) return;
+    float cur_hp = status_read_val(sr, sc, STAT_HP_TOTAL);
+    float pct = 0.30f;
+    Obj pa = find_passive_action(pac, ent, "SKILL_LastCinder");
+    if (pa && O.pa_values >= 0) {
+        Obj vals = AT(pa, O.pa_values, Obj);
+        if (vals && arr_len(vals) > 0) {
+            float v0 = AT(vals, AHDR, float) * 0.01f;
+            if (v0 > 0.0f && v0 <= 1.0f) pct = v0;
+        }
+    }
+    int want = (cur_hp <= max_hp * pct) ? 1 : 0;
+    int has = entity_has_affecter(ent, "AFFECTER_LastCinder");
+    if (want && !has) {
+        entity_add_affecter(ent, "AFFECTER_LastCinder", 1, 0.0f);
+        H->log(ME, "true-ironman: #46 synced AFFECTER_LastCinder ON (hp=%.0f/%.0f thr=%.0f%%)", cur_hp, max_hp, pct * 100.0f);
+    } else if (!want && has) {
+        entity_sub_affecter(ent, "AFFECTER_LastCinder", 9999);
+        H->log(ME, "true-ironman: #46 synced AFFECTER_LastCinder OFF (hp=%.0f/%.0f thr=%.0f%%)", cur_hp, max_hp, pct * 100.0f);
+    }
+}
+
 /* ---- Snapshot live #81 & #96 state into SidecarState ---- */
 static void compute_floor_sig(Obj dbs, char out[64]) {
     out[0] = 0;
@@ -1411,7 +2041,7 @@ static Obj h_ui_event(Obj self, Obj ui_input, int32_t modifier, void *mi) {
         }
     }
     Obj ev = orig_ui_event(self, ui_input, modifier, mi);
-    if (ev && obj_class(ev) == K.quit_req) {
+    if (g_world_ti_active && ev && obj_class(ev) == K.quit_req) {
         if (!AT(ev, O.qr_autosave, uint8_t)) {
             AT(ev, O.qr_autosave, uint8_t) = 1;
             H->log(ME, "true-ironman: enabled QuitToTitleSceneRequested.autoSaveBeforeQuit in dungeon");
@@ -1438,20 +2068,21 @@ static void h_cleh_ctor(Obj self, Obj a1, Obj a2, Obj a3, void *mi) {
    `save_load_set` is a 48-byte struct passed by hidden pointer in x1 (arm64) / rdx (Win x64),
    forwarded verbatim untouched. */
 static int32_t h_resolve_autosave_idx(Obj self, Obj save_load_set, Guid16 campaign_guid, int32_t max_count, void *mi) {
-    if (g_strict_ironman) max_count = 1;
+    if (g_strict_ironman && world_ti_is_active_guid16(campaign_guid)) max_count = 1;
     return orig_resolve_autosave_idx(self, save_load_set, campaign_guid, max_count, mi);
 }
 
 /* Hook 3b: CampaignSaveHelper.CleanupAutoSaves/3 (prune to single rolling slot in strict_ironman).
    Never dereference `self` (live handles are already captured via h_cleh_ctor + on_frame_world). */
 static void h_cleanup_autosaves(Obj self, Guid16 campaign_guid, int32_t max_count, Obj retained_name, void *mi) {
-    if (g_strict_ironman) max_count = 1;
+    if (g_strict_ironman && world_ti_is_active_guid16(campaign_guid)) max_count = 1;
     orig_cleanup_autosaves(self, campaign_guid, max_count, retained_name, mi);
 }
 
-/* Hook 4: CampaignSaveLoader.Save (4 args on 27316807/27498443, 3 args on 25846389) */
+/* Hook 4: CampaignSaveLoader.Save (4 args on 27316807/27498443/27594528, 3 args on 25846389) */
 static void on_save_succeeded(Obj loader, Obj campaign_name_str) {
     if (loader) weak_set(&g_save_loader_h, loader);
+    if (!g_world_ti_active) return;
     char sname[128];
     cs_str_to_utf8(campaign_name_str, sname, sizeof(sname));
     if (!sname[0] && loader) {
@@ -1486,10 +2117,25 @@ static uint8_t h_loader_tryload(Obj self, Obj fname, Obj *out_data, Obj *out_rea
     if (ok && fname) {
         char sname[128];
         cs_str_to_utf8(fname, sname, sizeof(sname));
+
+        /* Determine per-world True Ironman state BEFORE OnEnterDungeon & PassiveActionContainer.Register fire */
+        if (out_data && O.csd_header >= 0 && O.csh_guid >= 0) {
+            char uuid[40];
+            guid_bytes_to_uuid((const uint8_t *)out_data + O.csd_header + O.csh_guid, uuid);
+            g_world_ti_active = world_ti_is_active_uuid(uuid);
+            H->log(ME, "true-ironman: TryLoad '%s' guid=%s ti_active=%d", sname, uuid, g_world_ti_active);
+        }
+
+        clear_reload_trackers();
+        for (int i = 0; i < MAX_LIVE_HAZARDS; i++) {
+            weak_clear(&g_live_beehives[i]);
+            weak_clear(&g_live_mandrakes[i]);
+        }
+
         g_loading_from_save = 1;
         g_dungeon_restored = 0;
         g_restored_started_n = 0;
-        if (read_sidecar_json(sname, &g_pending_restore) == 0) {
+        if (g_world_ti_active && read_sidecar_json(sname, &g_pending_restore) == 0) {
             for (int i = 0; i < g_pending_restore.started_tasks_n && g_restored_started_n < MAX_STARTED_TASKS; i++) {
                 g_restored_started[g_restored_started_n++] = g_pending_restore.started_tasks[i];
             }
@@ -1507,7 +2153,7 @@ static uint8_t h_loader_tryload(Obj self, Obj fname, Obj *out_data, Obj *out_rea
 static void h_enter_dungeon(Obj self, Obj runtime_dungeon, void *mi) {
     if (self) weak_set(&g_dbs_h, self);
     orig_enter_dungeon(self, runtime_dungeon, mi);
-    if (!self) return;
+    if (!self || !g_world_ti_active) return;
 
     char sig[64];
     compute_floor_sig(self, sig);
@@ -1533,7 +2179,7 @@ static void h_enter_dungeon(Obj self, Obj runtime_dungeon, void *mi) {
 
 /* Hook 7: TaskApplier.CalculateSideEffect */
 static Obj h_task_side_effect(Obj self, Obj data, void *mi) {
-    if (g_restored_started_n > 0 && self && data && obj_class(data) == K.task_apply_data) {
+    if (g_world_ti_active && g_restored_started_n > 0 && self && data && obj_class(data) == K.task_apply_data) {
         Guid16 tguid = AT(data, O.tad_guid, Guid16);
         for (int i = 0; i < g_restored_started_n; i++) {
             if (guid_eq(g_restored_started[i], tguid)) {
@@ -1556,7 +2202,7 @@ static Obj h_task_side_effect(Obj self, Obj data, void *mi) {
 /* Hook 9: AFFECTER_BeeHive.Passive_BeeHive.OnEnable (#96) */
 static void h_beehive_enable(Obj self, Obj tick_event, Obj inmap, void *mi) {
     orig_beehive_enable(self, tick_event, inmap, mi);
-    if (!self) return;
+    if (!self || !g_world_ti_active) return;
     hazard_track(g_live_beehives, self);
 
     Obj owner = AT(self, O.pa_owner, Obj);
@@ -1589,7 +2235,7 @@ static void h_beehive_enable(Obj self, Obj tick_event, Obj inmap, void *mi) {
 /* Hook 10: AFFECTER_MandrakeAwake.Passive_MandrakeAwake.OnEnable (#96) */
 static void h_mandrake_enable(Obj self, Obj tick_event, Obj inmap, void *mi) {
     orig_mandrake_enable(self, tick_event, inmap, mi);
-    if (!self) return;
+    if (!self || !g_world_ti_active) return;
     hazard_track(g_live_mandrakes, self);
 
     Obj owner = AT(self, O.pa_owner, Obj);
@@ -1638,7 +2284,7 @@ static int any_player_in_combat(Obj inmap) {
 
 static void h_combat_state_apply(Obj self, Obj data, Obj derive, void *mi) {
     orig_combat_state_apply(self, data, derive, mi);
-    if (!g_save_on_combat_end || !self || !data) return;
+    if (!g_world_ti_active || !g_save_on_combat_end || !self || !data) return;
     if (AT(self, O.csa_map, int32_t) != MAP_DUNGEON) return;
     Obj tgt = AT(data, O.csd_target, Obj);
     if (!tgt || obj_class(tgt) != K.unit_entity) return;
@@ -1660,7 +2306,7 @@ static void h_combat_state_apply(Obj self, Obj data, Obj derive, void *mi) {
 /* Hook 12: MainEventApplier.Apply(DeadApplyData) (player death urgent auto-save) */
 static void h_dead_apply(Obj self, Obj data, void *mi) {
     orig_dead_apply(self, data, mi);
-    if (!g_save_on_death || !data) return;
+    if (!g_world_ti_active || !g_save_on_death || !data) return;
     Obj tgt = AT(data, O.dad_target, Obj);
     if (!tgt || obj_class(tgt) != K.unit_entity) return;
     if (((fn_i32_0_t)M.unit_faction_fn)(tgt, M.unit_faction_mi) == FACTION_PLAYER) {
@@ -1672,11 +2318,110 @@ static void h_dead_apply(Obj self, Obj data, void *mi) {
 /* Hook 13: SystemMenuPresenter.OnActivateView/0 (disable manual Save/Load after presenter setup) */
 static void h_sysmenu_activate(Obj self, void *mi) {
     orig_sysmenu_activate(self, mi);
-    if (!g_strict_ironman || !self || O.vp_view < 0) return;
+    if (!g_world_ti_active || !g_strict_ironman || !self || O.vp_view < 0) return;
     Obj view = AT(self, O.vp_view, Obj);
     if (!view) return;
     if (M.smv_set_save_fn) ((fn_smv_set_save_t)M.smv_set_save_fn)(view, 0, NULL, M.smv_set_save_mi);
     if (M.smv_set_load_fn) ((fn_smv_set_load_t)M.smv_set_load_fn)(view, 0, M.smv_set_load_mi);
+}
+
+/* Hooks 14-18: New Campaign True Ironman Mode Toggle */
+static void h_cc_activate(Obj self, void *mi) {
+    orig_cc_activate(self, mi);
+    g_create_view_visited = 1;
+    g_create_ti_on = 1;
+    g_pending_new_world_ti = -1;
+    destroy_create_panel();
+}
+
+static void h_cc_show_setting(Obj self, void *mi) {
+    orig_cc_show_setting(self, mi);
+    g_create_view_visited = 1;
+    show_create_panel();
+}
+
+static void h_cc_show_scenario(Obj self, void *mi) {
+    orig_cc_show_scenario(self, mi);
+    destroy_create_panel();
+}
+
+static void h_cc_show_establish(Obj self, void *mi) {
+    orig_cc_show_establish(self, mi);
+    destroy_create_panel();
+}
+
+static void h_cc_req_ctor(Obj self, Obj name, int32_t scen, int32_t cdiff, int32_t mdiff,
+                          Obj seed, uint8_t iron, uint8_t magic, uint8_t tut,
+                          Obj estab, uint8_t lock_cons, void *mi) {
+    orig_cc_req_ctor(self, name, scen, cdiff, mdiff, seed, iron, magic, tut, estab, lock_cons, mi);
+    if (g_create_view_visited) {
+        g_pending_new_world_ti = g_create_ti_on;
+        g_world_ti_active = g_create_ti_on;
+        g_create_view_visited = 0;
+        destroy_create_panel();
+        H->log(ME, "true-ironman: latched new campaign mode=%s", g_create_ti_on ? "ON" : "OFF");
+    }
+}
+
+/* Hooks 19-20: PassiveActionContainer.{Register/3, Unregister/3} (#20, #34, #35, #46, #59) */
+static void h_pac_register(Obj self, Obj entity, Obj key_str, uint8_t is_init, void *mi) {
+    if (self) weak_set(&g_pac_h, self);
+    char key[80];
+    key[0] = 0;
+    if (g_world_ti_active && entity && key_str) {
+        cs_str_to_utf8(key_str, key, sizeof(key));
+        if (!is_init && strcmp(key, "AFFECTER_LiquidMonster") == 0) {
+            is_init = 1;
+            H->log(ME, "true-ironman: #34 forced OnInit for AFFECTER_LiquidMonster on reload");
+        } else if (!is_init && strcmp(key, "AFFECTER_SpinyCarapace") == 0) {
+            if (!entity_has_affecter(entity, "AFFECTER_ReflectMelee")) {
+                is_init = 1;
+                H->log(ME, "true-ironman: #59 forced OnInit for AFFECTER_SpinyCarapace on reload");
+            }
+        } else if (!is_init && strcmp(key, "AFFECTER_CrystalCarapace") == 0) {
+            if (!entity_has_affecter(entity, "AFFECTER_ReflectMagic")) {
+                is_init = 1;
+                H->log(ME, "true-ironman: #59 forced OnInit for AFFECTER_CrystalCarapace on reload");
+            }
+        } else if (g_loading_from_save && strcmp(key, "SKILL_GiantTree") == 0) {
+            gt_record_pending(entity);
+        }
+    }
+
+    orig_pac_register(self, entity, key_str, is_init, mi);
+
+    if (!g_world_ti_active || !entity || !key[0]) return;
+    if (strcmp(key, "AFFECTER_SpinyCarapace") == 0) {
+        carapace_track(entity, 0);
+    } else if (strcmp(key, "AFFECTER_CrystalCarapace") == 0) {
+        carapace_track(entity, 1);
+    } else if (strcmp(key, "SKILL_Withstand") == 0) {
+        sync_withstand(self, entity);
+    } else if (strcmp(key, "SKILL_LastCinder") == 0) {
+        sync_last_cinder(self, entity);
+    }
+}
+
+static void h_pac_unregister(Obj self, Obj entity, Obj key_str, uint8_t is_dispose, void *mi) {
+    orig_pac_unregister(self, entity, key_str, is_dispose, mi);
+    if (!g_world_ti_active || !entity || !key_str) return;
+    char key[80];
+    cs_str_to_utf8(key_str, key, sizeof(key));
+    if (strcmp(key, "AFFECTER_SpinyCarapace") == 0) {
+        carapace_untrack(entity, 0);
+    } else if (strcmp(key, "AFFECTER_CrystalCarapace") == 0) {
+        carapace_untrack(entity, 1);
+    } else if (is_dispose && strcmp(key, "SKILL_Withstand") == 0) {
+        if (entity_has_affecter(entity, "AFFECTER_Withstand")) {
+            entity_sub_affecter(entity, "AFFECTER_Withstand", 9999);
+            H->log(ME, "true-ironman: #20 cleaned leaked AFFECTER_Withstand on dispose");
+        }
+    } else if (is_dispose && strcmp(key, "SKILL_LastCinder") == 0) {
+        if (entity_has_affecter(entity, "AFFECTER_LastCinder")) {
+            entity_sub_affecter(entity, "AFFECTER_LastCinder", 9999);
+            H->log(ME, "true-ironman: #46 cleaned leaked AFFECTER_LastCinder on dispose");
+        }
+    }
 }
 
 /* ============================================================================
@@ -1686,6 +2431,11 @@ static void h_sysmenu_activate(Obj self, void *mi) {
 static void on_frame_world(void *ud, const DSLEvent *ev) {
     (void)ud;
     if (!ev || ev->loading) return;
+    if (!g_world_ti_active) return;
+
+    uint64_t now = now_ms();
+    tick_giant_tree_restore();
+    tick_carapace_refresh(now);
 
     Obj sh = weak_get(&g_save_helper_h);
     if (!sh) return;
@@ -1696,8 +2446,6 @@ static void on_frame_world(void *ud, const DSLEvent *ev) {
         sl = AT(sh, O.sh_loader, Obj);
         if (sl) weak_set(&g_save_loader_h, sl);
     }
-
-    uint64_t now = now_ms();
 
     /* Periodic dungeon autosave timer */
     if (g_dungeon_autosave_sec > 0 && g_save_want == SAVE_NONE) {
@@ -1730,23 +2478,55 @@ static void on_frame_world(void *ud, const DSLEvent *ev) {
 
 static void reset_world_handles(void) {
     weak_clear(&g_dbs_h);
-    for (int i = 0; i < MAX_LIVE_HAZARDS; i++) {
-        weak_clear(&g_live_beehives[i]);
-        weak_clear(&g_live_mandrakes[i]);
-    }
     g_save_want = SAVE_NONE;
     g_saw_dungeon_combat = 0;
+    if (!g_loading_from_save) {
+        weak_clear(&g_pac_h);
+        clear_reload_trackers();
+        for (int i = 0; i < MAX_LIVE_HAZARDS; i++) {
+            weak_clear(&g_live_beehives[i]);
+            weak_clear(&g_live_mandrakes[i]);
+        }
+    }
+}
+
+static void on_view_hidden(void *ud, const DSLEvent *ev) {
+    (void)ud;
+    (void)ev;
+    destroy_create_panel();
 }
 
 static void on_world_event(void *ud, const DSLEvent *ev) {
     (void)ud;
     if (!ev) return;
     if (ev->type == DSL_EV_WORLD_LOADED) {
+        if (ev->guid && ev->guid[0]) {
+            if (g_pending_new_world_ti >= 0) {
+                if (!is_units_lab_guid(ev->guid)) {
+                    world_ti_set(ev->guid, g_pending_new_world_ti);
+                    g_world_ti_active = g_pending_new_world_ti;
+                } else {
+                    g_world_ti_active = 0;
+                }
+                g_pending_new_world_ti = -1;
+            } else {
+                g_world_ti_active = world_ti_is_active_uuid(ev->guid);
+            }
+        }
         g_last_save_req_ms = now_ms();
         g_loading_from_save = 0;
         g_dungeon_restored = 0;
+        H->log(ME, "true-ironman: world loaded (guid=%s ti_active=%d)",
+               ev->guid ? ev->guid : "", g_world_ti_active);
     } else if (ev->type == DSL_EV_WORLD_CLOSED ||
                (ev->type == DSL_EV_SCENE && ev->scene != DSL_SCENE_WORLD)) {
+        if (ev->type == DSL_EV_SCENE && ev->scene != DSL_SCENE_TITLE) {
+            destroy_create_panel();
+        }
+        if (ev->type == DSL_EV_SCENE && ev->scene == DSL_SCENE_TITLE) {
+            g_create_view_visited = 0;
+            g_pending_new_world_ti = -1;
+        }
         reset_world_handles();
         /* Preserve pending sidecar while an in-world reload (TryLoad -> WORLD_CLOSED -> OnEnterDungeon) is active */
         if (!g_loading_from_save) {
@@ -1851,6 +2631,13 @@ static int resolve_all(void) {
     NEED_CLS(K.campaign_data,        "Refactor.Main",                   "CampaignDataContainer");
     NEED_CLS(K.save_helper,          "Refactor",                        "CampaignSaveHelper");
     NEED_CLS(K.save_loader,          "Refactor",                        "CampaignSaveLoader");
+    NEED_CLS(K.save_data,            "Refactor",                        "CampaignSaveData");
+    NEED_CLS(K.save_header,          "Refactor",                        "CampaignSaveHeader");
+    NEED_CLS(K.cc_presenter,         "Refactor.UI",                     "CreateCampaignPresenter");
+    NEED_CLS(K.cc_view,              "Refactor.UI",                     "CreateCampaignView");
+    NEED_CLS(K.cc_req,               "Refactor.Main.Event",             "CreateCampaignRequested");
+    NEED_CLS(K.pac,                  "Refactor.Tick",                   "PassiveActionContainer");
+    NEED_CLS(K.withstand_skill,      "Refactor.Combat.SkillRelated",    "SKILL_Withstand");
     NEED_CLS(K.dbs,                  "Refactor.Runtime",                "DungeonBehaviorSimulator");
     NEED_CLS(K.core_handler,         "Refactor",                        "DungeonCoreHandler");
     NEED_CLS(K.room_respawn,         "Refactor.Runtime",                "RoomRespawnInfo");
@@ -1874,16 +2661,20 @@ static int resolve_all(void) {
     NEED_CLS(K.comp_list,            "Refactor.Main",                   "ComponentList");
     NEED_CLS(K.affecter_comp,        "Refactor.Component",              "AffecterComponent");
     NEED_CLS(K.combat_info_comp,     "Refactor.Component",              "CombatInfoComponent");
+    NEED_CLS(K.status_comp,          "Refactor.Component",              "StatusComponent");
+    NEED_CLS(K.status_reader,        "Refactor",                        "StatusReader");
+    NEED_CLS(K.istatus_iface,        "Refactor.Component",              "IStatus");
     NEED_CLS(K.system_menu_view,     "Refactor.UI",                     "SystemMenuView");
     NEED_CLS(K.sysmenu_presenter,    "Refactor.UI",                     "SystemMenuPresenter");
     NEED_CLS(K.inmap_iface,          "Refactor",                        "IInMapDataSupplier");
     NEED_CLS(K.ientity_iface,        "Refactor",                        "IEntity");
 
-    K.pending_group    = find_nested(K.core_handler, "PendingCombatGroup");
-    K.beehive_passive  = find_nested(K.beehive_aff,  "Passive_BeeHive");
-    K.mandrake_passive = find_nested(K.mandrake_aff, "Passive_MandrakeAwake");
-    if (!K.pending_group || !K.beehive_passive || !K.mandrake_passive) {
-        H->log(ME, "missing nested class (PendingCombatGroup / BeeHive / MandrakeAwake)");
+    K.pending_group     = find_nested(K.core_handler, "PendingCombatGroup");
+    K.beehive_passive   = find_nested(K.beehive_aff,  "Passive_BeeHive");
+    K.mandrake_passive  = find_nested(K.mandrake_aff, "Passive_MandrakeAwake");
+    K.withstand_passive = find_nested(K.withstand_skill, "Passive_Withstand");
+    if (!K.pending_group || !K.beehive_passive || !K.mandrake_passive || !K.withstand_passive) {
+        H->log(ME, "missing nested class (PendingCombatGroup / BeeHive / MandrakeAwake / Withstand)");
         return -1;
     }
 
@@ -1899,6 +2690,17 @@ static int resolve_all(void) {
     NEED_FLD(O.sl_guid,          "Refactor",                  "CampaignSaveLoader",          "_campaignGuid");
     NEED_FLD(O.sl_savename,      "Refactor",                  "CampaignSaveLoader",          "_saveName");
     O.sl_campaign_data   = H->field_offset(K.save_loader, "_campaignDataContainer");
+
+    /* Unboxed value-type offsets inside CampaignSaveData / CampaignSaveHeader (IL2CPP includes +0x10 box header) */
+    {
+        int32_t fh = H->field_offset(K.save_data, "CampaignSaveHeader");
+        int32_t fg = H->field_offset(K.save_header, "CampaignGuid");
+        O.csd_header = (fh >= 0x10) ? (fh - 0x10) : -1;
+        O.csh_guid   = (fg >= 0x10) ? (fg - 0x10) : -1;
+    }
+    NEED_FLD(O.pac_actions, "Refactor.Tick", "PassiveActionContainer", "_passiveActions");
+    NEED_FLD(O.pa_values,   "Refactor.Combat.AffecterRelated", "PassiveAction", "<Values>k__BackingField");
+    O.ws_is_active = H->field_offset(K.withstand_passive, "_isActive");
 
     NEED_FLD(O.dbs_raw,         "Refactor.Runtime", "DungeonBehaviorSimulator", "_rawDungeonData");
     NEED_FLD(O.dbs_inmap,       "Refactor.Runtime", "DungeonBehaviorSimulator", "_inMapData");
@@ -1957,9 +2759,10 @@ static int resolve_all(void) {
     }
 
     if (O.pcg_guids < 0 || O.pcg_ticks < 0 || O.vp_view < 0 ||
+        O.csd_header < 0 || O.csh_guid < 0 || O.ws_is_active < 0 ||
         O.bh_gather < 0 || O.bh_time < 0 || O.bh_spawn_cnt < 0 || O.bh_spawn_max < 0 ||
         O.md_gather < 0 || O.md_time < 0 || !O.ec_instance_fld) {
-        H->log(ME, "missing nested, presenter, or static field offset");
+        H->log(ME, "missing nested, struct, presenter, or static field offset");
         return -1;
     }
 
@@ -1990,7 +2793,15 @@ static int resolve_all(void) {
     NEED_METH(M.unit_faction_mi, M.unit_faction_fn, "Refactor",           "UnitEntity",        "get_Faction",      0);
     NEED_METH(M.unit_is_dead_mi, M.unit_is_dead_fn, "Refactor",           "UnitEntity",        "get_IsDead",       0);
     NEED_METH(M.aff_has_mi,      M.aff_has_fn,      "Refactor.Component", "AffecterComponent", "Has",              1);
+    NEED_METH(M.aff_add_mi,      M.aff_add_fn,      "Refactor.Component", "AffecterComponent", "AddAffecter",      3);
+    NEED_METH(M.aff_sub_mi,      M.aff_sub_fn,      "Refactor.Component", "AffecterComponent", "SubtractStack",    2);
+    NEED_METH(M.aff_add_dur_mi,  M.aff_add_dur_fn,  "Refactor.Component", "AffecterComponent", "AddDuration",      2);
+    NEED_METH(M.aff_get_dur_mi,  M.aff_get_dur_fn,  "Refactor.Component", "AffecterComponent", "GetDuration",      1);
     NEED_METH(M.clist_get_all_mi,M.clist_get_all_fn,"Refactor.Main",      "ComponentList",     "GetAllComponents", 0);
+    NEED_METH(M.clist_try_reader_mi, M.clist_try_reader_fn, "Refactor.Main", "ComponentList",  "TryGetReader",     2);
+    NEED_METH(M.sr_get_val_mi,   M.sr_get_val_fn,   "Refactor",           "StatusReader",      "GetValue",         1);
+    NEED_METH(M.st_get_mi,       M.st_get_fn,       "Refactor.Component", "StatusComponent",   "GetStatus",        1);
+    M.pac_reg_mi = dsl_need_method(H, ME, "Refactor.Tick", "PassiveActionContainer", "Register", 3);
 
     M.smv_set_save_mi = H->find_method(K.system_menu_view, "SetSaveCampaignInteractable", 2);
     M.smv_set_save_fn = M.smv_set_save_mi ? H->method_address(M.smv_set_save_mi) : NULL;
@@ -2001,8 +2812,11 @@ static int resolve_all(void) {
     M.inmap_is_valid_mi    = dsl_need_method(H, ME, "Refactor", "IInMapDataSupplier", "IsValidEntity", 1);
     M.inmap_all_players_mi = dsl_need_method(H, ME, "Refactor", "IInMapDataSupplier", "GetAllPlayerUnits", 1);
     M.ientity_get_guid_mi  = dsl_need_method(H, ME, "Refactor", "IEntity", "get_Guid", 0);
-    if (!M.itask_get_or_def_mi || !M.inmap_is_valid_mi || !M.inmap_all_players_mi || !M.ientity_get_guid_mi) {
-        H->log(ME, "missing interface method handle");
+    M.ist_get_val_mi       = dsl_need_method(H, ME, "Refactor.Component", "IStatus", "get_Value", 0);
+    M.ist_set_val_mi       = dsl_need_method(H, ME, "Refactor.Component", "IStatus", "SetValue", 1);
+    if (!M.itask_get_or_def_mi || !M.inmap_is_valid_mi || !M.inmap_all_players_mi || !M.ientity_get_guid_mi ||
+        !M.ist_get_val_mi || !M.ist_set_val_mi || !M.pac_reg_mi) {
+        H->log(ME, "missing interface or passive method handle");
         return -1;
     }
     return 0;
@@ -2039,7 +2853,21 @@ DSL_EXPORT int dsl_plugin_init(const DSLHost *host, DSLPlugin *self) {
         H->hook_method(ME, "Refactor.Tick.DataApply", "CombatStateApplier", "Apply", 2,
                        (void *)h_combat_state_apply, (void **)&orig_combat_state_apply) != 0 ||
         H->hook_method(ME, "Refactor.UI", "SystemMenuPresenter", "OnActivateView", 0,
-                       (void *)h_sysmenu_activate, (void **)&orig_sysmenu_activate) != 0) {
+                       (void *)h_sysmenu_activate, (void **)&orig_sysmenu_activate) != 0 ||
+        H->hook_method(ME, "Refactor.UI", "CreateCampaignPresenter", "OnActivateView", 0,
+                       (void *)h_cc_activate, (void **)&orig_cc_activate) != 0 ||
+        H->hook_method(ME, "Refactor.UI", "CreateCampaignView", "ShowGameSettingPanel", 0,
+                       (void *)h_cc_show_setting, (void **)&orig_cc_show_setting) != 0 ||
+        H->hook_method(ME, "Refactor.UI", "CreateCampaignView", "ShowSelectScenarioPanel", 0,
+                       (void *)h_cc_show_scenario, (void **)&orig_cc_show_scenario) != 0 ||
+        H->hook_method(ME, "Refactor.UI", "CreateCampaignView", "ShowEstablishModePanel", 0,
+                       (void *)h_cc_show_establish, (void **)&orig_cc_show_establish) != 0 ||
+        H->hook_method(ME, "Refactor.Main.Event", "CreateCampaignRequested", ".ctor", 10,
+                       (void *)h_cc_req_ctor, (void **)&orig_cc_req_ctor) != 0 ||
+        H->hook_method(ME, "Refactor.Tick", "PassiveActionContainer", "Register", 3,
+                       (void *)h_pac_register, (void **)&orig_pac_register) != 0 ||
+        H->hook_method(ME, "Refactor.Tick", "PassiveActionContainer", "Unregister", 3,
+                       (void *)h_pac_unregister, (void **)&orig_pac_unregister) != 0) {
         H->log(ME, "failed to install named hooks");
         return -1;
     }
@@ -2071,15 +2899,23 @@ DSL_EXPORT int dsl_plugin_init(const DSLHost *host, DSLPlugin *self) {
         return -1;
     }
 
+    /* Load per-world True Ironman table & register Load screen badge */
+    load_worlds_json();
+    {
+        DSLLoadRow row = { ti_loadrow_text, NULL, NULL };
+        dsl_loadrow_add(H, ME, &row);
+    }
+
     /* Loader events & live local setting reload */
-    dsl_on_event(H, ME, DSL_EV_FRAME,        DSL_EVF_WORLD, NULL, on_frame_world, NULL);
-    dsl_on_event(H, ME, DSL_EV_WORLD_LOADED, 0,             NULL, on_world_event, NULL);
-    dsl_on_event(H, ME, DSL_EV_WORLD_CLOSED, 0,             NULL, on_world_event, NULL);
-    dsl_on_event(H, ME, DSL_EV_SCENE,        0,             NULL, on_world_event, NULL);
+    dsl_on_event(H, ME, DSL_EV_FRAME,        DSL_EVF_WORLD, NULL,      on_frame_world, NULL);
+    dsl_on_event(H, ME, DSL_EV_WORLD_LOADED, 0,             NULL,      on_world_event, NULL);
+    dsl_on_event(H, ME, DSL_EV_WORLD_CLOSED, 0,             NULL,      on_world_event, NULL);
+    dsl_on_event(H, ME, DSL_EV_SCENE,        0,             NULL,      on_world_event, NULL);
+    dsl_on_event(H, ME, DSL_EV_VIEW_HIDDEN,  0,             K.cc_view, on_view_hidden, NULL);
     dsl_on_setting_change(H, ME, on_setting_change, NULL);
 
-    H->log(ME, "ready (strict=%d death=%d combat_end=%d timer=%ds save_argc=%d)",
+    H->log(ME, "ready v0.2.0 (strict=%d death=%d combat_end=%d timer=%ds save_argc=%d worlds=%d)",
            g_strict_ironman, g_save_on_death, g_save_on_combat_end,
-           g_dungeon_autosave_sec, M.sl_save_argc);
+           g_dungeon_autosave_sec, M.sl_save_argc, g_worlds_n);
     return 0;
 }

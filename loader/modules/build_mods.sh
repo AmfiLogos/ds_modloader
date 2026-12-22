@@ -134,7 +134,7 @@ simple() {   # id src
     codesign -f -s - $OUT/mac/$id/$id.dylib.tmp 2>/dev/null; mv -f $OUT/mac/$id/$id.dylib.tmp $OUT/mac/$id/$id.dylib
   fi
   if (( ! MAC_ONLY_ON )); then
-    nice -n 19 $TC $CFW -shared -Wl,--no-insert-timestamp -o $OUT/win/$id/$id.dll.tmp $MD/$id/$src -Wl,--export-all-symbols -static -static-libgcc
+    nice -n 19 $TC $CFW -shared -Wl,--no-insert-timestamp -Wl,-s -o $OUT/win/$id/$id.dll.tmp $MD/$id/$src -Wl,--export-all-symbols -static -static-libgcc
     mv -f $OUT/win/$id/$id.dll.tmp $OUT/win/$id/$id.dll
   fi
   if [[ -d $MD/$id/rva ]]; then                                  # none for an all-by-name module (zetu-suite)

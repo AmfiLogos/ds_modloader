@@ -1,9 +1,11 @@
 // Debug Spawner (mod id debug-spawner):
 // Personal in-game debug & item/monster/affecter spawner built on native dsl_ui (window_std
-// DSL_WIN_PANEL | DSL_WIN_SIZE) across game builds 25846389, 27316807, and 27498443 (Mac arm64 + Win x64):
+// DSL_WIN_PANEL | DSL_WIN_SIZE) across game builds 25846389, 27316807, 27498443, and 27594528 (Mac arm64 + Win x64):
 //
-// - Zero UI clutter when closed; toggled with configurable hotkey (F8 / F9 / Backquote) while
-//   ignoring text input focus (KeyInputDispatcher.IsTextInputFocused), or optional corner pill.
+// - Native dark-gold clickable HUD button ON by default at top-right (right-draggable, zero overlap with
+//   Units Laboratory left HUD), plus configurable hotkey (F8 / F9 / Backquote) ignoring text input focus.
+// - Automatic Units Laboratory test world detection (7e57f167-xxxx-0xxx-... GUID marker): shows "Debug Lab"
+//   on the HUD button, tags the panel header with [Units Lab], and avoids overlapping left-side Lab widgets.
 // - Zero FindObjectOfType polling (SCAN-RULE clean): captures ItemControlProcessor, SelectProcessor,
 //   and DataApplier via 3 tiny ICF=1 passive hooks that unconditionally chain orig (T1h compliant).
 // - Lazy one-time indexing of DataSheetManager tables (_itemTable, _skillTable, _affecterTable,
@@ -89,7 +91,9 @@ enum {
 
 /* ---- Settings (local, live-reloaded) ---- */
 static int g_hotkey_code    = KEY_F8;
-static int g_show_corner    = 0;
+static int g_show_corner    = 1;
+static int g_in_units_lab   = 0;
+static int g_corner_lab_tag = -1;
 
 /* ---- IL2CPP runtime exports ---- */
 static struct {
@@ -279,6 +283,7 @@ static DSLObj g_list_wrap = NULL;
 static DSLObj g_scroll_content = NULL;
 static DSLObj g_stats_lbl = NULL;
 static DSLObj g_corner_win = NULL;
+static DSLObj g_corner_btn = NULL;
 static float  g_list_y = 0.0f;
 
 static uint64_t g_last_search_poll = 0;
@@ -1099,21 +1104,31 @@ static int item_matches_cat(const ItemRec *it, int cat) {
     return 1;
 }
 
+static int is_units_lab_guid(const char *guid) {
+    if (!guid || strlen(guid) < 15) return 0;
+    static const char pfx[] = "7e57f167-";
+    for (int i = 0; i < 9; i++) {
+        if (tolower((unsigned char)guid[i]) != pfx[i]) return 0;
+    }
+    return guid[14] == '0';
+}
+
 static void refresh_target_and_stats(void) {
     const DSLUi *ui = dsl_ui(H);
     if (!ui || !g_open) return;
 
     Obj u = get_selected_unit();
     const char *mname = (current_map_type() == MAP_DUNGEON) ? "Dungeon" : "Base";
-    char tbuf[128];
+    const char *lab_sfx = g_in_units_lab ? "  [Units Lab]" : "";
+    char tbuf[160];
     if (u) {
         char ukey[64];
         cs_str_to_utf8(AT(u, O.unit_key, Obj), ukey, sizeof(ukey));
         int32_t fac = ((int32_t (*)(Obj, void *))M.unit_faction_fn)(u, M.unit_faction_mi);
         const char *fnm = (fac == FACTION_PLAYER) ? "Player" : (fac == FACTION_ENEMY ? "Enemy" : (fac == FACTION_ALLY ? "Ally" : "Other"));
-        snprintf(tbuf, sizeof(tbuf), "Target: %s (%s)  |  Map: %s", ukey[0] ? ukey : "Unit", fnm, mname);
+        snprintf(tbuf, sizeof(tbuf), "Target: %s (%s)  |  Map: %s%s", ukey[0] ? ukey : "Unit", fnm, mname, lab_sfx);
     } else {
-        snprintf(tbuf, sizeof(tbuf), "Target: (none selected)  |  Map: %s", mname);
+        snprintf(tbuf, sizeof(tbuf), "Target: (none selected)  |  Map: %s%s", mname, lab_sfx);
     }
     if (g_target_lbl) ui->set_text(g_target_lbl, tbuf);
 
@@ -1354,12 +1369,12 @@ static void open_panel(void) {
     opt.kind       = DSL_WIN_PANEL;
     opt.w          = 560.0f;
     opt.h          = 640.0f;
-    opt.title      = "Debug Spawner";
+    opt.title      = g_in_units_lab ? "Debug Spawner [Units Lab]" : "Debug Spawner";
     opt.close      = close_panel;
     opt.flags      = DSL_WIN_SIZE;
     opt.move_key   = "debug-spawner.main";
-    opt.x          = 60.0f;
-    opt.y          = 80.0f;
+    opt.x          = g_in_units_lab ? 1300.0f : 60.0f;
+    opt.y          = g_in_units_lab ? 176.0f : 80.0f;
     opt.band_h     = 54.0f;
     opt.title_x    = 18.0f;
     opt.title_size = 24.0f;
@@ -1395,17 +1410,35 @@ static void sync_corner_pill(void) {
     const DSLUi *ui = dsl_ui(H);
     if (!ui) return;
     if (g_show_corner && !g_corner_win) {
-        g_corner_win = ui->panel(NULL, 16, 16, 92, 34, 0x222025E8);
+        /* Top-right below status bar (zero overlap with Units Lab left HUD); right-drag movable */
+        g_corner_win = ui->panel(NULL, 1756, 112, 148, 38, 0x1D1922E8);
         if (g_corner_win) {
-            ui->button(g_corner_win, 4, 4, 84, 26, "Debug", cb_corner_click, NULL);
+            ui->panel(g_corner_win, 0, 0, 148, 2, 0xC89F58FF);
+            const char *lbl = g_in_units_lab ? "Debug Lab" : "Debug";
+            const char *tt  = g_in_units_lab ? "Debug Spawner (Units Lab)" : "Debug Spawner";
+            g_corner_btn = ui->button(g_corner_win, 5, 5, 138, 28, lbl, cb_corner_click, NULL);
+            if (g_corner_btn && ui->tooltip) {
+                ui->tooltip(g_corner_btn, tt, "Left-click to toggle Debug Spawner (or press hotkey). Right-drag to move.");
+            }
+            g_corner_lab_tag = g_in_units_lab;
             dsl_esc_push(ui, g_corner_win, NULL, NULL, DSL_ESC_HUD);
             dsl_scale_follow(ui, g_corner_win);
-            dsl_movable(ui, g_corner_win, "debug-spawner.pill");
+            dsl_movable(ui, g_corner_win, "debug-spawner.hud_btn");
         }
+    } else if (g_show_corner && g_corner_win && g_corner_btn && g_corner_lab_tag != g_in_units_lab) {
+        const char *lbl = g_in_units_lab ? "Debug Lab" : "Debug";
+        const char *tt  = g_in_units_lab ? "Debug Spawner (Units Lab)" : "Debug Spawner";
+        ui->set_text(g_corner_btn, lbl);
+        if (ui->tooltip) {
+            ui->tooltip(g_corner_btn, tt, "Left-click to toggle Debug Spawner (or press hotkey). Right-drag to move.");
+        }
+        g_corner_lab_tag = g_in_units_lab;
     } else if (!g_show_corner && g_corner_win) {
         dsl_esc_drop(ui, g_corner_win);
         ui->destroy(g_corner_win);
         g_corner_win = NULL;
+        g_corner_btn = NULL;
+        g_corner_lab_tag = -1;
     }
 }
 
@@ -1471,12 +1504,18 @@ static void on_frame_world(void *ud, const DSLEvent *ev) {
 static void on_world_event(void *ud, const DSLEvent *ev) {
     (void)ud;
     if (!ev) return;
-    if (ev->type == DSL_EV_WORLD_CLOSED || (ev->type == DSL_EV_SCENE && ev->scene != DSL_SCENE_WORLD)) {
+    if (ev->type == DSL_EV_WORLD_LOADED) {
+        g_in_units_lab = is_units_lab_guid(ev->guid);
+        H->log(ME, "debug-spawner: world loaded (units_lab=%d)", g_in_units_lab);
+    } else if (ev->type == DSL_EV_WORLD_CLOSED || (ev->type == DSL_EV_SCENE && ev->scene != DSL_SCENE_WORLD)) {
         close_panel(NULL);
+        g_in_units_lab = 0;
         if (g_corner_win) {
             const DSLUi *ui = dsl_ui(H);
             if (ui) { dsl_esc_drop(ui, g_corner_win); ui->destroy(g_corner_win); }
             g_corner_win = NULL;
+            g_corner_btn = NULL;
+            g_corner_lab_tag = -1;
         }
         if (ev->type == DSL_EV_SCENE && ev->scene != DSL_SCENE_WORLD) {
             weak_clear(&g_applier_base_h);
@@ -1490,7 +1529,7 @@ static void load_settings(void) {
     if (hk && strcmp(hk, "f9") == 0) g_hotkey_code = KEY_F9;
     else if (hk && strcmp(hk, "backquote") == 0) g_hotkey_code = KEY_BACKQUOTE;
     else g_hotkey_code = KEY_F8;
-    g_show_corner = dsl_get_bool(H, ME, "show_corner_button", 0);
+    g_show_corner = dsl_get_bool(H, ME, "show_corner_button", 1);
 }
 
 static void on_setting_change(void *ud, const char *id) {
@@ -1725,6 +1764,7 @@ DSL_EXPORT int dsl_plugin_init(const DSLHost *host, DSLPlugin *self) {
     }
 
     dsl_on_event(H, ME, DSL_EV_FRAME,        DSL_EVF_WORLD, NULL, on_frame_world, NULL);
+    dsl_on_event(H, ME, DSL_EV_WORLD_LOADED, 0,             NULL, on_world_event, NULL);
     dsl_on_event(H, ME, DSL_EV_WORLD_CLOSED, 0,             NULL, on_world_event, NULL);
     dsl_on_event(H, ME, DSL_EV_SCENE,        0,             NULL, on_world_event, NULL);
     dsl_on_setting_change(H, ME, on_setting_change, NULL);

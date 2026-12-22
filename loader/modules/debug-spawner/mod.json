@@ -2,7 +2,7 @@
  "id": "debug-spawner",
  "name": "Debug Spawner",
  "short_name": "Debug Spawner",
- "version": "0.1.0",
+ "version": "0.2.0",
  "author": "AmfiLogos",
  "kind": "code",
  "api": 7,
@@ -13,7 +13,8 @@
  "game_builds": [
   "25846389",
   "27316807",
-  "27498443"
+  "27498443",
+  "27594528"
  ],
  "platforms": {
   "mac-arm64": {
@@ -27,7 +28,7 @@
   "loader>=3.2.0"
  ],
  "conflicts": [],
- "description": "Personal in-game debug and sandbox panel toggled with a hotkey (F8 by default, zero UI clutter when closed). Includes searchable Item Spawner, Skill & Cooldown controls, Unit Vitals & Affecter testing, Monster Spawner, and safe Teleport helpers in native game UI.",
+ "description": "Personal in-game debug and sandbox panel with a native clickable HUD button (on by default, right-drag movable, Units Laboratory aware) and hotkey toggle (F8 by default). Includes searchable Item Spawner, Skill & Cooldown controls, Unit Vitals & Affecter testing, Monster Spawner, and safe Teleport helpers.",
  "settings": [
   {
    "id": "hotkey",
@@ -92,46 +93,46 @@
   {
    "id": "show_corner_button",
    "type": "toggle",
-   "default": false,
+   "default": true,
    "scope": "local",
-   "label": "Show small corner toggle button",
-   "help": "Shows a small draggable button in the corner to open the panel by mouse click. Off by default for zero clutter.",
+   "label": "Show clickable HUD toggle button",
+   "help": "Shows a native dark-gold button in the top-right HUD (right-drag to move, works in normal worlds and Units Laboratory) to open the panel by mouse click. On by default.",
    "i18n": {
     "fr": {
-     "label": "Afficher un petit bouton d'accès",
-     "help": "Affiche un petit bouton déplaçable dans un coin pour ouvrir le panneau à la souris. Désactivé par défaut."
+     "label": "Afficher le bouton HUD cliquable",
+     "help": "Affiche un bouton natif en haut à droite (déplaçable par clic droit, compatible avec le Laboratoire d'unités) pour ouvrir le panneau à la souris. Activé par défaut."
     },
     "de": {
-     "label": "Kleinen Eck-Button anzeigen",
-     "help": "Zeigt eine kleine verschiebbare Schaltfläche zum Öffnen per Mausklick. Standardmäßig aus."
+     "label": "Klickbaren HUD-Button anzeigen",
+     "help": "Zeigt oben rechts einen nativen Button (per Rechtsklick-Ziehen verschiebbar, kompatibel mit dem Einheiten-Labor) zum Öffnen per Mausklick. Standardmäßig aktiv."
     },
     "es": {
-     "label": "Mostrar botón pequeño en esquina",
-     "help": "Muestra un pequeño botón movible en una esquina para abrir el panel con el ratón. Desactivado por defecto."
+     "label": "Mostrar botón HUD clicable",
+     "help": "Muestra un botón nativo arriba a la derecha (movible con clic derecho, compatible con el Laboratorio de Unidades) para abrir el panel con el ratón. Activado por defecto."
     },
     "pt-BR": {
-     "label": "Mostrar botão pequeno no canto",
-     "help": "Exibe um pequeno botão arrastável no canto para abrir o painel com o mouse. Desativado por padrão."
+     "label": "Mostrar botão HUD clicável",
+     "help": "Exibe um botão nativo no canto superior direito (arrastável com botão direito, compatível com o Laboratório de Unidades) para abrir o painel com o mouse. Ativado por padrão."
     },
     "ru": {
-     "label": "Показать маленькую кнопку в углу",
-     "help": "Показывает небольшую перетаскиваемую кнопку в углу для открытия панели мышью. По умолчанию выключено."
+     "label": "Показать кнопку на HUD",
+     "help": "Показывает кнопку в стиле игры в правом верхнем углу (перетаскивается правой кнопкой, совместима с Лабораторией юнитов) для открытия панели мышью. Включено по умолчанию."
     },
     "ja": {
-     "label": "隅に小さな開閉ボタンを表示",
-     "help": "マウスでパネルを開ける小さな移動可能ボタンを表示します（初期設定ではオフ）。"
+     "label": "HUDにクリック開閉ボタンを表示",
+     "help": "右上にゲーム風の開閉ボタンを表示します（右ドラッグで移動可、ユニット実験室対応）。初期設定でオンです。"
     },
     "ko": {
-     "label": "모서리 작은 토글 버튼 표시",
-     "help": "마우스 클릭으로 패널을 열 수 있는 작은 이동식 버튼을 표시합니다(기본값: 꺼짐)."
+     "label": "클릭 가능한 HUD 토글 버튼 표시",
+     "help": "우측 상단에 게임 스타일 버튼을 표시하여 클릭으로 패널을 엽니다(우클릭 드래그 이동, 유닛 실험실 호환). 기본값: 켜짐."
     },
     "zh-Hans": {
-     "label": "显示角落快捷按钮",
-     "help": "在屏幕角落显示一个可拖动的小按钮以便鼠标点击打开面板（默认关闭）。"
+     "label": "显示可点击 HUD 开关按钮",
+     "help": "在右上角显示原生风格按钮（右键拖动位置，兼容单位实验室），可点击打开面板。默认开启。"
     },
     "zh-Hant": {
-     "label": "顯示角落快捷按鈕",
-     "help": "在畫面角落顯示一個可拖動的小按鈕以便滑鼠點擊開啟面板（預設關閉）。"
+     "label": "顯示可點擊 HUD 開關按鈕",
+     "help": "在右上角顯示原生風格按鈕（右鍵拖動位置，相容單位實驗室），可點擊開啟面板。預設開啟。"
     }
    }
   }
@@ -140,47 +141,47 @@
   "fr": {
    "name": "Debug Spawner",
    "short_name": "Debug Spawner",
-   "description": "Panneau de débogage et bac à sable natif (F8 par défaut, aucun encombrement fermé) : générateur d'objets avec recherche, compétences et temps de recharge, stats/effets d'unités, générateur de monstres et téléportation sûre."
+   "description": "Panneau de débogage et bac à sable natif avec bouton HUD cliquable (activé par défaut, compatible Laboratoire d'unités) et raccourci F8 : générateur d'objets, compétences et recharges, stats/effets, monstres et téléportation sûre."
   },
   "de": {
    "name": "Debug Spawner",
    "short_name": "Debug Spawner",
-   "description": "Persönliches Ingame-Debug- und Sandbox-Panel (Standard F8, geschlossen unsichtbar): durchsuchbarer Gegenstands-Spawner, Fertigkeiten & Abklingzeiten, Einheitenwerte/Effekte, Monster-Spawner und sichere Teleportation."
+   "description": "Ingame-Debug- und Sandbox-Panel mit klickbarem HUD-Button (standardmäßig aktiv, Einheiten-Labor-kompatibel) und F8-Taste: Gegenstands-Spawner, Fertigkeiten & Abklingzeiten, Einheitenwerte/Effekte, Monster-Spawner und Teleportation."
   },
   "es": {
    "name": "Debug Spawner",
    "short_name": "Debug Spawner",
-   "description": "Panel personal de depuración y pruebas (F8 por defecto, sin elementos visibles al cerrarse): generador de objetos con búsqueda, habilidades y enfriamientos, estado/efectos de unidades, generador de monstruos y teletransporte seguro."
+   "description": "Panel de depuración y pruebas con botón HUD clicable (activo por defecto, compatible con el Laboratorio de Unidades) y tecla F8: objetos, habilidades y enfriamientos, estado/efectos, monstruos y teletransporte seguro."
   },
   "pt-BR": {
    "name": "Debug Spawner",
    "short_name": "Debug Spawner",
-   "description": "Painel pessoal de depuração e testes (F8 por padrão, sem poluição visual quando fechado): gerador de itens pesquisável, habilidades e recargas, atributos/efeitos de unidades, gerador de monstros e teleporte seguro."
+   "description": "Painel de depuração e testes com botão HUD clicável (ativado por padrão, compatível com o Laboratório de Unidades) e tecla F8: itens, habilidades e recargas, atributos/efeitos, monstros e teleporte seguro."
   },
   "ru": {
    "name": "Debug Spawner",
    "short_name": "Debug Spawner",
-   "description": "Личная панель отладки и песочницы в родном стиле игры (по умолчанию F8, скрыта в закрытом виде): поиск и выдача предметов, навыки и откаты, параметры и эффекты юнитов, спавн монстров и безопасная телепортация."
+   "description": "Панель отладки и песочницы с кнопкой на HUD (включена по умолчанию, совместима с Лабораторией юнитов) и клавишей F8: выдача предметов, навыки и откаты, параметры и эффекты юнитов, спавн монстров и телепортация."
   },
   "ja": {
    "name": "デバッグスポーナー",
    "short_name": "デバッグスポーナー",
-   "description": "ホットキー（初期設定F8・閉じた状態では非表示）で開くデバッグ＆サンドボックスパネル。検索対応アイテム生成、スキル・クールダウン操作、ユニットの体力／状態異常テスト、モンスター召喚、安全テレポートを備えます。"
+   "description": "HUDボタン（初期オン・ユニット実験室対応）とF8キーで開くデバッグ＆サンドボックスパネル。アイテム生成、スキル・クールダウン操作、ユニット体力／状態異常テスト、モンスター召喚、安全テレポートを備えます。"
   },
   "ko": {
    "name": "디버그 스포너",
    "short_name": "디버그 스포너",
-   "description": "단축키(기본 F8, 닫으면 UI 없음)로 여는 인게임 디버그 및 샌드박스 패널입니다. 검색형 아이템 생성, 스킬 및 쿨다운 제어, 유닛 체력/상태이상 테스트, 몬스터 소환, 안전 텔레포트를 제공합니다."
+   "description": "클릭 가능한 HUD 버튼(기본 켜짐, 유닛 실험실 지원)과 F8 단축키로 여는 디버그 및 샌드박스 패널입니다. 아이템 생성, 스킬·쿨다운 제어, 유닛 체력/상태이상 테스트, 몬스터 소환, 안전 텔레포트를 제공합니다."
   },
   "zh-Hans": {
    "name": "调试生成器",
    "short_name": "调试生成器",
-   "description": "快捷键切换的原生风格游戏内调试与沙盒面板（默认 F8，关闭时零界面干扰）：可搜索物品生成、技能与冷却控制、单位生命与状态效果测试、怪物生成和安全传送。"
+   "description": "带可点击 HUD 按钮（默认开启，支持单位实验室）与 F8 快捷键的原生调试沙盒面板：可搜索物品生成、技能与冷却控制、单位生命与状态效果测试、怪物生成和安全传送。"
   },
   "zh-Hant": {
    "name": "除錯生成器",
    "short_name": "除錯生成器",
-   "description": "快捷鍵切換的原生風格遊戲內除錯與沙盒面板（預設 F8，關閉時零介面干擾）：可搜尋物品生成、技能與冷卻控制、單位生命與狀態效果測試、怪物生成與安全傳送。"
+   "description": "附可點擊 HUD 按鈕（預設開啟，支援單位實驗室）與 F8 快捷鍵的原生除錯沙盒面板：可搜尋物品生成、技能與冷卻控制、單位生命與狀態效果測試、怪物生成與安全傳送。"
   }
  }
 }

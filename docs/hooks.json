@@ -192,7 +192,7 @@
    "method": "export il2cpp_init",
    "platforms": {
     "mac-arm64": {
-     "rva": "0x72f3c4",
+     "rva": "0x72f7bc",
      "export": "il2cpp_init"
     },
     "win-x64": {
@@ -211,7 +211,7 @@
    "method": "export il2cpp_init_utf16",
    "platforms": {
     "mac-arm64": {
-     "rva": "0x72f3f8",
+     "rva": "0x72f7f0",
      "export": "il2cpp_init_utf16"
     },
     "win-x64": {
@@ -7831,6 +7831,91 @@
   {
    "owner": "true-ironman",
    "kind": "detour",
+   "method": "Refactor.UI.CreateCampaignPresenter$$OnActivateView",
+   "platforms": {
+    "mac-arm64": {
+     "rva": "0xf748c4"
+    },
+    "win-x64": {
+     "rva": "0xc5c940"
+    }
+   },
+   "active": "always (mod enabled)",
+   "label": "true-ironman CreateCampaignPresenter.OnActivateView",
+   "source": "ds_modloader:loader/modules/true-ironman/true_ironman.c",
+   "key": "true-ironman|true_ironman.c|h_cc_activate|"
+  },
+  {
+   "owner": "true-ironman",
+   "kind": "detour",
+   "method": "Refactor.Main.Event.CreateCampaignRequested$$.ctor",
+   "platforms": {
+    "mac-arm64": {
+     "rva": "0xe647cc"
+    },
+    "win-x64": {
+     "rva": "0xb63890"
+    }
+   },
+   "active": "always (mod enabled)",
+   "label": "true-ironman CreateCampaignRequested..ctor",
+   "source": "ds_modloader:loader/modules/true-ironman/true_ironman.c",
+   "key": "true-ironman|true_ironman.c|h_cc_req_ctor|"
+  },
+  {
+   "owner": "true-ironman",
+   "kind": "detour",
+   "method": "Refactor.UI.CreateCampaignView$$ShowEstablishModePanel",
+   "platforms": {
+    "mac-arm64": {
+     "rva": "0xf76ec4"
+    },
+    "win-x64": {
+     "rva": "0xc60da0"
+    }
+   },
+   "active": "always (mod enabled)",
+   "label": "true-ironman CreateCampaignView.ShowEstablishModePanel",
+   "source": "ds_modloader:loader/modules/true-ironman/true_ironman.c",
+   "key": "true-ironman|true_ironman.c|h_cc_show_establish|"
+  },
+  {
+   "owner": "true-ironman",
+   "kind": "detour",
+   "method": "Refactor.UI.CreateCampaignView$$ShowGameSettingPanel",
+   "platforms": {
+    "mac-arm64": {
+     "rva": "0xf79728"
+    },
+    "win-x64": {
+     "rva": "0xc60f40"
+    }
+   },
+   "active": "always (mod enabled)",
+   "label": "true-ironman CreateCampaignView.ShowGameSettingPanel",
+   "source": "ds_modloader:loader/modules/true-ironman/true_ironman.c",
+   "key": "true-ironman|true_ironman.c|h_cc_show_setting|"
+  },
+  {
+   "owner": "true-ironman",
+   "kind": "detour",
+   "method": "Refactor.UI.CreateCampaignView$$ShowSelectScenarioPanel",
+   "platforms": {
+    "mac-arm64": {
+     "rva": "0xf75980"
+    },
+    "win-x64": {
+     "rva": "0xc610d0"
+    }
+   },
+   "active": "always (mod enabled)",
+   "label": "true-ironman CreateCampaignView.ShowSelectScenarioPanel",
+   "source": "ds_modloader:loader/modules/true-ironman/true_ironman.c",
+   "key": "true-ironman|true_ironman.c|h_cc_show_scenario|"
+  },
+  {
+   "owner": "true-ironman",
+   "kind": "detour",
    "method": "Refactor.Runtime.DungeonBehaviorSimulator$$OnEnterDungeon",
    "platforms": {
     "mac-arm64": {
@@ -7861,6 +7946,40 @@
    "label": "true-ironman InputEventFactory.ConvertUIEventToEventData",
    "source": "ds_modloader:loader/modules/true-ironman/true_ironman.c",
    "key": "true-ironman|true_ironman.c|h_ui_event|"
+  },
+  {
+   "owner": "true-ironman",
+   "kind": "detour",
+   "method": "Refactor.Tick.PassiveActionContainer$$Register",
+   "platforms": {
+    "mac-arm64": {
+     "rva": "0xaf957c"
+    },
+    "win-x64": {
+     "rva": "0x842ea0"
+    }
+   },
+   "active": "always (mod enabled)",
+   "label": "true-ironman PassiveActionContainer.Register",
+   "source": "ds_modloader:loader/modules/true-ironman/true_ironman.c",
+   "key": "true-ironman|true_ironman.c|h_pac_register|"
+  },
+  {
+   "owner": "true-ironman",
+   "kind": "detour",
+   "method": "Refactor.Tick.PassiveActionContainer$$Unregister",
+   "platforms": {
+    "mac-arm64": {
+     "rva": "0xaf999c"
+    },
+    "win-x64": {
+     "rva": "0x843770"
+    }
+   },
+   "active": "always (mod enabled)",
+   "label": "true-ironman PassiveActionContainer.Unregister",
+   "source": "ds_modloader:loader/modules/true-ironman/true_ironman.c",
+   "key": "true-ironman|true_ironman.c|h_pac_unregister|"
   },
   {
    "owner": "true-ironman",

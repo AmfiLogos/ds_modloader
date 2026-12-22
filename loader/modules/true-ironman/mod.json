@@ -2,7 +2,7 @@
  "id": "true-ironman",
  "name": "True Ironman",
  "short_name": "True Ironman",
- "version": "0.1.0",
+ "version": "0.2.0",
  "author": "AmfiLogos",
  "kind": "code",
  "api": 7,
@@ -13,7 +13,8 @@
  "game_builds": [
   "25846389",
   "27316807",
-  "27498443"
+  "27498443",
+  "27594528"
  ],
  "platforms": {
   "mac-arm64": {
@@ -27,7 +28,7 @@
   "loader>=3.2.0"
  ],
  "conflicts": [],
- "description": "Enables safe mid-dungeon saving and resuming on Quit to Title, floor transitions, combat end, settler death, and periodic timers, with optional strict single-slot Ironman mode and full persistence of dungeon patrol waves, room respawns, Core activation, shared task progress, and awakened BeeHive/Mandrake state across reloads.",
+ "description": "Per-world True Ironman game mode toggle in New Campaign (with Load screen badge), safe mid-dungeon save & resume on Quit to Title, floor transitions, combat end, settler death, and periodic timers, optional strict single-slot Ironman mode, and full dungeon reload bugfixes (patrol waves, room respawns, Core state, shared tasks, BeeHive/Mandrake, Slime Regen, Giant Tree HP, Withstand, Last Cinder, and Spiny/Crystal Carapace reflect).",
  "settings": [
   {
    "id": "strict_ironman",
@@ -221,47 +222,47 @@
   "fr": {
    "name": "True Ironman",
    "short_name": "True Ironman",
-   "description": "Active la sauvegarde et reprise fiables en plein donjon (retour au titre, changement d'étage, fin de combat, mort de colon, minuterie) avec mode Ironman strict en option et persistance complète des vagues, réapparitions, noyau, tâches partagées et ruches/mandragores."
+   "description": "Option de mode True Ironman par monde à la création de campagne (avec badge de chargement), sauvegarde/reprise sûre en donjon (quitter, étage, fin de combat, mort, minuterie), mode Ironman strict en option et correctifs complets au rechargement (patrouilles, respawns, noyau, tâches, ruches/mandragores, slime, Arbre Géant, Résistance, Dernière Braise et Carapaces)."
   },
   "de": {
    "name": "True Ironman",
    "short_name": "True Ironman",
-   "description": "Ermöglicht sicheres Speichern und Fortsetzen mitten im Dungeon (Beenden, Ebenenwechsel, Kampfende, Siedlertod, Timer) samt optionalem strengem Ironman-Modus und vollständiger Persistenz von Patrouillenwellen, Raum-Respawns, Kernstatus, Aufgaben und Bienenstock-/Alraunen-Zuständen."
+   "description": "Weltweiter True-Ironman-Schalter bei neuer Kampagne (mit Lade-Badge), sicheres Speichern/Fortsetzen im Dungeon (Beenden, Ebene, Kampfende, Tod, Timer), optionaler strenger Ironman-Modus und vollständige Reload-Bugfixes (Patrouillen, Respawns, Kern, Aufgaben, Bienenstock/Alraune, Schleim-Regen, Riesenbaum-LP, Standhalten, Letzte Glut, Panzer-Reflexion)."
   },
   "es": {
    "name": "True Ironman",
    "short_name": "True Ironman",
-   "description": "Habilita el guardado y reanudación seguros en mitad de una mazmorra (salir al título, cambio de piso, fin de combate, muerte de colono y temporizador), con modo Ironman estricto opcional y persistencia completa de patrullas, reapariciones, núcleo, tareas y colmenas/mandrágoras."
+   "description": "Selector de modo True Ironman por mundo en Nueva Campaña (con insignia al cargar), guardado y reanudación seguros en mazmorra, modo Ironman estricto opcional y correcciones completas al recargar (patrullas, reapariciones, núcleo, tareas, colmenas/mandrágoras, limo, Árbol Gigante, Resistir, Última Brasa y caparazones)."
   },
   "pt-BR": {
    "name": "True Ironman",
    "short_name": "True Ironman",
-   "description": "Habilita salvamento e retomada seguros no meio da masmorra (sair ao título, troca de andar, fim de combate, morte de colono e temporizador), com modo Ironman estrito opcional e persistência completa de patrulhas, respawns, núcleo, tarefas e colmeias/mandrágoras."
+   "description": "Opção de modo True Ironman por mundo em Nova Campanha (com selo na tela de carregar), salvamento e retomada seguros em masmorra, modo Ironman estrito opcional e correções completas ao recarregar (patrulhas, respawns, núcleo, tarefas, colmeias/mandrágoras, slime, Árvore Gigante, Resistir, Última Brasa e carapaças)."
   },
   "ru": {
    "name": "True Ironman",
    "short_name": "True Ironman",
-   "description": "Включает надёжное сохранение и загрузку прямо в подземелье (выход в меню, смена этажа, конец боя, гибель поселенца, таймер), опциональный строгий режим «Железная воля» и полное сохранение волн патрулей, возрождений, состояния ядра, задач и ульев/мандрагор."
+   "description": "Переключатель режима True Ironman для каждого мира при создании кампании (с меткой в списке загрузок), надёжное сохранение и загрузка в подземелье, опциональный строгий режим и полные исправления перезагрузки (патрули, возрождения, ядро, задачи, ульи/мандрагоры, реген слизи, HP Гигантского дерева, Стойкость, Последний уголёк и панцири)."
   },
   "ja": {
    "name": "True Ironman",
    "short_name": "True Ironman",
-   "description": "ダンジョン途中での安全なセーブと再開（タイトル終了・階層移動・戦闘終了・死亡・定期タイマー）を有効にし、厳格アイアンマンモードと巡回ウェーブ・再出現・コア状態・共有タスク・蜂の巣／マンドレイク状態の完全復元を備えます。"
+   "description": "新規キャンペーン作成時のワールド別True Ironman切替（ロード画面バッジ付き）、ダンジョン途中の安全なセーブ／再開、厳格アイアンマン、さらに全リロード不具合修正（巡回・再出現・コア・タスク・蜂の巣／マンドレイク・スライム回復・巨樹HP・踏みとどまり・最後の残り火・甲羅反射）を搭載します。"
   },
   "ko": {
    "name": "True Ironman",
    "short_name": "True Ironman",
-   "description": "던전 도중 안전한 저장 및 이어하기(타이틀 종료, 층 이동, 전투 종료, 정착민 사망, 주기적 저장)를 지원하며, 선택적 엄격 철인 모드와 순찰 웨이브·방 리스폰·코어 상태·공유 작업·벌집/맨드레이크 상태의 완전 복원을 제공합니다."
+   "description": "새 캠페인 생성 시 월드별 True Ironman 토글(불러오기 배지 포함), 안전한 던전 도중 저장 및 이어하기, 선택적 엄격 철인 모드, 모든 던전 재로드 버그 수정(순찰·리스폰·코어·작업·벌집/맨드레이크·슬라임 재생·거대 나무 체력·버티기·마지막 불씨·등껍질 반사)을 제공합니다."
   },
   "zh-Hans": {
    "name": "True Ironman",
    "short_name": "True Ironman",
-   "description": "支持安全可靠的地下城中途存档与读档（退回标题、楼层切换、战斗结束、定居者阵亡与定时存档），提供可选单槽铁人模式，并完整持久化巡逻波次、房间刷新、核心状态、共享任务与蜂巢/曼德拉草状态。"
+   "description": "新建战役时提供分世界 True Ironman 开关（读档界面显示徽章），支持地下城中途安全存档与续玩、可选单槽铁人模式，并完整修复全部地下城重读漏洞（巡逻波次、房间刷新、核心、共享任务、蜂巢/曼德拉草、史莱姆回复、巨树生命、坚守、余烬与甲壳反伤）。"
   },
   "zh-Hant": {
    "name": "True Ironman",
    "short_name": "True Ironman",
-   "description": "支援安全可靠的地下城中途存檔與讀檔（返回標題、樓層切換、戰鬥結束、定居者陣亡與定時存檔），提供可選單槽鐵人模式，並完整持久化巡邏波次、房間刷新、核心狀態、共享任務與蜂巢／曼德拉草狀態。"
+   "description": "新建戰役時提供分世界 True Ironman 開關（讀檔畫面顯示徽章），支援地下城中途安全存檔與續玩、可選單槽鐵人模式，並完整修復全部地下城重讀漏洞（巡邏波次、房間刷新、核心、共享任務、蜂巢／曼德拉草、史萊姆回復、巨樹生命、堅守、餘燼與甲殼反傷）。"
   }
  }
 }
