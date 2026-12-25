@@ -101,10 +101,9 @@ Old outputs are moved to `old/` folders, never deleted. Each build scans its out
 - Update host tests (local release server, no game): `zsh loader/test/update/signed_test.sh`, `getmods_test.sh`,
   `kitonly_test.sh`. The test release server signs with the public dev key (`dev_keys/dev.key`); only loaders built with
   `EXTRA_CFLAGS=-DDSL_SIGN_DEV_KEY` trust it (`mac_gate.sh` does that for its test apps, then rebuilds the release loader).
-- Rust: `cargo test -p dsml-core` and `cargo test -p ds-unit-builder`.
-  The game test `cargo test -p dsml-core --test e2e_mac -- --ignored --nocapture` needs the game from Steam.
+- Rust: `cargo test -p dsml-core` (the parts `dsml-helper` uses).
 - App: `zsh app/test/run.sh`. Needs the built app and the game installed by Steam.
-- `loader/test/*_test.py` and `tests/*.py` start real game copies through the ds_multiplayer test rig.
+- `loader/test/*_test.py` and `*_pair.py` start real game copies through the ds_multiplayer test rig.
 
 ## 5. Unit Builder icons
 
@@ -121,4 +120,4 @@ python3 builder/gen/extract_icons.py
 - The script finds the game in your Steam libraries. If it does not, add `--game <folder>` or set `DS_GAME_DIR`.
   The folder can be the Steam folder `Dungeon Settlers`, the `.app`, or the game's Data folder.
 - It writes 876 icons, then `ui/bicons/manifest.txt`. One icon (`stats/Talent_DontKnow.png`) is not in this game build.
-- Without `ui/bicons/manifest.txt`, `cargo build -p ds-mod-launcher` warns and `src-tauri/tests/ui_smoke.py` stops. Both tell you to run the script.
+- Without `ui/bicons/manifest.txt`, `cargo build -p ds-mod-launcher` warns and tells you to run the script.

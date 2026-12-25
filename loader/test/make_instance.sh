@@ -77,20 +77,6 @@ else
 fi
 codesign -f -s - "$FW/GameAssembly.dylib.rig_tmp" 2>/dev/null
 mv -f "$FW/GameAssembly.dylib.rig_tmp" "$FW/GameAssembly.dylib"
-if [[ ${GATE_RVA:l} != none && $GATE_RVA != 0 ]]; then
-  python3 - "$FW/GameAssembly.dylib" "$GATE_RVA" <<'PY'
-import struct, sys
-va = int(sys.argv[2], 0)
-b = open(sys.argv[1], 'rb').read()
-magic = struct.unpack('>I', b[0:4])[0]
-if magic == 0xCAFEBABE:
-    n = struct.unpack('>I', b[4:8])[0]
-    base = next(struct.unpack('>iiIII', b[8+20*i:28+20*i])[2] for i in range(n) if struct.unpack('>iiIII', b[8+20*i:28+20*i])[0] == 0x0100000C)
-else:
-    base = 0
-print('verify after sign:', b[base+va:base+va+8].hex())
-PY
-fi
 # The live install (or backup of it) may carry the weapon-slot mod's asset changes (catalog.bin + uiprefab bundle). With
 # the STOCK GameAssembly they break campaign loading (QuickSlotUI.Init KeyNotFoundException '4'), so put the stock assets
 # back, but only after checking them against Steam's own seal (source app's CodeResources).

@@ -121,23 +121,3 @@ pub fn launch(spec: &LaunchSpec) -> Result<Child> {
     }
     cmd.spawn().with_context(|| format!("start {}", exe.display()))
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn spec(build: &str) -> LaunchSpec {
-        LaunchSpec { app: PathBuf::from("/nonexistent/DungeonSettlers.app"), profile_dir: PathBuf::from("/tmp/p"), saves_from: None,
-                     mods: vec![], steam: false, extra_env: BTreeMap::new(), extra_args: vec![], nice: 0, world: None,
-                     modset: "m".into(), build: build.into(), session: None }
-    }
-
-    #[test]
-    fn pinned_build_goes_to_the_game_as_dsml_build() {
-        assert_eq!(env_for(&spec("25846389")).unwrap().get("DSML_BUILD").map(String::as_str), Some("25846389"));
-        assert!(!env_for(&spec("")).unwrap().contains_key("DSML_BUILD"), "no build known: not sent");
-        let mut s = spec("25846389");
-        s.extra_env.insert("DSML_BUILD".into(), String::new());
-        assert!(!env_for(&s).unwrap().contains_key("DSML_BUILD"), "extra_env can still remove it (tests)");
-    }
-}

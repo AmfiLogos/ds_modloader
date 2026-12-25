@@ -33,7 +33,7 @@ Faster restart at the title if possible." (PLAN_V13 R5)
   the system made a staged test copy the front app for a moment while focus moved between other apps (4 guard kills).
 
 ## Proof (copy V = APFS clone of copy S, Steam gate off, hidden + muted, stage -20000,-20000, no activation; leases loaderui)
-Tool: `test/soft/v13_test.py cold|prewarm|world|life|flowk`. Out: `test_env/soft_out/v13_final_*`.
+Tool: `test/soft/v13_test.py cold|prewarm|world|life` (flowk: removed 2026-12-25, it needed gcd-cdr). Out: `test_env/soft_out/v13_final_*`.
 Load average 6-9 (other lanes running). "In game" = A's dsl_soft_apply -> B's window shown (B's own log line).
 
 | case | run 1 | run 2 | run 3 |

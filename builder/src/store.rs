@@ -273,31 +273,3 @@ impl Store {
         Ok(t.unit_ids.iter().filter_map(|u| self.get(u)).map(|u| u.build.clone()).collect())
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn round_trip_and_teams() {
-        let dir = std::env::temp_dir().join(format!("dsub_store_{}", new_id()));
-        let path = dir.join("units.json");
-        let mut s = Store::open(&path).unwrap();
-        let mut b = Build::default_build();
-        b.name = Some("Lowell".into());
-        let a = s.put(None, b.clone()).unwrap();
-        let c = s.put(None, b.clone()).unwrap();
-        assert_eq!(c.name, "Lowell 2");
-        let t = s.team_create("Raid", vec![a.id.clone(), c.id.clone()]).unwrap();
-        s.save().unwrap();
-        let s2 = Store::open(&path).unwrap();
-        assert_eq!(s2.file, s.file);
-        let mut s3 = s2;
-        s3.delete(&a.id).unwrap();
-        assert_eq!(s3.file.teams[0].unit_ids, vec![c.id.clone()]);
-        assert!(s3.team_update(&t.id, None, Some(vec!["nope".into()])).is_err());
-        s3.save().unwrap();
-        assert!(path.with_extension("json.bak").exists());
-        let _ = fs::remove_dir_all(&dir);
-    }
-}

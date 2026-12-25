@@ -1,6 +1,6 @@
 //! The stat sheet: a line-by-line port of the wiki builder's pure core (site/builder/builder.js: computeBuild,
 //! hitBonusOf, the tree / skill point / stacking-passive helpers). Same operations in the same order on f64, so
-//! the numbers are the builder's to the last bit (tests/sheet_vs_builder.rs runs builder.js in node and compares).
+//! the numbers were the builder's to the last bit (compared with builder.js in node, 2026-10-14).
 //! Owner rule (CORE_TRUTHS.md, 2026-10-14): conditional and acquired passives fold at their MAXIMUM on a hand-built
 //! unit, on purpose. This is the builder's sheet, not an at-rest game unit.
 use crate::data::{dsb, js_num, truthy, Adj, PassiveGrant};

@@ -2,7 +2,7 @@
 //! link (`cmd_wiki` in ~/ds_multiplayer/ext/pvp/src/pvp_units.c). Port of `wk_decode` / `wk_json` / `wk_hash`
 //! (pvp_wiki.c), `pb_entry` / `pb_stored_majors` (pvp_build.c), `fe_new_guid` / `fe_new_id` / `fe_progress_sig`
 //! (fe/fe_save.c) and `jparse` / `jdump` / `jcanon` / `jhash` (fe/fe_json.c). With the same seed (`fe_guid_seed`)
-//! the entry is byte-identical to the C one (tests/export_vs_c.rs runs both).
+//! the entry was byte-identical to the C one (671 cases, 2026-10-14).
 //! Tables: data/unit_tables.json (gen/gen_unit_tables.js: the game tables of build 25846389 + the builder's link
 //! index order), the same facts as the C headers pvp_unit_tables.h / pvp_wiki_tables.h.
 //! The link is decoded HERE with the C decoder's rules (an index outside the tables refuses the link, as the mod

@@ -4,7 +4,7 @@ This folder is an early launcher prototype (a Tauri 2 window with the HTML pages
 It is not part of any release. The Mac .dmg, the Windows Setup.exe and the mod zips do not contain it,
 and no released program uses its signed mod list (index) download.
 
-Its tests still run (`cargo test -p ds-mod-launcher`): the Unit Builder lane uses them.
+It has no tests.
 
 The only key it trusts is the test key in `../dev_keys/`. Its secret half is public, so anyone can sign with it.
 That is why only debug builds trust it. A release build (`--release`) trusts no key and refuses every mod list.

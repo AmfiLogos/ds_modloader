@@ -3,7 +3,7 @@ fn main() {
     // builder/gen/extract_icons.py writes them from the builder's own installed game, then manifest.txt last.
     println!("cargo:rerun-if-changed=../ui/bicons/manifest.txt");
     let manifest = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../ui/bicons/manifest.txt");
-    // A warning, not a stop: workspace builds and merge checks run without the game. The UI smoke test stops instead.
+    // A warning, not a stop: workspace builds and merge checks run without the game.
     if !manifest.is_file() {
         println!("cargo:warning=Unit Builder icons missing (ui/bicons/manifest.txt). They are game art, not in git. \
                   Run: python3 builder/gen/extract_icons.py (needs UnityPy + Pillow; --game <folder> or DS_GAME_DIR \

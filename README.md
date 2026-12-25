@@ -197,8 +197,8 @@ Releases for auto-update: tag `v0.1.N` in ds_modloader with the assets `Dungeon-
 `.zip`) and `Dungeon-Settlers-Modded-Windows.zip` (the kit zip; the Setup.exe alone is not enough), built with the same
 number in `RELEASE` (or `DSM_RELEASE`): a kit whose RELEASE is not the tag's number is refused. Mod zips
 `<id>-0.1.N.zip` (tag `<id>-v0.1.N`) in their own repos, the same number as their mod.json. GitHub's asset digest is
-the checksum (a `<asset>.sha256` file also works). Tests: `loader/test/update/` (Mac, local release server) and
-`loader/start/win/test/update_test.sh` (wine).
+the checksum (a `<asset>.sha256` file also works). Tests: `loader/test/update/` (Mac, local release server); the
+Windows update runs on a Windows VM (ds_multiplayer `win/winbot`).
 
 ## Mod Launcher (step 1, Mac; older design notes)
 
@@ -220,16 +220,9 @@ Plan: `research/plan_launcher.md` in ds_multiplayer. Owner decisions: ds_multipl
 - `dev_keys/`: DEV ONLY test key pair (see its README).
 
 Tests:
-- `cargo test -p dsml-core` : unit tests + local-server download tests.
-- `cargo test -p dsml-core --test e2e_mac -- --ignored --nocapture` : fake Steam library (APFS clone of the
-  real app, read only) -> signed index -> copies -> hidden launch (-batchmode, background-only, guard kills on
-  any visible window) -> the multiplayer dylib answers on its socket. Checks the owner's prefs, settings and
-  real GameAssembly are unchanged. Test files go to `test_env/` (git-ignored).
-  `worlds_hell_and_client_mod_compose` (same command): two worlds, Hell (gameplay) + weapon slot (client) as
-  byte-patch mods on one copy, plain world on another; the Hell copy boots to the title screen hidden.
-- `loader/test/weapon_slot_pair.py [--mod host|guest]`: weapon-slot is client only (0.2.0): a player WITH it and a
-  player WITHOUT it play one lockstep game (weapon swap, casts through the weapon button), 0 desyncs. The old
-  launcher-era test (5-slot weapon-slot 0.1) is in `tests/old/`.
+- `cargo test -p dsml-core`: unit tests of the parts `dsml-helper` uses (Steam detection, checksums, copy identity, Mach-O).
+- `loader/test/weapon_slot_pair.py [--world fill]`: a host and a guest, both with weapon-slot (scope gameplay since 0.3.0), play
+  one lockstep game (weapon swap, casts from the weapon slot, a refused write to it), 0 desyncs.
 
 Env: `DSML_ROOT` (launcher folder, default `~/Library/Application Support/DSModLauncher`), `DSML_INDEX_URL`
 (default: placeholder GitHub URL), `DSML_STOCK_DIRS` (verified stock asset copies, optional).

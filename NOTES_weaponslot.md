@@ -1,5 +1,9 @@
 # Weapon-skill slot: client or gameplay? (launcher lane, 2026-10-15)
 
+State 2026-12-25: the shipped weapon-slot 0.3.0 has scope gameplay and its own 5th slot. Its tests are
+`loader/test/weapon_slot_test.py`, `weapon_slot_pair.py` (both players have the mod) and `win/weapon_slot_vm.py`.
+The pair tests of 0.1 and 0.2 named below are in the git history (last in commit db67903c).
+
 Test: tests/weaponslot_pair.py (host WITH the mod, 5 quick slots; guest stock). Results in test_env/pair/.
 - Run 1 (05:01, full-state check on): 24 host casts of the weapon skill (UseSkillTargetRequested, the real input
   path), guest replayed them with the same cooldowns (e.g. SummonBubbling host 11.58 / guest 11.49), all step

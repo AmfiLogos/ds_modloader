@@ -1,4 +1,4 @@
-// sound-probe: TEST ONLY module for sound_fix_test.py (never shipped). Drives the Options window's sound sliders the
+// sound-probe: TEST ONLY module for silent_test.py (never shipped). Drives the Options window's sound sliders the
 // player's way and reads the mixers back. Requests: <DSRIG_DIR>/sound_probe_req.txt, one line, polled at
 // StandaloneInputModule.UpdateModule (EventSystem.Update ticks it every frame, main thread):
 //   state            the SoundManager's mixer (the one the game's sounds play through): its 5 exposed volumes; the stored

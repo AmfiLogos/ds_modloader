@@ -7,7 +7,8 @@ a guard kills every test process if a window with alpha > 0 is inside a display 
   v13_test.py prewarm <n> <out>  A at the title -> prewarm -> B ready and waiting -> Apply, n swaps
   v13_test.py world <out>        prewarm at the title, A loads a world: prewarm stopped; Apply + prewarm REFUSED in a world
   v13_test.py life <out>         same set kept; 20 s cap; set mismatch -> cold; A killed -> waiting B quits
-  v13_test.py flowk <n> <out>    flow K at the title (world with other mods -> restart into it), n fresh runs
+profile1.json (one mod) and profile2.json (that mod + one more) in the copy are the two mod sets; not gcd-cdr or sound-fix:
+the loader refuses both since build 27316807. Flow K (world with other mods -> restart into it) is in ../l1_v13_test.py.
 Lease: rig.py lease loaderui --pid <this pid>; released at the end (not when the lane already held that pair).
 B's multiplayer control socket: env DSRIG_DIR=<V>/rigB or rigC (data/ links to <V>/data), so A keeps its own;
 DSL_LOG_DIR=<V> for every process (logs + softrestart/ stay in one place).
@@ -24,10 +25,9 @@ def _soft_nice(n):                                         # preexec_fn: never f
 
 
 X = os.environ.get('V13_COPY', 'V'); I = r.idir(X)
-SDIR = os.path.join(I, 'softrestart'); RIGB = os.path.join(I, 'rigB'); MODS = os.path.join(I, 'data', 'Mods')
+SDIR = os.path.join(I, 'softrestart'); RIGB = os.path.join(I, 'rigB')
 STAGE = '-20000,-20000'
 SAVE = 'ElvenExpedition__AutoSave_f816ebc6195c432c9fff754b75ee3738_0'
-GUID = 'f816ebc6-195c-432c-9fff-754b75ee3738'
 SAVE_SEED = os.path.join(r.SEED_DATA, 'Saves', SAVE + '.json')
 RIG = os.path.expanduser('~/ds_multiplayer/rig/rig.py'); LANE = os.environ.get('V13_LANE', 'loaderui')
 def rigdir(k):                                           # generation k of the chain: A = 0 (the copy), then rigB / rigC
@@ -396,46 +396,10 @@ def run_life(out, summary):
     summary['orphan_quit_s'] = round(time.time() - t_k, 2)
 
 
-def run_flowk(n, out, summary):
-    res = []
-    for i in range(n):
-        os.makedirs(MODS, exist_ok=True)
-        for f in glob.glob(os.path.join(MODS, '*.json')):
-            os.makedirs(os.path.join(MODS, 'old'), exist_ok=True); os.replace(f, os.path.join(MODS, 'old', os.path.basename(f) + '.%d' % time.time()))
-        json.dump({'enabled': ['multiplayer'], 'order': ['multiplayer']}, open(os.path.join(MODS, 'active.json'), 'w'))
-        json.dump({'worlds': {GUID: 'gcd-cdr+multiplayer'}}, open(os.path.join(MODS, 'worlds.json'), 'w'))
-        a = start_a(os.path.join(MODS, 'active.json'), {'DSML_SESSION': os.path.join(MODS, 'worlds.json'), 'DSML_DATA': os.path.join(I, 'data')})
-        wait_status(A_SOCK, lambda s: s.get('scene') == 1 and not s.get('busy'), 'A title')
-        time.sleep(2)
-        send(A_SOCK, {'cmd': 'load_save', 'name': SAVE}, 20)
-        check(f'flow K {i + 1}: world check refused', wait_log('world check: REFUSED', 30))
-        time.sleep(1.5)
-        clear_swap_flags()
-        t_req = time.time(); request('reg_request.json', {'cmd': 'k_ok'})
-        dt, g, b, gone = swap(a, t_req, f'flow K {i + 1}')
-        st = wait_status(A_SOCK, lambda s: s.get('scene') == 2 and not s.get('busy'), 'B in the world', 60)
-        L = logs()
-        act = json.load(open(os.path.join(MODS, 'active.json')))
-        ok = 'reg: running gameplay set gcd-cdr ' in L and 'uses this mod set: allowed' in L and 'gcd-cdr' in act.get('enabled', []) and gone
-        check(f'flow K {i + 1}: B in the world with gcd-cdr + multiplayer, pending -> active.json, A exited', ok, (act, gone))
-        res.append({'request_to_shown_s': round(dt, 3), 'apply_to_shown_s': g, 'b_status': {k: st.get(k) for k in ('scene', 'map', 'speed', 'busy')}})
-        keep_logs(out, f'flowk{i + 1}')
-        for p in game_pids():
-            try:
-                send(A_SOCK, {'cmd': 'quit'}, 3)
-            except Exception:
-                pass
-            time.sleep(3)
-            if alive(p):
-                os.kill(p, signal.SIGKILL)
-        time.sleep(1)
-    summary['flowk'] = res
-
-
 def main():
     signal.signal(signal.SIGTERM, lambda *_: (_ for _ in ()).throw(SystemExit('SIGTERM')))   # timeout: still clean up (finally)
     mode = sys.argv[1]
-    n = int(sys.argv[2]) if mode in ('cold', 'prewarm', 'flowk') else 0
+    n = int(sys.argv[2]) if mode in ('cold', 'prewarm') else 0
     out = os.path.expanduser(sys.argv[-1]); os.makedirs(out, exist_ok=True)
     if game_pids():
         raise SystemExit(f'copy V already running: {game_pids()}')
@@ -449,8 +413,6 @@ def main():
             run_world(out, summary)
         elif mode == 'life':
             run_life(out, summary)
-        elif mode == 'flowk':
-            run_flowk(n, out, summary)
     except Exception as e:
         check('run finished', False, repr(e))
     finally:

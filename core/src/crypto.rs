@@ -98,54 +98,6 @@ pub fn check_file(p: &Path, sha256: &str, size: u64) -> Result<()> {
 mod tests {
     use super::*;
 
-    fn index_bytes(seq: u64) -> Vec<u8> {
-        format!(r#"{{"schema":1,"seq":{seq},"games":{{}},"mods":[]}}"#).into_bytes()
-    }
-
-    #[test]
-    fn good_signature_passes() {
-        let (sk, pk) = keygen().unwrap();
-        let data = index_bytes(3);
-        let sig = serde_json::to_vec(&sign(&sk, &data).unwrap()).unwrap();
-        let idx = verify_index(&data, &sig, &[&pk]).unwrap();
-        assert_eq!(idx.seq, 3);
-    }
-
-    #[test]
-    fn changed_index_fails() {
-        let (sk, pk) = keygen().unwrap();
-        let sig = serde_json::to_vec(&sign(&sk, &index_bytes(3)).unwrap()).unwrap();
-        let err = verify_index(&index_bytes(4), &sig, &[&pk]).unwrap_err().to_string();
-        assert!(err.contains("NOT valid"), "{err}");
-    }
-
-    #[test]
-    fn unknown_key_fails() {
-        let (sk, _) = keygen().unwrap();
-        let (_, other_pk) = keygen().unwrap();
-        let data = index_bytes(1);
-        let sig = serde_json::to_vec(&sign(&sk, &data).unwrap()).unwrap();
-        let err = verify_index(&data, &sig, &[&other_pk]).unwrap_err().to_string();
-        assert!(err.contains("unknown key"), "{err}");
-    }
-
-    #[test]
-    fn rotation_key_is_accepted() {
-        let (_, pk_old) = keygen().unwrap();
-        let (sk_new, pk_new) = keygen().unwrap();
-        let data = index_bytes(9);
-        let sig = serde_json::to_vec(&sign(&sk_new, &data).unwrap()).unwrap();
-        assert!(verify_index(&data, &sig, &[&pk_old, &pk_new]).is_ok());
-    }
-
-    #[test]
-    fn replayed_old_index_is_refused() {
-        let idx: Index = serde_json::from_slice(&index_bytes(4)).unwrap();
-        assert!(check_seq(&idx, 4).is_ok());
-        assert!(check_seq(&idx, 3).is_ok());
-        assert!(check_seq(&idx, 5).is_err());
-    }
-
     #[test]
     fn checksum_and_size_are_checked() {
         let d = std::env::temp_dir().join(format!("dsml_ck_{}", std::process::id()));

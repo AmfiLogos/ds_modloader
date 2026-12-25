@@ -132,8 +132,8 @@ Update method for a tick and never polls for these.
 - **Scope.** mod.json `"scope": "gameplay" | "client"`. The default is gameplay, the same as the launcher's `model.rs`.
   RULE (owner 2026-11-01, weapon slot: "it's client only"): a `scope: client` mod never writes game data (no sim state,
   no save field, no AI choice); it changes views only, and may answer a read the stock game cannot make (weapon-slot:
-  GetSkillAt index 4). Its actions go through the game's own orders. Guard: weapon_slot_pair.py (a player with the mod +
-  a player without it, 0 desyncs).
+  GetSkillAt index 4). Its actions go through the game's own orders. (weapon-slot itself is gameplay
+  again since 0.3.0; weapon_slot_pair.py now tests two players who both have it.)
   After the modules start, the loader writes `<log dir>/dsload_modset.json` with the gameplay and client modules
   that really run (id, version, sha256 of each file in `platforms.mac-arm64.files`, else of the dylib) plus the
   `provided` (data / patch) ids. Modules read the same JSON with `host->gameplay_mods()`, for example for the HELLO
@@ -194,8 +194,7 @@ To refresh the MP snapshot: re-copy `~/ds_multiplayer/src` (+ `win/math/{math_ma
   own bundle id, background-only) + `test/install_mods.sh <App> test/profile_game.json` (launcher layout, re-seal).
   `test/lrig.py` = copy of rig.py with own instance folder (`test_env/instances`), injects
   `dsload.dylib` (+ `LRIG_EXTRA_INSERT`); hidden `-batchmode`, guard process, no lease used.
-- `test/game_test.py`: single-player rig smoke through dsload. `test/mp_host_test.py`: single-copy multiplayer host
-  session through dsload (see Results).
+- Test files named below that are no longer in the tree were removed on 2026-12-25 (last in commit db67903c).
 
 ## Results (2026-10-14)
 - Host test: 20/20 PASS (`test/run_tests.sh`).

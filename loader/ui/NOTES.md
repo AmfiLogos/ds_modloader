@@ -32,10 +32,7 @@ Plan: ~/ds_multiplayer/research/MASTER_PLAN.md (L2 row). Contract with the loade
 3. dsl_apply_mods(): keep hidden / loader-internal mods enabled in pending.json.
 
 ## Test (game copy Y, never the owner's screen)
-`test/build_test.sh` = the loader exactly as L1's build.sh makes it (it compiles ui/*.c) + test module dsltest-win
-(adds a tab through host->menu_add_tab with --tab). Modules from ~/ds_launcher_l1core/loader/build/mods. `test/ui_test.py <out> [--tab] [--apply]` (lease a pair first).
-Clicks call the named control's callback (L1's uikit_test covers the kit's mouse path). Frames: <out>/ui/*.png,
-soft restart frames <out>/softcap/.
+The test (ui_test.py, build_test.sh, the module dsltest-win) was removed on 2026-12-25; last in commit db67903c.
 - 2026-10-15 19:18 run9 (--tab): 25/25 PASS, no guard violation. 19:24 run16 (--apply): all PASS; A gone 6.3 s after
   Apply, B runs with gcd-cdr, B opens the Mods window by itself after the swap; loading screen frames clean.
 - 19:40 run17 (--tab, L1 loader aa77a3d + world mode): all PASS. 19:42 run19 (--apply, real dsl_apply_mods): all PASS;
