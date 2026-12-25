@@ -384,7 +384,7 @@ v0.1.19 candidate (`dsload.dylib` of the release build folder). One hidden test 
 own bundle id, window invisible, sound muted, 960x540 windowed). Cases run round-robin, 3 rounds, so the Mac's load
 hits every case alike.
 
-Marker: a small test library (`loader/test/boottime/boot_probe.c`) reads the game's `MainFlow` object between frames
+Marker: a small test library reads the game's `MainFlow` object between frames
 and writes the time when `_currentScene` = Title and `_bootReady` = 1. Time 0 = the process start time from the
 kernel. In every loader run this marker and the loader's own log line "boot done (title ready)" agree within 0.01 s.
 After that moment the game fades the title in (about 1.7 s); that part is the same game code in every case and is
@@ -413,7 +413,7 @@ Notes:
 - Why the loader is fast: the stock game holds its first scene until the Unity splash ends (about 4 s here), then
   loads with a capped frame rate. The loader cancels that wait and draws the same logos over the load, runs frames
   uncapped and sets loading priority High until the title (`loader/src/dsl_soft.c`, `dsl_fastboot.c`).
-- Script: `loader/test/boottime/boot_compare.py` (results, logs and probe lines per run in its output folder).
+- Script and test library: `loader/test/boottime/` in the git history (removed 2026-12-25, last in commit db67903c).
 
 ### Windows (from earlier logs, not measured for this guide)
 

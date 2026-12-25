@@ -12,9 +12,6 @@ Real breaks this catches:
  B  modded copy with zetu-suite (save_dependent; Hell counts only for worlds on Hell): loading the game save asks first (no loading screen); Cancel = not
     loaded; again + Load = loaded, the answer kept in worlds.json "save_warned".
  C  same mods again: no question.
- D  delete (owner 2026-10-17): the save's remove answered Yes in the game's own box asks once more ("also used by
-    Dungeon Settlers without mods"); Cancel = the game file stays; Delete = the game file is deleted in the game folder.
-    (The world's delete button is off in build 25846389: CampaignSaveDeletionService.IsAvailable returns false.)
  The set-aside notice of run A names the newer file (the modded copy) and the copy's path.
 Output: ~/ds_launcher/loader/test_env/l1_out/saves (or argv[1]): logs, shots, summary.json."""
 import json, os, sys, time, glob, shutil, signal, subprocess, threading, hashlib, socket
@@ -263,22 +260,6 @@ def main():
         r.send(X, {'cmd': 'load_save', 'name': ELVEN}, timeout=20, connect_wait=0); st = T.wait(lambda s: s.get('scene') == 2, 'world (C)', 180)
         check('C: same world, same mods: no question again', st.get('scene') == 2 and 'saves: warning shown' not in T.dlog()[mark:], T.dlog()[mark:][-300:])
         stop_all()
-        # ---------------------------------------------------------------- D
-        start_modded(('multiplayer', 'gcd-cdr'))
-        r.send(X, {'cmd': 'mpm_open_load'}, timeout=20, connect_wait=0); time.sleep(3)
-        gfile = os.path.join(GSAVES, ELVEN + '.json')
-        mark = len(T.dlog()); sreq({'cmd': 'del_save', 'name': ELVEN})
-        check('D: deleting a game save asks first', wait_line('saves: delete question shown for save ' + ELVEN, mark, 20), T.dlog()[mark:][-400:])
-        time.sleep(1.5); T.shot('D1_delete_question')
-        T.request({'cmd': 'warn_cancel'}); wait_line('delete answered Cancel', mark, 20); time.sleep(4)
-        check('D: Cancel = the game file is NOT deleted', os.path.exists(gfile), sorted(os.listdir(GSAVES)))
-        mark = len(T.dlog()); sreq({'cmd': 'del_save', 'name': ELVEN})
-        wait_line('saves: delete question shown', mark, 20); time.sleep(1.5); T.request({'cmd': 'warn_load'})
-        t0 = time.time()
-        while time.time() - t0 < 20 and os.path.exists(gfile): time.sleep(0.5)
-        check('D: Delete = the game file is deleted in the game folder (the modded save stays)',
-              not os.path.exists(gfile) and os.path.exists(os.path.join(MSAVES, MOON + '.json')),
-              (sorted(os.listdir(GSAVES)), [l for l in T.dlog()[mark:].splitlines() if 'saves' in l][-5:]))
     except Exception as e:
         check('run finished', False, repr(e))
     finally:

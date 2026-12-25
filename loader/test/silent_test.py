@@ -13,7 +13,7 @@ import json, os, re, shutil, subprocess, sys, time
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
 os.environ.setdefault('DSL_TEST_COPY', 'V')
 import lrig as r
-import sound_fix_test as sf                        # probe / state / open_window on the same copy (sf.X)
+import sound_probe as sf                           # probe / state / open_window on the same copy (sf.X)
 X, I, LB, H = sf.X, sf.I, sf.LB, sf.H
 checks = []
 sf.checks = checks                                 # sf.slider_case's checks count here too
@@ -46,7 +46,7 @@ def up(out):
                     '-o', os.path.join(pd, 'sound-probe.dylib'), os.path.join(HERE, 'sound_probe.c')], check=True)
     subprocess.run(['codesign', '-f', '-s', '-', os.path.join(pd, 'sound-probe.dylib')], capture_output=True)
     json.dump({'id': 'sound-probe', 'name': 'sound probe (test)', 'version': '0.0.1', 'kind': 'code', 'api': 2, 'scope': 'client',
-               'game_builds': ['25846389'], 'platforms': {'mac-arm64': {'entry': 'sound-probe.dylib'}}}, open(os.path.join(pd, 'mod.json'), 'w'), indent=1)
+               'game_builds': [sf.DS_BUILD], 'platforms': {'mac-arm64': {'entry': 'sound-probe.dylib'}}}, open(os.path.join(pd, 'mod.json'), 'w'), indent=1)
     en = ['sound-probe', 'sound-fix']
     prof = os.path.join(out, 'profile.json'); json.dump({'enabled': en, 'order': en}, open(prof, 'w'))
     for p in ('dsload.log', 'player.log', 'sound_probe_req.txt', 'listener_req.txt', 'softrestart'):
@@ -99,7 +99,7 @@ def flow(prof):
     v = listener(); check(f'title: AudioListener.volume 0 ({v})', v == 0.0)
     S1 = sf.open_window()
     check('Options window open', S1['window'] is not None, S1['raw'])
-    S = sf.slider_case('title', 1, 37, True, S1)
+    S = sf.slider_case('title', 1, 37, S1)
     v = listener(); check(f'after a slider change: AudioListener.volume 0 ({v})', v == 0.0)
     log('mute', sf.probe('mute 1 1', 'mute')); time.sleep(1.5); S = sf.state()
     check('Mute BGM on: the mixer still follows the settings (BGM -80 dB)', sf.near(S['game'].get('BGM'), -80.0), S['raw'])

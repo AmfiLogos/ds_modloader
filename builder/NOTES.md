@@ -33,21 +33,11 @@ Every hand choice is a field of `Build`: race, bg, inds (traits), lvl, tal (tale
 (typed stats), insctrees + learned (skill trees, learned skills), insc, souls, acqInds, elix, cond, eq + tags
 (gear per slot with stat rolls), name, portrait.
 
-## Tests (all green, 2026-10-14)
+## Tests
 
-`nice -n 19 cargo test --release -j 4` (needs node, cc, zlib; tests skip with a note when one is missing).
-
-- `tests/sheet_vs_builder.rs`: builder.js runs in node (`tests/node/builder_ref.js`, its pure core + `validate()`
-  lifted from the UI closure) on 500 random builds (seed 11 x400, seed 424242 x100; `DSB_CASES=N` for more).
-  Legal and illegal picks, typed stats, elixirs, needs, stacking passives, rolls, bad inputs.
-  - sheet: 114 377 numbers compared, exact same double (no tolerance), stat key order included: **0 differences**
-  - validate: 500 builds, 0 differences, and a second pass changes nothing
-  - links: 500 builds + 60 teams of 3: Rust v1 codes byte-equal to the builder's, each side decodes the other's
-    (v1, v2, `#b=`, `#b=~`): **0 differences**
-  - the builder's own selftests (D.selftest): pass
-- `tests/export_vs_c.rs`: compiles the PvP mod's C with `tests/c_harness/harness.c`, same links + seed:
-  671 cases (648 units built, 70 refusals), 671 identical, 0 differences (full log: `tests/c_harness/last_run.txt`).
-- `tests/handoff.rs`: export file + store round trip.
+None in this repo: the crate is used only by the prototype in `src-tauri/`, which does not ship. The builder that
+ships is the C one in ds_custommodes; its proof against builder.js is `builder/test/run_eq.sh` there. The Rust comparison tests
+(sheet, links, export; 0 differences on 2026-10-14) are in the git history before 2026-12-25.
 
 Known divergences from the C (only on links no encoder writes): an index >= 2^31 is undefined behaviour in C;
 here it is refused (list / race / item) or skipped (tag / stat / stack / portrait). Duplicate JSON keys sort
@@ -94,8 +84,7 @@ WhiteDemon, 1 to 8 units, wrong data fingerprint).
 App commands, not a plugin. Wired into the launcher (2026-10-14): root workspace member, `src-tauri/src/main.rs`
 handler list + managed state; the UI is `ui/builder.js` / `ui/builder.css` (Unit Builder + My Units tabs), icons
 extracted from the installed game by `gen/extract_icons.py` into `ui/bicons/` (game art, not in git; the
-`src-tauri` build and `ui_smoke.py` stop with a message when the folder is missing). Tests: `cargo test -p ds-mod-launcher --test builder_cmds` (the
-commands through the mock IPC), headless UI: `src-tauri/tests/ui_smoke.py` against `examples/ui_bridge.rs`.
+`src-tauri` build warns when the folder is missing).
 The wiring steps were:
 1. `src-tauri/Cargo.toml`: `ds-unit-builder = { path = "../builder", features = ["tauri"] }`; remove the
    `[workspace]` table from builder/Cargo.toml and add `"builder"` to the root workspace members.
@@ -115,7 +104,6 @@ skill costs, quick bar, stacking passives). Errors are `Err(String)` written for
 node gen/gen_tables.js                                  # data/dsb.json from site/builder/data.js
 node gen/gen_unit_tables.js > data/unit_tables.json     # export tables (game tables + builder link order)
 python3 gen/extract_icons.py                            # ../ui/bicons/ from the installed game (UnityPy, Pillow)
-nice -n 19 cargo test --release -j 4
 ```
 The link fingerprint changes with the data: old links then say "made with other wiki data". Units in
 units.json keep working (stored by key).

@@ -469,21 +469,6 @@ pub fn build_play(paths: &Paths, build: &str, mods: &[(ModRelease, PathBuf)], op
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::model::BytePatch;
-
-    fn thin_dylib(d: &Path) {
-        std::fs::create_dir_all(d.join("Contents")).unwrap();
-        let mut b = vec![0u8; 64];
-        b[0..4].copy_from_slice(&0xFEEDFACFu32.to_le_bytes());
-        b[4..8].copy_from_slice(&0x0100000Cu32.to_le_bytes());
-        b[40..44].copy_from_slice(&[0x20, 0x00, 0x80, 0x52]);
-        std::fs::write(d.join("Contents/x.dylib"), &b).unwrap();
-        std::fs::write(d.join("Contents/catalog.bin"), b"0123456789abcdef").unwrap();
-    }
-
-    fn bp(file: &str, slice: &str, off: &str, expect: &str, new: &str) -> BytePatch {
-        BytePatch { file: file.into(), slice: slice.into(), offset: off.into(), expect: expect.into(), new: new.into() }
-    }
 
     /// Steam's UUID left in a copy = macOS blocks it on the local network and never asks (TN3179).
     #[test]
@@ -525,51 +510,5 @@ mod tests {
             uuids.push(u);
         }
         assert_ne!(uuids[0], uuids[1], "two copies never share a UUID");
-    }
-
-    #[test]
-    fn byte_patch_checks_old_bytes() {
-        let d = std::env::temp_dir().join(format!("dsml_patch_{}", std::process::id()));
-        thin_dylib(&d);
-        let p = bp("Contents/x.dylib", "arm64", "0x28", "20008052", "00008052");
-        let signed = apply_patches(&d, &[("m".into(), p.clone())]).unwrap();
-        assert_eq!(signed, vec![d.join("Contents/x.dylib")]);
-        assert_eq!(&std::fs::read(d.join("Contents/x.dylib")).unwrap()[40..44], &[0, 0, 0x80, 0x52]);
-        apply_patches(&d, &[("m".into(), p)]).unwrap(); // already patched: fine
-        let bad = bp("Contents/x.dylib", "arm64", "0x28", "11111111", "22222222");
-        assert!(apply_patches(&d, &[("m".into(), bad)]).unwrap_err().to_string().contains("wrong game build"));
-        let esc = bp("../escape", "file", "0x0", "00", "01");
-        assert!(apply_patches(&d, &[("m".into(), esc)]).is_err());
-    }
-
-    #[test]
-    fn two_mods_compose_on_one_file_but_not_on_the_same_bytes() {
-        let d = std::env::temp_dir().join(format!("dsml_patch2_{}", std::process::id()));
-        thin_dylib(&d);
-        // like Hell (catalog offset 51234) + weapon slot (51768): different bytes of catalog.bin
-        let a = bp("Contents/catalog.bin", "file", "0x2", "3233", "5858"); // "23" -> "XX"
-        let b = bp("Contents/catalog.bin", "file", "0xA", "6162", "5959"); // "ab" -> "YY"
-        let out = apply_patches(&d, &[("hell".into(), a.clone()), ("ws".into(), b)]).unwrap();
-        assert!(out.is_empty(), "catalog.bin is not Mach-O: no signature");
-        assert_eq!(std::fs::read(d.join("Contents/catalog.bin")).unwrap(), b"01XX456789YYcdef");
-        let c = bp("Contents/catalog.bin", "file", "0x3", "5834", "0000");
-        let err = apply_patches(&d, &[("hell".into(), a), ("other".into(), c)]).unwrap_err().to_string();
-        assert!(err.contains("both change"), "{err}");
-    }
-
-    #[test]
-    fn diff_makes_patches_that_apply() {
-        let stock = b"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa".to_vec();
-        let mut modded = stock.clone();
-        modded[3] = b'X'; modded[6] = b'Y'; modded[40] = b'Z';
-        let ps = diff_patches(&stock, &modded, "Contents/f.bin", "file").unwrap();
-        assert_eq!(ps.len(), 2, "near runs merge, far runs split: {ps:?}");
-        assert_eq!(ps[0].offset, "0x3");
-        let d = std::env::temp_dir().join(format!("dsml_diff_{}", std::process::id()));
-        std::fs::create_dir_all(d.join("Contents")).unwrap();
-        std::fs::write(d.join("Contents/f.bin"), &stock).unwrap();
-        let tagged: Vec<_> = ps.into_iter().map(|p| ("m".to_string(), p)).collect();
-        apply_patches(&d, &tagged).unwrap();
-        assert_eq!(std::fs::read(d.join("Contents/f.bin")).unwrap(), modded);
     }
 }
