@@ -18,6 +18,7 @@ loader	dsl_saves.c	my_delcamp	-	active: always when the launcher starts the game
 loader	dsl_saves.c	my_remove	-	active: always when the launcher starts the game with the game's save folder (DSML_GAME_SAVES, DSML_DATA)
 loader	dsl_crash.c	my_quit	-	active: crash report on: started by the launcher (DSML_ROOT) or DSL_CRASHREP=1, not DSL_CRASHREP=0
 loader	dsl_fastboot.c	my_load2	-	active: fast boot on (platform default; DSL_FB_CRC / DSL_FASTBOOT)
+loader	dsl_fastboot.c	my_addref	TMPro.MaterialReference$$AddMaterialReference/4(TMP_FontAsset)	active: fast boot on and slim fonts on (Mac default; off on Windows; DSL_FB_FONTS / DSL_FASTBOOT)
 loader	dsl_soft.c	my_mf_awake	-	active: always (soft restart support)
 loader	dsl_soft.c	my_fade_awake	-	active: always (soft restart support)
 loader	dsl_soft.c	my_set_volume	-	active: test copies only (background-only app, or DSRIG_CTL=1): AudioListener.volume held at 0

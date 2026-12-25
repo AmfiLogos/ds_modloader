@@ -84,6 +84,7 @@ static void utf8_span(const SpanW *sp, char *out, size_t n) {              /* sa
     }
     out[k] = 0;
 }
+#include "dsl_slimfonts.h"
 static void *my_inj(SpanW *path, uint32_t crc, uint64_t offset) {
     char p[1100]; Rec r; memset(&r, 0, sizeof r);
     if (!crc || offset || !path || yielded) return o_inj(path, crc, offset);
@@ -95,6 +96,8 @@ static void *my_inj(SpanW *path, uint32_t crc, uint64_t offset) {
     Rec *e = find(r.rel);
     if (e && e->crc == crc && e->size == r.size && e->mtime == r.mtime) {
         skipped++; dsl_log("fastboot: %s: CRC check skipped (passed before, file unchanged)", r.rel);
+        Obj s = sf_path(p, r.rel); SpanW slim;                           /* the fonts bundle: the slim one (dsl_slimfonts.h) */
+        if (s) { slim.begin = &AT(s, 0x14, uint16_t); slim.length = AT(s, 0x10, int32_t); path = &slim; }
         return o_inj(path, 0, offset);
     }
     if (e) dsl_log("fastboot: %s changed since its last check (crc %08x/%08x size %lld/%lld): the game checks it", r.rel, e->crc, crc, e->size, r.size);
@@ -102,8 +105,12 @@ static void *my_inj(SpanW *path, uint32_t crc, uint64_t offset) {
     return o_inj(path, crc, offset);
 }
 static Obj my_load2(Obj path, uint32_t crc, const void *mi) {
-    noted = 0;
+    noted = 0; int slim = sf_served;
     Obj req = o_load2(path, crc, mi);
+    if (sf_served > slim && (!req || !get_bundle(req, NULL))) {           /* waits for the open (a few ms), not for the pictures */
+        sf_served = 0; dsl_log("fastboot: fonts: the engine refused the slim file: the game's own file");
+        req = o_load2(path, crc, mi);
+    }
     if (noted && req && npend < NPEND) { pend[npend].h = gc_new(req, 0); pend[npend].r = noted_r; npend++; }
     noted = 0;
     return req;
@@ -130,8 +137,9 @@ static int hexeq(const unsigned char *a, const char *hex) {
    until the title), DSL_FB_BLP (loading priority High until the title); dsl_soft.c reads the last three. "1" = on,
    "0" = off; unset = DSL_FASTBOOT ("1" all on, "0" all off), unset too = the platform default: on everywhere (owner
    2026-10-17 evening: back on on Windows now that A's splash calls no SplashScreen.Begin / SetTime; a tester's PC had
-   frozen at start with a D3D11 present deadlock, v0.1.9-v0.1.11). DSL_PREWARM (hidden prewarm B, dsl_reg.c) keeps its
-   own default: off on Windows, on on the Mac. */
+   frozen at start with a D3D11 present deadlock, v0.1.9-v0.1.11). DSL_PREWARM (hidden prewarm B, dsl_reg.c) and
+   DSL_FB_FONTS (slim fonts bundle, dsl_slimfonts.h; never run on Windows) keep their own default: off on Windows, on on
+   the Mac. */
 #ifndef DSL_FB_DEFAULT
 #define DSL_FB_DEFAULT 1
 #endif
@@ -142,11 +150,19 @@ static int hexeq(const unsigned char *a, const char *hex) {
 #define DSL_PREWARM_DEFAULT 1
 #endif
 #endif
+#ifndef DSL_FONTS_DEFAULT
+#ifdef _WIN32
+#define DSL_FONTS_DEFAULT 0
+#else
+#define DSL_FONTS_DEFAULT 1
+#endif
+#endif
 int dsl_fastboot_part(const char *env) {
     const char *v = getenv(env);
     if (v && (*v == '0' || *v == '1')) return *v == '1';
     v = getenv("DSL_FASTBOOT");
     if (v && (*v == '0' || *v == '1')) return *v == '1';
+    if (!strcmp(env, "DSL_FB_FONTS")) return DSL_FONTS_DEFAULT;
     return strcmp(env, "DSL_PREWARM") ? DSL_FB_DEFAULT : DSL_PREWARM_DEFAULT;
 }
 
@@ -185,6 +201,8 @@ void dsl_fastboot_install(const char *logdir) {
     }
     o_inj = a; add(ICALL, (const void *)my_inj);               /* before the game's first bundle load resolves it */
     on = 1; site_out = a2;
+    void *ar = sf_find();                                      /* slim fonts (dsl_slimfonts.h) */
+    if (ar) sf_on = !dsl_hook(DSL_OWNER_LOADER, ar, (void *)my_addref, (void **)&o_addref, "loader fastboot MaterialReference.AddMaterialReference");
     dsl_log("fastboot: bundle CRC skip on (%d bundle(s) checked before, %s)", nrec, tsv);
 }
 /* a module is about to hook <target>: when it is fast boot's method, fast boot unhooks and steps back so the module's hook

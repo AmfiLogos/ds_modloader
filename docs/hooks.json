@@ -189,6 +189,25 @@
   {
    "owner": "loader",
    "kind": "detour",
+   "method": "TMPro.MaterialReference$$AddMaterialReference",
+   "platforms": {
+    "mac-arm64": {
+     "rvas": null,
+     "rva": "0x51cc908"
+    },
+    "win-x64": {
+     "rvas": null,
+     "rva": "0x3980cd0"
+    }
+   },
+   "active": "fast boot on and slim fonts on (Mac default; off on Windows; DSL_FB_FONTS / DSL_FASTBOOT)",
+   "label": "loader fastboot MaterialReference.AddMaterialReference",
+   "source": "ds_modloader:loader/src/dsl_fastboot.c",
+   "key": "loader|dsl_fastboot.c|my_addref|loader fastboot MaterialReference.AddMaterialReference"
+  },
+  {
+   "owner": "loader",
+   "kind": "detour",
    "method": "export il2cpp_init",
    "platforms": {
     "mac-arm64": {

@@ -1647,3 +1647,14 @@ the mod returns: `Default/UnloadedSystem.cs`, `IO/WorldIO.cs` SaveModData / Load
     (an unregistered Hell world refused where Hell does not run); both fail on the code before.
   - Still open: a Units Laboratory test world left by a quit inside a fight shows on the mods-off path; covered by the
     game-update design (version switch).
+
+## Slim fonts: the letter pictures of other scripts load when a text needs them (branch win/dsl-slim-fonts, 2026-12-25) - `src/dsl_slimfonts.h`
+- The game loads all 83 font pictures (1217 MB) at every start, in every language. From the second start on (fast boot must
+  have the fonts bundle on its list) it gets `<log dir>/slimfonts.bundle` (21 MB, made from the player's own file, checked
+  byte by byte at each start): 71 pictures are empty and come back one by one, about 20 ms each, when a text finds a letter
+  in that font (hook on TMPro.MaterialReference.AddMaterialReference). Rows, widths and fallback order are untouched.
+- Every doubt = the game's own file, same start. Saved language Korean, Japanese or Chinese = the game's own file.
+- On on the Mac, off on Windows (never run there). `DSL_FB_FONTS=0` turns it off, `=1` on.
+- New game build: only what fast boot needs anyway (its SITE row); another layout only gives the log line `fastboot: fonts: the game's own file (...)`.
+- Test: `test/slimfonts_test.py` (one hidden copy; names in every script pixel for pixel against the own bundle, a change to
+  Japanese and back, a slim file that cannot be written, memory at the title and in a world).

@@ -9,6 +9,7 @@ loader	detour	Refactor.UI.UI_Base$$Activate	0x10bb414	0xdc4ec0	always	loader eve
 loader	detour	Refactor.UI.UI_Base$$Deactivate	0x10bb420	0xdc4ee0	always	loader events UI_Base.Deactivate	ds_modloader:loader/src/dsl_events.c
 loader	detour	Refactor.UI.UI_Base$$InitOnCreateUI	0x10bb394	0xdc4f00	always	loader events UI_Base.InitOnCreateUI	ds_modloader:loader/src/dsl_events.c
 loader	detour	UnityEngine.AssetBundle$$LoadFromFileAsync	0x53663a8	0x3b1a700	fast boot on (platform default; DSL_FB_CRC / DSL_FASTBOOT)	loader fastboot AssetBundle.LoadFromFileAsync	ds_modloader:loader/src/dsl_fastboot.c
+loader	detour	TMPro.MaterialReference$$AddMaterialReference	0x51cc908	0x3980cd0	fast boot on and slim fonts on (Mac default; off on Windows; DSL_FB_FONTS / DSL_FASTBOOT)	loader fastboot MaterialReference.AddMaterialReference	ds_modloader:loader/src/dsl_fastboot.c
 loader	detour	export il2cpp_init	0x72f7bc	0x4bfb30	always (the loader's start: dsl_plugin_init runs after il2cpp_init)	loader il2cpp_init	ds_modloader:loader/src/dsl_main.c
 loader	detour	export il2cpp_init_utf16	0x72f7f0	0x4bfb60	always (the loader's start)	loader il2cpp_init_utf16	ds_modloader:loader/src/dsl_main.c
 loader	detour	Refactor.UI.SaveLoadPresenter$$ClickLoadButton	0x10d1624	0xdd5440	always	loader rows SaveLoadPresenter.ClickLoadButton	ds_modloader:loader/src/dsl_rows.c
