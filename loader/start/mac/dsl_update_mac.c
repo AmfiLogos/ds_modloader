@@ -70,8 +70,8 @@ int dsl_uos_release(char *out, size_t cap) {
     if (!fgets(out, (int)cap, f)) out[0] = 0; fclose(f);
     out[strcspn(out, "\r\n ")] = 0; return out[0] ? 0 : -1;
 }
-int dsl_uos_fetch(const char *url, const char *out_path) {
-    char *av[] = { "/usr/bin/curl", "-fsSL", "--max-time", "300", "--connect-timeout", "15", "-A", "DungeonSettlersModded",
+int dsl_uos_fetch(const char *url, const char *out_path) {        /* --compressed: the release lists come as gzip, a tenth of the size */
+    char *av[] = { "/usr/bin/curl", "-fsSL", "--compressed", "--max-time", "300", "--connect-timeout", "15", "-A", "DungeonSettlersModded",
                    "-H", "Accept: application/vnd.github+json", "-o", (char *)out_path, (char *)url, NULL };
     return run(av);
 }
