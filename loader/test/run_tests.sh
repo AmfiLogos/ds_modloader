@@ -12,8 +12,21 @@ CC=(nice -n 19 clang -arch arm64 -mmacosx-version-min=12.0)
 $CC -O0 -dynamiclib -install_name @rpath/GameAssembly.dylib -o "$FW/GameAssembly.dylib" fake_ga.c || exit 1
 UUID=$(otool -l "$FW/GameAssembly.dylib" | awk '/uuid/{print $2; exit}')
 print "    { \"$UUID\", \"test\" }," > "$OUT/gen/test_builds.inc"
-$CC -O2 -Wall -DDSL_TEST -I"$OUT/gen" -I"$L/src" -dynamiclib -framework CoreFoundation -framework CoreGraphics -lobjc -install_name @rpath/dsload.dylib -o "$FW/dsload.dylib" \
-  "$L"/src/{dsl_main,dsl_engine,dsl_il2cpp,dsl_json,dsl_util,dsl_world,dsl_saves,dsl_cloud,dsl_soft,dsl_ui,dsl_reg,dsl_rows,dsl_view,dsl_update,dsl_whatsnew,dsl_sig,dsl_sig_mc,dsl_hostmods,dsl_fastboot,dsl_settings,dsl_moddata,dsl_events,dsl_crash,dsl_bugrep,dsl_bugrep_fmt,dsl_scrub,dsl_scrub_names}.c "$L"/start/mac/dsl_start_mac.c "$L"/start/mac/dsl_update_mac.c "$L"/start/mac/dsl_soft_mac.c "$L"/start/mac/dsl_quiet_mac.c "$L"/start/mac/dsl_bie_mac.c "$L"/start/mac/dsl_notch_mac.m -fobjc-arc -framework AppKit -Wl,-U,_dsl_win_init -Wl,-U,_dsl_win_open -Wl,-U,_dsl_win_close -Wl,-U,_dsl_win_is_open -Wl,-U,_dsl_win_frame -Wl,-U,_dsl_win_open_world -Wl,-U,_dsl_win_open_newgame -Wl,-U,_dsl_win_relang || exit 1
+# The loader is compiled once. T1g and T5 change only test_builds.inc, so build_loader compiles only the file that
+# reads it (dsl_start_mac.c) again and links. If another file depended on it, its object would be stale: stop here.
+SRC=("$L"/src/{dsl_main,dsl_engine,dsl_il2cpp,dsl_json,dsl_util,dsl_world,dsl_saves,dsl_cloud,dsl_soft,dsl_ui,dsl_reg,dsl_rows,dsl_view,dsl_update,dsl_whatsnew,dsl_sig,dsl_sig_mc,dsl_hostmods,dsl_fastboot,dsl_settings,dsl_moddata,dsl_events,dsl_crash,dsl_bugrep,dsl_bugrep_fmt,dsl_scrub,dsl_scrub_names}.c
+  "$L"/start/mac/{dsl_start_mac,dsl_update_mac,dsl_soft_mac,dsl_quiet_mac,dsl_bie_mac}.c "$L"/start/mac/dsl_notch_mac.m)
+OBJ="$OUT/obj"; mkdir "$OBJ"; OBJS=("$OBJ"/${^SRC:t:r}.o)
+CL=($CC -O2 -Wall -fobjc-arc -I"$OUT/gen" -I"$L/src")
+dep=$(grep -rlE --include='*.[chm]' 'dsl_builds\.h"|\bDSL_TEST\b' "$L/src" "$L/start/mac" | sort)
+[[ "$dep" == "$L/src/dsl_builds.h"$'\n'"$L/start/mac/dsl_start_mac.c" ]] || { print -r -- "FAIL only dsl_start_mac.c may depend on dsl_builds.h / DSL_TEST: $dep"; exit 1; }
+build_loader() {  # build_loader <-DDSL_TEST or ""> <link flags>
+  $CL $1 -c "$L/start/mac/dsl_start_mac.c" -o "$OBJ/dsl_start_mac.o" || return 1
+  shift; $CC -O2 -dynamiclib -framework CoreFoundation -framework CoreGraphics -lobjc "$@" -o "$FW/dsload.dylib" $OBJS -fobjc-arc -framework AppKit \
+    -Wl,-U,_dsl_win_init -Wl,-U,_dsl_win_open -Wl,-U,_dsl_win_close -Wl,-U,_dsl_win_is_open -Wl,-U,_dsl_win_frame -Wl,-U,_dsl_win_open_world -Wl,-U,_dsl_win_open_newgame -Wl,-U,_dsl_win_relang
+}
+(cd "$OBJ" && print -rN -- ${SRC:#*/dsl_start_mac.c} | xargs -0 -n 1 -P 6 $CL -c) || exit 1
+build_loader -DDSL_TEST -install_name @rpath/dsload.dylib || exit 1
 $CC -O0 -dynamiclib -o "$FW/foreign.dylib" foreign.c || exit 1
 $CC -O0 host.c -o "$OUT/host" "$FW/GameAssembly.dylib" -Wl,-rpath,"$FW" || exit 1
 for f in "$FW"/*.dylib "$OUT/host"; do codesign -f -s - "$f" 2>/dev/null; done
@@ -314,8 +327,7 @@ assert d[\"ItemObtainedSaveData\"][\"ObtainedItems\"]==[\"ITEM_Y\",\"ITEM_\\\"q\
 
 print "== T1g Update 4 (27498443): retired native fixes (gcd-cdr, sound-fix) never load and existing worlds load cleanly"
 print "    { \"$UUID\", \"27498443\" }," > "$OUT/gen/test_builds.inc"
-$CC -O2 -Wall -DDSL_TEST -I"$OUT/gen" -I"$L/src" -dynamiclib -framework CoreFoundation -framework CoreGraphics -lobjc -install_name @rpath/dsload.dylib -o "$FW/dsload.dylib" \
-  "$L"/src/{dsl_main,dsl_engine,dsl_il2cpp,dsl_json,dsl_util,dsl_world,dsl_saves,dsl_cloud,dsl_soft,dsl_ui,dsl_reg,dsl_rows,dsl_view,dsl_update,dsl_whatsnew,dsl_sig,dsl_sig_mc,dsl_hostmods,dsl_fastboot,dsl_settings,dsl_moddata,dsl_events,dsl_crash,dsl_bugrep,dsl_bugrep_fmt,dsl_scrub,dsl_scrub_names}.c "$L"/start/mac/dsl_start_mac.c "$L"/start/mac/dsl_update_mac.c "$L"/start/mac/dsl_soft_mac.c "$L"/start/mac/dsl_quiet_mac.c "$L"/start/mac/dsl_bie_mac.c "$L"/start/mac/dsl_notch_mac.m -fobjc-arc -framework AppKit -Wl,-U,_dsl_win_init -Wl,-U,_dsl_win_open -Wl,-U,_dsl_win_close -Wl,-U,_dsl_win_is_open -Wl,-U,_dsl_win_frame -Wl,-U,_dsl_win_open_world -Wl,-U,_dsl_win_open_newgame -Wl,-U,_dsl_win_relang && codesign -f -s - "$FW/dsload.dylib" 2>/dev/null
+build_loader -DDSL_TEST -install_name @rpath/dsload.dylib && codesign -f -s - "$FW/dsload.dylib" 2>/dev/null
 OM4="$OUT/mods_u4"; mkdir -p "$OM4"
 print -r -- '{"enabled":["gcd-cdr","sound-fix"],"order":["gcd-cdr","sound-fix"]}' > "$OM4/profile.json"
 print -r -- '{"world":null,"modset":"vanilla","rule":"mods","worlds":{"11111111-1111-1111-1111-111111111111":"gcd-cdr","22222222-2222-2222-2222-222222222222":"gcd-cdr+sound-fix"}}' > "$OUT/session_u4.json"
@@ -329,7 +341,7 @@ check "manually dropped gcd-cdr on Update 4 is refused as fixed natively and wor
 
 print "== T5 unknown build: loader inactive"
 print "" > "$OUT/gen/test_builds.inc"
-$CC -O2 -I"$OUT/gen" -I"$L/src" -dynamiclib -framework CoreFoundation -framework CoreGraphics -lobjc -o "$FW/dsload.dylib" "$L"/src/{dsl_main,dsl_engine,dsl_il2cpp,dsl_json,dsl_util,dsl_world,dsl_saves,dsl_cloud,dsl_soft,dsl_ui,dsl_reg,dsl_rows,dsl_view,dsl_update,dsl_whatsnew,dsl_sig,dsl_sig_mc,dsl_hostmods,dsl_fastboot,dsl_settings,dsl_moddata,dsl_events,dsl_crash,dsl_bugrep,dsl_bugrep_fmt,dsl_scrub,dsl_scrub_names}.c "$L"/start/mac/dsl_start_mac.c "$L"/start/mac/dsl_update_mac.c "$L"/start/mac/dsl_soft_mac.c "$L"/start/mac/dsl_quiet_mac.c "$L"/start/mac/dsl_bie_mac.c "$L"/start/mac/dsl_notch_mac.m -fobjc-arc -framework AppKit -Wl,-U,_dsl_win_init -Wl,-U,_dsl_win_open -Wl,-U,_dsl_win_close -Wl,-U,_dsl_win_is_open -Wl,-U,_dsl_win_frame -Wl,-U,_dsl_win_open_world -Wl,-U,_dsl_win_open_newgame -Wl,-U,_dsl_win_relang && codesign -f -s - "$FW/dsload.dylib" 2>/dev/null
+build_loader "" && codesign -f -s - "$FW/dsload.dylib" 2>/dev/null
 r=$(run DYLD_INSERT_LIBRARIES="$FW/dsload.dylib")
 check "nothing hooked, game runs, says why" '[[ "$r" == *"orig_safe=2"* && "$r" == *"dsload: The game was updated"* ]] && log | grep -q "unknown GameAssembly build" && ! log | grep -q hooked && grep -q "\"active\":false,\"reason\":\"unknown_build\"" "$LOGD/dsload_status.json"'
 
