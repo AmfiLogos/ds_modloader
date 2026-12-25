@@ -14,13 +14,30 @@ ARM64_ONLY=0; (( MAC_ONLY_ON )) && ARM64_ONLY=1
 ARCH_FLAGS=(-arch arm64 -arch x86_64); (( ARM64_ONLY )) && ARCH_FLAGS=(-arch arm64)
 put() { codesign -f -s - "$1.tmp" 2>/dev/null; mv -f "$1.tmp" "$1"; }
 
+# The slow steps (loader, multiplayer, custom-modes, Hell deltas, address check) run again only when something changed: build/obj/<name>.key
+# holds the sha256 of what goes in (this script, the compiler, the flags, the content of every input file; never file times) and
+# of what came out (a swapped or damaged output is made again). keep writes it last, so a failed step leaves no key.
+# To build everything again: move build/obj away.
+mkdir -p build/obj; TOOLS="$L|$(clang --version)|$(xcrun --show-sdk-version)|$(shasum -a 256 < build.sh)"
+key() { local t=$1; shift; KEY=$({ print -r -- "$TOOLS|$t"; shasum -a 256 -- "$@"; } | shasum -a 256); }          # <flags> <input files>
+outsum() { shasum -a 256 -- "$@" 2>/dev/null </dev/null | shasum -a 256; }
+same() { local k=build/obj/$1.key; shift; [[ -f $k && "$(<$k)" == "$KEY $(outsum "$@")" ]]; }                    # <name> <output files>
+keep() { local k=build/obj/$1.key; shift; print -r -- "$KEY $(outsum "$@")" > $k.tmp; mv -f $k.tmp $k; }
+compile() { local o=$1 s=(${(f)"$(cat)"}); shift; mkdir -p $o/${^s:h}; print -rl -- $s | xargs -P ${JOBS:-4} -I{} nice -n 19 clang "$@" -c {} -o $o/{}.o; }   # <object folder> <flags>, sources on stdin
+
 # the kit entry of this release from CHANGELOG.md, built into the loader (the What's new window, src/dsl_whatsnew.c)
 mkdir -p build/gen && python3 ../tools/changelog/changelog.py cheader --file ../CHANGELOG.md --version "$(head -1 ../RELEASE)" --out build/gen/dsl_whatsnew_data.h
 UISRC=(ui/*.c(N))                                   # Mods window (lane L2), when present
 WEAKU=(); for w in dsl_win_init dsl_win_open dsl_win_close dsl_win_is_open dsl_win_frame dsl_win_open_world dsl_win_open_newgame dsl_win_relang; do WEAKU+=(-Wl,-U,_$w); done   # weak, defined by loader/ui
-nice -n 19 clang $ARCH_FLAGS $CF ${=EXTRA_CFLAGS} -Isrc -Ibuild/gen -dynamiclib -fobjc-arc -framework AppKit -framework CoreFoundation -framework CoreGraphics -lobjc $WEAKU -install_name @rpath/dsload.dylib \
-  -o build/dsload.dylib.tmp src/dsl_main.c src/dsl_engine.c src/dsl_il2cpp.c src/dsl_json.c src/dsl_util.c src/dsl_world.c src/dsl_saves.c src/dsl_cloud.c src/dsl_soft.c src/dsl_ui.c src/dsl_reg.c src/dsl_rows.c src/dsl_view.c src/dsl_update.c src/dsl_whatsnew.c src/dsl_sig.c src/dsl_sig_mc.c src/dsl_hostmods.c src/dsl_fastboot.c src/dsl_settings.c src/dsl_moddata.c src/dsl_events.c src/dsl_crash.c src/dsl_bugrep.c src/dsl_bugrep_fmt.c src/dsl_scrub.c src/dsl_scrub_names.c $UISRC start/mac/dsl_start_mac.c start/mac/dsl_update_mac.c start/mac/dsl_soft_mac.c start/mac/dsl_quiet_mac.c start/mac/dsl_bie_mac.c start/mac/dsl_notch_mac.m
-put build/dsload.dylib; echo "built build/dsload.dylib"
+LSRC=(src/dsl_main.c src/dsl_engine.c src/dsl_il2cpp.c src/dsl_json.c src/dsl_util.c src/dsl_world.c src/dsl_saves.c src/dsl_cloud.c src/dsl_soft.c src/dsl_ui.c src/dsl_reg.c src/dsl_rows.c src/dsl_view.c src/dsl_update.c src/dsl_whatsnew.c src/dsl_sig.c src/dsl_sig_mc.c src/dsl_hostmods.c src/dsl_fastboot.c src/dsl_settings.c src/dsl_moddata.c src/dsl_events.c src/dsl_crash.c src/dsl_bugrep.c src/dsl_bugrep_fmt.c src/dsl_scrub.c src/dsl_scrub_names.c $UISRC start/mac/dsl_start_mac.c start/mac/dsl_update_mac.c start/mac/dsl_soft_mac.c start/mac/dsl_quiet_mac.c start/mac/dsl_bie_mac.c start/mac/dsl_notch_mac.m)
+LF=($ARCH_FLAGS $CF ${=EXTRA_CFLAGS} -Isrc -Ibuild/gen -fobjc-arc)
+key "$LF" src/**/*(.) ui/*(.N) start/mac/*(.) sdk/*(.) build/gen/dsl_whatsnew_data.h
+if same loader build/dsload.dylib; then echo "reused build/dsload.dylib"
+else
+  print -rl -- $LSRC | compile build/obj/loader $LF
+  nice -n 19 clang $LF -dynamiclib -framework AppKit -framework CoreFoundation -framework CoreGraphics -lobjc $WEAKU -install_name @rpath/dsload.dylib -o build/dsload.dylib.tmp build/obj/loader/${^LSRC}.o
+  put build/dsload.dylib; keep loader build/dsload.dylib; echo "built build/dsload.dylib"
+fi
 [[ -n "$LOADER_ONLY" ]] && exit 0
 
 # multiplayer: built from ONE pinned ds_multiplayer commit (mp_pin.txt, or MP_PIN=<commit/tag>), never a hand copy.
@@ -49,10 +66,15 @@ PY
 )"})
 (( ${#mpsrc} > 10 )) || { echo "cannot read the source list of $V/src/build.sh" >&2; exit 1; }
 srcs=(); for f in $mpsrc; do srcs+=($V/src/$f); done
-nice -n 19 clang -arch arm64 $CF -D_DARWIN_C_SOURCE -dynamiclib -framework AppKit -framework CoreGraphics -framework CoreFoundation \
-  -install_name @rpath/multiplayer.dylib -Isdk -I$V/src -I$V/win/math -DDSMATH_DEFAULT_ON=1 \
-  -o $M/multiplayer.dylib.tmp modules/multiplayer/mp_module.c $srcs $V/win/math/build/libdsmath_arm64.a -lz
-put $M/multiplayer.dylib
+srcs=(modules/multiplayer/mp_module.c $srcs)
+MF=(-arch arm64 $CF -D_DARWIN_C_SOURCE -Isdk -I$V/src -I$V/win/math -DDSMATH_DEFAULT_ON=1)
+key "$MF" $V/**/*(.) sdk/*(.) modules/multiplayer/*.[ch]
+if ! same multiplayer $M/multiplayer.dylib; then
+  print -rl -- $srcs | compile build/obj/multiplayer $MF
+  nice -n 19 clang $MF -dynamiclib -framework AppKit -framework CoreGraphics -framework CoreFoundation -install_name @rpath/multiplayer.dylib \
+    -o $M/multiplayer.dylib.tmp build/obj/multiplayer/${^srcs}.o $V/win/math/build/libdsmath_arm64.a -lz
+  put $M/multiplayer.dylib; keep multiplayer $M/multiplayer.dylib
+fi
 if [[ -n ${MP_BUILDS:-} ]]; then
   MBUILDS=(${=MP_BUILDS//,/ })
 else
@@ -96,11 +118,21 @@ CSHA=$(git -C $CM_REPO rev-parse --verify "$CM_PIN^{commit}") || { echo "cm pin 
 CV=build/cmpin/$CSHA
 if [[ ! -f $CV/build_module.sh ]]; then mkdir -p $CV.tmp; git -C $CM_REPO archive $CSHA | tar -x -C $CV.tmp; mv $CV.tmp $CV; fi
 # every game address of multiplayer + Custom Modes' mp part through rv() (the pin's tools/rv_gate.py, when it has one)
-if [[ -f $V/tools/rv_gate.py ]]; then python3 $V/tools/rv_gate.py --cm $CV modules/multiplayer/mp_module.c > /dev/null || { python3 $V/tools/rv_gate.py --cm $CV modules/multiplayer/mp_module.c >&2; exit 1; }; fi
+cmtree=($CV/**/*(.)); cmtree=(${cmtree:#$CV/build/*})                  # without its own objects
+key "" $V/**/*(.) $cmtree modules/multiplayer/*.[ch]
+if [[ -f $V/tools/rv_gate.py ]] && ! same rv_gate; then
+  python3 $V/tools/rv_gate.py --cm $CV modules/multiplayer/mp_module.c > /dev/null || { python3 $V/tools/rv_gate.py --cm $CV modules/multiplayer/mp_module.c >&2; exit 1; }
+  keep rv_gate
+fi
 # every hook of the loader + official mods is in docs/hooks.json (the list for other mod makers, attached to each release)
 python3 ../tools/hooks/hooklist.py check --mp $V --cm $CV || { echo "hook list gate: run python3 tools/hooks/hooklist.py gen and commit docs/hooks.json + docs/hooks.tsv" >&2; exit 1; }
-OUT=$PWD/build/mods/custom-modes SDK=$PWD/sdk MP_SRC=$PWD/$V/src zsh $CV/build_module.sh
-zsh modules/copy_lang.sh $CV - build/mods/custom-modes              # its translations (repo lang/*.json) when the pin has them
+C=build/mods/custom-modes; mkdir -p $C
+key "" $cmtree ${DS_WIKI_SITE:-$HOME/dungeonsettlersdb/site}/assets/img/tour/sg-dps-map.png(N) $V/src/**/*(.) sdk/*(.)   # + the picture it copies
+if ! same custom-modes $C/**/*(.N); then
+  OUT=$PWD/$C SDK=$PWD/sdk MP_SRC=$PWD/$V/src zsh $CV/build_module.sh
+  zsh modules/copy_lang.sh $CV - $C                                 # its translations (repo lang/*.json) when the pin has them
+  keep custom-modes $C/**/*(.N)
+fi
 echo "built build/mods/custom-modes from ds_custommodes $CSHA"
 
 # gcd-cdr
@@ -212,8 +244,11 @@ hell_stock_mac() {   # build
   print -r -- "$p"
 }
 for b in $HBUILDS; do
-  HM=$(hell_stock_mac $b)
-  if [[ -n $HM && -f $HM ]] && nice -n 19 /usr/local/bin/python3 modules/hell-difficulty/tools/hell_delta.py "$HM" $E/rva/${b}_mac_tables.dsdelta | tail -1; then :
+  HM=$(hell_stock_mac $b); HD=$E/rva/${b}_mac_tables.dsdelta
+  if [[ -n $HM && -f $HM ]] && key "" "$HM" modules/hell-difficulty/tools/*.py modules/hell-difficulty/lang/*.json && same hell-$b $HD; then
+    touch $HD; echo "reused $HD"; continue                               # touch: modules/build_mods.sh compares times
+  fi
+  if [[ -n $HM && -f $HM ]] && nice -n 19 /usr/local/bin/python3 modules/hell-difficulty/tools/hell_delta.py "$HM" $HD | tail -1; then keep hell-$b $HD
   else echo "WARNING: no Hell table delta for build $b (stock Mac table bundle ${HM:-<none>} missing): Hell stays off on build $b" >&2; fi
 done
 echo "built $E"

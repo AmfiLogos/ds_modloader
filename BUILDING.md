@@ -61,6 +61,8 @@ Run each command from the repo root. Set the env vars of section 2 first.
    `zsh loader/build.sh`
    Output: `loader/build/dsload.dylib`, `loader/build/mods/<id>/`.
    `LOADER_ONLY=1 zsh loader/build.sh` builds only `dsload.dylib`.
+   A second run reuses the loader, multiplayer, custom-modes and the Hell deltas when nothing they are made from changed
+   (keys in `loader/build/obj/`; move that folder away to build everything again).
 2. Every mod for Mac and Windows:
    `HELL_STOCK_WIN=... HELL_STOCK_MAC=... zsh loader/modules/build_mods.sh`
    Output: `loader/build/mods_all/mac/<id>/` and `loader/build/mods_all/win/<id>/`. Check a set with

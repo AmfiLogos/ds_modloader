@@ -194,7 +194,8 @@ for b in $HBUILDS; do
     f=$(hell_stock_bundle $os $b)
     [[ -n $f && -f $f ]] || { echo "Hell: stock table bundle for $os build $b not found (set HELL_STOCK_${os:u}_${b}): ${f:-<none>}" >&2; exit 1; }
     built_d=$L/build/mods/hell-difficulty/rva/${b}_mac_tables.dsdelta
-    if [[ $os == mac && -f $built_d && ! $f -nt $built_d && ! $MD/hell-difficulty/tools/hell_delta.py -nt $built_d ]]; then
+    fresh=1; for i in $f $MD/hell-difficulty/tools/*.py $MD/hell-difficulty/lang/*.json; do if [[ $i -nt $built_d ]]; then fresh=0; fi; done   # everything the delta is made from
+    if [[ $os == mac && -f $built_d ]] && (( fresh )); then
       cp $built_d $T/${b}_${os}_tables.dsdelta
       cp $built_d $OUT/$os/hell-difficulty/rva/${b}_${os}_tables.dsdelta
       echo "reused $built_d"
