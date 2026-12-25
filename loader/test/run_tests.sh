@@ -83,6 +83,11 @@ et=$($CC -O0 -Wall -I"$L/src" events/ev_test.c -o "$OUT/ev_test" && "$OUT/ev_tes
 print -r -- "$et" | grep -v "^ok " | sed 's/^/     /'
 check "events: order, failed modules skipped, (un)subscribe during a send, frame / class filters, time meter (SLOW-MOD)" '[[ $erc -eq 0 && "$et" == *PASS* ]]'
 
+print "== T0f combat-bugfixes: filter_delegate calls keep_fn once per listener (no duplicate deferred procs)"
+cbt=$($CC -O1 -Wall -Wno-unused-function -I"$L/sdk" combat_bugfixes_test.c -o "$OUT/combat_bugfixes_test" && "$OUT/combat_bugfixes_test"); cbrc=$?
+print -r -- "$cbt" | sed 's/^/     /'
+check "combat-bugfixes: deferred listeners are added once even with 2+ listeners" '[[ $cbrc -eq 0 && "$cbt" == *"all PASS"* ]]'
+
 print "== T1 all modules, our loader first, a foreign loader second (with its own detour)"
 r=$(run DYLD_INSERT_LIBRARIES="$FW/dsload.dylib:$FW/foreign.dylib" FOREIGN_HOOK=1)
 print -r -- "$r" | sed 's/^/     /'

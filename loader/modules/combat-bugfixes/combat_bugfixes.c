@@ -43,6 +43,7 @@
 #include "dsl_sdk.h"
 #include <stdint.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 DSL_PLUGIN();
@@ -647,24 +648,32 @@ static int filter_delegate(Obj orig_del, del_pred_t keep_fn, void *ud, Obj *out_
     }
 
     int32_t n = arr_len(arr);
+    if (n <= 0) return 0;
+    uint8_t keep_buf[128];
+    uint8_t *keep = (n <= (int32_t)sizeof(keep_buf)) ? keep_buf : (uint8_t *)malloc((size_t)n);
+    if (!keep) return 0;
+
     int dropped = 0;
     for (int32_t i = 0; i < n; i++) {
         Obj elem = AT(arr, AHDR + i * (int32_t)sizeof(Obj), Obj);
-        if (!elem) continue;
-        if (!keep_fn(elem, ud)) dropped++;
+        if (!elem) { keep[i] = 0; continue; }
+        keep[i] = keep_fn(elem, ud) ? 1 : 0;
+        if (!keep[i]) dropped++;
     }
-    if (dropped == 0) return 0;
+    if (dropped == 0) {
+        if (keep != keep_buf) free(keep);
+        return 0;
+    }
     if (out_dropped) *out_dropped = dropped;
 
     Obj built = NULL;
     fn_del_combine_t combine = (fn_del_combine_t)M.del_combine_fn;
     for (int32_t i = 0; i < n; i++) {
+        if (!keep[i]) continue;
         Obj elem = AT(arr, AHDR + i * (int32_t)sizeof(Obj), Obj);
-        if (!elem) continue;
-        if (keep_fn(elem, ud)) {
-            built = built ? combine(built, elem, M.del_combine_mi) : elem;
-        }
+        built = built ? combine(built, elem, M.del_combine_mi) : elem;
     }
+    if (keep != keep_buf) free(keep);
     *out_filtered = built;
     return 1;
 }
