@@ -4,6 +4,16 @@ What changed in each version, newest first. Downloads: the GitHub releases of th
 
 ## Dungeon Settlers Modded (kit)
 
+### 0.1.43 (2026-12-26)
+
+- Added Mac and Windows support for Dungeon Settlers v0.4.42 alongside earlier supported game versions, including Mac and Windows cross-play.
+- Improved the New Game and Applying Mods side panels with native game styling, remembered New Game mod choices, complete world mod lists, and better fit on widescreen displays.
+- Mac: faster startup and update checks by downloading smaller release lists and loading extra language fonts only when needed.
+- Updated all bundled mods for Dungeon Settlers v0.4.42 with cleaner descriptions: Hell difficulty 0.1.11, ZET-U Mod Suite 0.1.8, Live building HP 0.1.4, Multi-unit view 0.1.6, Weapon skill slot 0.3.1, and Locked Slots 0.1.5.
+- Units Laboratory 0.1.58: built in the toggleable Debug Spawner strictly for Test Fights (yellow top-right icon and F8 key), refreshed game data, and added support for Dungeon Settlers v0.4.42 on Mac and Windows.
+- Multiplayer 0.1.37: much faster joining with packed saves, support for Dungeon Settlers v0.4.42 on Mac and Windows, fixed Windows Foreign Expedition save transfers and PvP/pickup session resets, and tightened checks on multiplayer messages and save transfers.
+- Recruit Passives & Icons 0.1.3: improved stability and added support for Dungeon Settlers v0.4.42 on Mac and Windows.
+
 ### 0.1.42 (2026-12-21)
 
 - Windows now works with Dungeon Settlers Update 4, including cross-play between Mac and Windows.
@@ -441,6 +451,10 @@ Fixes:
 
 ## Hell difficulty (hell-difficulty)
 
+### 0.1.11 (2026-12-26)
+
+- Added Mac and Windows support for Dungeon Settlers v0.4.42 alongside earlier supported game versions, with cleaner descriptions in the Mods window.
+
 ### 0.1.10 (2026-12-21)
 
 - Windows: now works on Dungeon Settlers Update 4 alongside the previous game version, including Abyss trophy rewards on Hell difficulty.
@@ -479,6 +493,10 @@ Fixes:
 - Its extra tables load on every install.
 
 ## ZET-U Mod Suite (zetu-suite)
+
+### 0.1.8 (2026-12-26)
+
+- Added Mac and Windows support for Dungeon Settlers v0.4.42 alongside earlier supported game versions.
 
 ### 0.1.7 (2026-12-21)
 
@@ -534,6 +552,10 @@ Fixes:
 
 ## Multi-unit view (multi-bar)
 
+### 0.1.6 (2026-12-26)
+
+- Added Mac and Windows support for Dungeon Settlers v0.4.42 alongside earlier supported game versions, with cleaner descriptions in the Mods window.
+
 ### 0.1.5 (2026-12-20)
 
 - Smoother performance when multiple units are selected, now ready for Update 4 on Mac and Windows.
@@ -559,6 +581,10 @@ Fixes:
 - First release: select 2 to 4 of your units and each one gets its own card at the bottom of the screen, with its portrait, name, mood and status bars, behaviour buttons (F/G/H), status effects, item slot and its full skill bar.
 
 ## Weapon skill slot (weapon-slot)
+
+### 0.3.1 (2026-12-26)
+
+- Added Mac and Windows support for Dungeon Settlers v0.4.42 alongside earlier supported game versions, with cleaner descriptions in the Mods window.
 
 ### 0.3.0 (2026-12-20)
 
@@ -590,6 +616,10 @@ Fixes:
 
 ## Locked Slots (locked-slots)
 
+### 0.1.5 (2026-12-26)
+
+- Added Mac and Windows support for Dungeon Settlers v0.4.42 alongside earlier supported game versions, with cleaner descriptions in the Mods window.
+
 ### 0.1.4 (2026-12-19)
 
 - Now works on Update 4 (Mac and Windows) alongside the previous game version and the beta.
@@ -610,6 +640,10 @@ Fixes:
 
 ## Live building HP (live-hp)
 
+### 0.1.4 (2026-12-26)
+
+- Added Mac and Windows support for Dungeon Settlers v0.4.42 alongside earlier supported game versions, with cleaner descriptions in the Mods window.
+
 ### 0.1.3 (2026-12-20)
 
 - Smoother performance while watching building durability, now ready for Update 4 on Mac and Windows.
@@ -628,6 +662,10 @@ Fixes:
 - On by default, on the Fixes tab of the Mods window.
 
 ## Recruit Passives & Icons (recruit-passives)
+
+### 0.1.3 (2026-12-26)
+
+- Improved stability when recruiting units and added Mac and Windows support for Dungeon Settlers v0.4.42 alongside earlier supported game versions.
 
 ### 0.1.2 (2026-12-20)
 

@@ -32,6 +32,8 @@ static const WinBuild WIN_BUILDS[] = {
     { 0x6AC9E3E7u, 0x5951000u, "25846389", 0x38E9DD0u, 0x49E320u, 0xA3F240u },
     /* 27498443 (DS_B.0.4.41): Application.get_persistentDataPath, il2cpp_string_new, StoreRuntimeHandler.Start */
     { 0x6B23C3F7u, 0x5C4E000u, "27498443", 0x3B23670u, 0x4C0390u, 0xB30750u },
+    /* 27594528 (DS_B.0.4.42): Application.get_persistentDataPath, il2cpp_string_new, StoreRuntimeHandler.Start */
+    { 0x6B2A4EBAu, 0x5C50000u, "27594528", 0x3B25B70u, 0x4C0620u, 0xB327B0u },
 };
 static const WinBuild *cur_build;
 

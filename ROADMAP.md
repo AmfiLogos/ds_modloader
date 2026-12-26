@@ -2,7 +2,7 @@
 
 What we are working on, what comes next, and where you can help.
 
-Updated: 2026-12-21
+Updated: 2026-12-26
 
 Dungeon Settlers Modded is made of three repos. Each item below is listed once, in the repo that does the work:
 
@@ -28,6 +28,7 @@ Dungeon Settlers Modded is made of three repos. Each item below is listed once, 
 
 ## Done
 
+- **v0.1.43 (2026-12-26).** Full Mac and Windows support for Dungeon Settlers v0.4.42 and cross-play, polished New Game and Applying Mods panels, faster Mac startup and update checks, Units Laboratory 0.1.58 (in-lab Debug Spawner), Multiplayer 0.1.37 (faster packed-save joins, Windows Foreign Expedition and session reset fixes, tighter input checks), Recruit Passives & Icons 0.1.3, and updated bundled mods.
 - **v0.1.42 (2026-12-21).** Full Windows support for Update 4 and Mac/Windows cross-play, removed unneeded cooldown and sound fixes from the Windows bundle, fixed missing Multiplayer tags in Load Campaign, fixed a Windows startup crash in Units Laboratory 0.1.56, fixed the Windows 8/8 Expedition Plan header in ZET-U Mod Suite 0.1.7, and updated Hell difficulty 0.1.10 and Multiplayer 0.1.36 for Windows Update 4.
 - **v0.1.41 (2026-12-21).** Fixed the auto-updater downgrading newer bundled mods (keeping Weapon skill slot 0.3.0 on Update 4) and updated Units Laboratory 0.1.55 so Extra Skill Trees follow Rarity/Kind/Search filters and Selected Inscriptions stay visible at the top.
 - **v0.1.40 (2026-12-20).** Updated Units Laboratory 0.1.54 for Update 4 Unit Builder options and live wiki updates, updated Multiplayer 0.1.35 for Update 4 ranching and capture orders, and improved performance in Live building HP 0.1.3 and Multi-unit view 0.1.5.

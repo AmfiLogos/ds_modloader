@@ -220,6 +220,7 @@ if (( ! MAC_ONLY_ON )); then
     fi
     [[ -e $WT/win/25846389 ]] || ln -s $MP_REPO/win/25846389 $WT/win/25846389    # game files + dump: local only, never in git
     [[ -e $WT/win/27498443 || ! -d $MP_REPO/win/27498443 ]] || ln -s $MP_REPO/win/27498443 $WT/win/27498443
+    [[ -e $WT/win/27594528 || ! -d $MP_REPO/win/27594528 ]] || ln -s $MP_REPO/win/27594528 $WT/win/27594528
   fi
   # Custom Modes from its own pin (cm_pin.txt), not the multiplayer tree's custom/: the ds_custommodes tree replaces
   # $WT/custom (same folder as before: the Windows DLLs keep quickjs' __FILE__ paths, so the bytes do not change)

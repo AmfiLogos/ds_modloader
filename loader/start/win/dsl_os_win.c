@@ -9,7 +9,7 @@
 #include "dsl_u8_names_win.h"                     /* last: paths and environment are UTF-8 (wide Windows calls) */
 
 /* GameAssembly.dll builds this loader knows (dsl_start_win.c reads the mapped image's PE header) */
-const char *dsl_os_build_list(void) { return "\"25846389\",\"27498443\""; }
+const char *dsl_os_build_list(void) { return "\"25846389\",\"27498443\",\"27594528\""; }
 
 int dsl_os_sha256_file(const char *path, char out[65]) {
     FILE *f = fopen(path, "rb"); if (!f) return -1;
