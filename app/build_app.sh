@@ -141,7 +141,7 @@ if [[ -d $OLDDIR ]]; then
     done
   fi
 fi
-(cd "$OUTDIR" && nice -n 10 ditto -c -k --keepParent "$NAME.app" "$Z")
+(cd "$OUTDIR" && nice -n 10 ditto --norsrc -c -k --keepParent "$NAME.app" "$Z")
 # old builds and this one are not apps the player starts: unregistered from LaunchServices, so Spotlight and
 # Launchpad show one "Dungeon Settlers Modded" (owner 2026-10-24)
 python3 "$HERE/test/ls_forget.py" "$OLDDIR" "$OUTDIR" > /dev/null
